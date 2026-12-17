@@ -12,15 +12,10 @@
 // scanlator filter.
 package com.novelrealm.mobile.feature.novel.chapterfilter
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,10 +25,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.novel.Novel
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmDialog
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmEvents
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmation
+import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.settingsitem.CheckboxItem
 import com.novelrealm.mobile.core.designsystem.sheet.TabbedDialog
+import com.novelrealm.mobile.core.designsystem.sheet.TabbedDialogOptions
 import com.novelrealm.mobile.core.designsystem.sheet.TabbedDialogPaddings
-import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 
 @Composable
 internal fun ChapterSettingsDialog(novel: Novel, downloadedOnly: Boolean, actions: ChapterSettingsActions) {
@@ -41,19 +40,12 @@ internal fun ChapterSettingsDialog(novel: Novel, downloadedOnly: Boolean, action
 
     if (setAsDefault) SetAsDefaultDialog({ setAsDefault = false }, actions.onSetAsDefault)
 
-    TabbedDialog(onDismissRequest = actions.onDismissRequest,
-        tabOverflowMenuContent = { close ->
-            DropdownMenuItem(text = { Text(stringResource(R.string.novel_chapter_settings_set_default_label)) },
-                onClick = {
-                    setAsDefault = true
-                    close()
-                })
-            DropdownMenuItem(text = { Text(stringResource(R.string.common_reset)) }, onClick = {
-                actions.onResetToDefault()
-                close()
-            })
-        }) { page ->
+    val overflow = listOf(
+        NrMenuItemSpec(stringResource(R.string.novel_chapter_settings_set_default_label), { setAsDefault = true }),
+        NrMenuItemSpec(stringResource(R.string.common_reset), actions.onResetToDefault),
+    )
 
+    TabbedDialog(actions.onDismissRequest, options = TabbedDialogOptions(overflow = overflow)) { page ->
         Column(Modifier.padding(vertical = TabbedDialogPaddings.Vertical).verticalScroll(rememberScrollState())) {
             when (page) {
                 0 -> FilterPage(novel, downloadedOnly, actions.onChange)
@@ -68,21 +60,14 @@ internal fun ChapterSettingsDialog(novel: Novel, downloadedOnly: Boolean, action
 private fun SetAsDefaultDialog(onDismissRequest: () -> Unit, onConfirm: (applyToLibrary: Boolean) -> Unit) {
     var applyToLibrary by rememberSaveable { mutableStateOf(false) }
 
-    AlertDialog(onDismissRequest = onDismissRequest,
-        title = { Text(stringResource(R.string.novel_chapter_settings_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
-                Text(stringResource(R.string.novel_chapter_settings_confirm))
-                CheckboxItem(stringResource(R.string.novel_chapter_settings_library_label), applyToLibrary) {
-                    applyToLibrary = !applyToLibrary
-                }
-            }
-        },
-        dismissButton = { TextButton(onDismissRequest) { Text(stringResource(R.string.common_cancel)) } },
-        confirmButton = {
-            TextButton({
-                onConfirm(applyToLibrary)
-                onDismissRequest()
-            }) { Text(stringResource(R.string.novel_chapter_settings_ok_label)) }
-        })
+    NrConfirmDialog(NrConfirmation(stringResource(R.string.novel_chapter_settings_title),
+        stringResource(R.string.novel_chapter_settings_confirm),
+        stringResource(R.string.novel_chapter_settings_ok_label)), NrConfirmEvents({
+            onConfirm(applyToLibrary)
+            onDismissRequest()
+        }, onDismissRequest)) {
+        CheckboxItem(stringResource(R.string.novel_chapter_settings_library_label), applyToLibrary) {
+            applyToLibrary = !applyToLibrary
+        }
+    }
 }

@@ -11,6 +11,18 @@ import androidx.compose.ui.unit.sp
 
 val Typography = Typography()
 
+val Typography.headerAction: TextStyle
+    get() = labelLarge.copy(fontSize = 12.sp)
+
+val Typography.preferenceTitle: TextStyle
+    get() = titleLarge.copy(fontSize = 16.sp)
+
+val Typography.searchInput: TextStyle
+    get() = titleMedium.copy(fontWeight = FontWeight.Normal, fontSize = 18.sp)
+
+val Typography.tabBadge: TextStyle
+    get() = labelLarge.copy(fontSize = 10.sp)
+
 val Typography.header: TextStyle
     @Composable @ReadOnlyComposable get() = bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant,
         fontWeight = FontWeight.SemiBold)
@@ -38,3 +50,9 @@ val Typography.postFocus: TextStyle
 /** The name of the author of the post a page is about. */
 val Typography.postFocusName: TextStyle
     get() = postFocus.copy(lineHeight = FOCUS_NAME_LINE, fontWeight = FontWeight.SemiBold)
+
+val Typography.commentBody: TextStyle
+    get() = bodyMedium.copy(fontSize = 15.sp, lineHeight = 21.sp)
+
+val Typography.gifBadge: TextStyle
+    get() = labelSmall.copy(fontSize = 9.sp)

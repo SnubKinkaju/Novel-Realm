@@ -9,7 +9,6 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.feature.messages.info.ReportStep
 import java.time.Instant
-import java.util.UUID
 
 internal enum class MailboxCommand(@StringRes val active: Int, @StringRes val inactive: Int) {
     Archive(R.string.messages_mailbox_unarchive_label, R.string.messages_mailbox_archive_label),
@@ -29,26 +28,6 @@ internal enum class MailboxCommand(@StringRes val active: Int, @StringRes val in
     }
 
     fun label(chat: DirectConversationResponse) = if (isActive(chat)) active else inactive
-}
-
-internal enum class MailboxNoticeKind { Archive, Accepted, Blocked }
-
-/** A snackbar of the list: an archive to undo, an accepted request to open, or a member just blocked. */
-internal data class MailboxUndo(val chatId: Long, val previous: Boolean,
-    val kind: MailboxNoticeKind = MailboxNoticeKind.Archive, val pseudo: String = "",
-    val id: String = UUID.randomUUID().toString()) {
-    val label: UiText = when (kind) {
-        MailboxNoticeKind.Accepted -> UiText.Resource(R.string.messages_mailbox_request_accepted_message)
-        MailboxNoticeKind.Blocked -> UiText.Resource(R.string.messages_mailbox_member_blocked_message, listOf(pseudo))
-        MailboxNoticeKind.Archive -> UiText.Resource(if (previous) R.string.messages_conversation_unarchive_message
-            else R.string.messages_conversation_archive_message)
-    }
-
-    val actionLabel: UiText? = when (kind) {
-        MailboxNoticeKind.Accepted -> UiText.Resource(R.string.messages_mailbox_open_notice_label)
-        MailboxNoticeKind.Blocked -> null
-        MailboxNoticeKind.Archive -> UiText.Resource(R.string.common_undo)
-    }
 }
 
 /** The report or block step opened on a request from the list; no [report] means the block step. */
@@ -87,7 +66,6 @@ internal data class MailboxUiState(
     val loadingMore: Boolean = false,
     val error: UiText? = null,
     val writeError: UiText? = null,
-    val notices: List<MailboxUndo> = emptyList(),
     val typingUntil: Map<Long, Instant> = emptyMap(),
     val summary: MailboxSummary = MailboxSummary(),
     val answering: Set<Long> = emptySet(),
@@ -107,16 +85,20 @@ internal data class MailboxUiState(
     fun typing(chatId: Long, now: Instant): Boolean = typingUntil[chatId]?.isAfter(now) == true
 }
 
-internal fun MailboxUiState.changed(chat: DirectConversationResponse, command: MailboxCommand,
-    previous: Boolean): MailboxUiState {
+internal fun MailboxUiState.blocked(chatId: Long): MailboxUiState =
+    copy(safety = null, rows = rows.filterNot { it.id == chatId })
+
+internal fun MailboxUiState.accepted(chatId: Long): MailboxUiState =
+    copy(rows = rows.filterNot { it.id == chatId }, answering = answering - chatId)
+
+internal fun MailboxUiState.changed(chat: DirectConversationResponse, command: MailboxCommand): MailboxUiState {
     val removed = command == MailboxCommand.Archive && when (folder) {
         Mailbox.Inbox -> chat.archived
         Mailbox.Archived -> !chat.archived
         Mailbox.Requests -> false
     }
 
-    return if (removed) copy(rows = rows.filterNot { it.id == chat.id },
-        notices = notices.filterNot { it.chatId == chat.id } + MailboxUndo(chat.id, previous))
+    return if (removed) copy(rows = rows.filterNot { it.id == chat.id })
     else copy(rows = rows.map { if (it.id == chat.id) chat else it })
 }
 
@@ -132,7 +114,6 @@ internal sealed interface MailboxAction {
     data class Change(val chat: DirectConversationResponse, val command: MailboxCommand) : MailboxAction
     data class MarkRead(val chat: DirectConversationResponse) : MailboxAction
     data class Accept(val chat: DirectConversationResponse) : MailboxAction
-    data class Resolve(val id: String, val undo: Boolean) : MailboxAction
     data class OpenSafety(val chat: DirectConversationResponse, val block: Boolean) : MailboxAction
     data object CloseSafety : MailboxAction
     data class Report(val reason: String) : MailboxAction

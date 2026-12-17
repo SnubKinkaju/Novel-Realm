@@ -9,8 +9,7 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/browse/source/browse/
 // BrowseSourceViewModel.kt (Dialog, setDialog, addFavorite) and the long press of BrowseSourceScreen.kt.
-// Modified for Novel Realm: the dialogs are values of the screen's state; a removal asks nothing and the screen offers
-// to undo it, as the app's rule for what can be undone; the migration from a duplicate opens the migration's search.
+// Modified for Novel Realm to hold the dialogs as values of the screen state.
 package com.novelrealm.mobile.feature.explore.favorite
 
 import androidx.compose.runtime.Immutable
@@ -31,6 +30,8 @@ sealed interface FavoriteQuestion {
 
     val novel: Novel
 
+    data class Remove(override val novel: Novel) : FavoriteQuestion
+
     /** Novels of the same title are in the library already. */
     data class Duplicates(override val novel: Novel, val duplicates: List<DuplicateNovelCard>) : FavoriteQuestion
 
@@ -42,6 +43,7 @@ sealed interface FavoriteQuestion {
 /** What the dialogs of a long press lead to, to what the screen does with them. */
 @Immutable
 data class FavoriteEvents(
+    val onRemove: () -> Unit,
     val onAddDuplicate: (FavoriteQuestion.Duplicates) -> Unit,
     val onChoose: (FavoriteQuestion.Categories, categoryIds: List<Long>) -> Unit,
     val onDismiss: () -> Unit,
@@ -50,21 +52,21 @@ data class FavoriteEvents(
     val onEditCategories: () -> Unit,
 )
 
-/** The question open, and the novel that just left the library, which the screen offers to put back. */
 @Immutable
-data class FavoritePrompt(val question: FavoriteQuestion? = null, val removed: Novel? = null)
+data class FavoritePrompt(val question: FavoriteQuestion? = null)
 
-/**
- * Mihon's long press of a cover: the novel joins the library or leaves it in one local write, before anything else
- * happens; [update] gives the screen's state what the press asks or tells.
- */
 class FavoriteToggles(
     private val repository: BrowseFavoriteRepository,
     private val scope: CoroutineScope,
     private val update: ((FavoritePrompt) -> FavoritePrompt) -> Unit,
 ) {
 
-    fun hold(novel: Novel) = press { repository.toggle(novel) }
+    fun hold(novel: Novel) {
+        if (novel.favorite) update { FavoritePrompt(FavoriteQuestion.Remove(novel)) }
+        else press { repository.toggle(novel) }
+    }
+
+    fun remove(question: FavoriteQuestion.Remove) = press { repository.toggle(question.novel) }
 
     fun addDuplicate(question: FavoriteQuestion.Duplicates) = press { repository.addDuplicate(question.novel) }
 
@@ -75,20 +77,12 @@ class FavoriteToggles(
 
     fun dismiss() = update { it.copy(question = null) }
 
-    fun undo(removed: Novel) {
-        update { it.copy(removed = null) }
-        scope.launch { repository.undoRemoval(removed) }
-    }
-
-    fun removalShown() = update { it.copy(removed = null) }
-
     private fun press(toggle: suspend () -> FavoriteOutcome) {
         update { it.copy(question = null) }
 
         scope.launch {
             when (val outcome = toggle()) {
-                FavoriteOutcome.Added -> Unit
-                is FavoriteOutcome.Removed -> update { it.copy(removed = outcome.novel) }
+                FavoriteOutcome.Added, FavoriteOutcome.Removed -> Unit
                 is FavoriteOutcome.Duplicates -> update { prompt ->
                     prompt.copy(question = FavoriteQuestion.Duplicates(outcome.novel, outcome.duplicates.map(::card)))
                 }

@@ -11,34 +11,39 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.spacing.padding
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 
 private data class StripLook(val text: String, val container: Color, val content: Color)
 
 /**
- * Mihon's AppStateBanners, from the top down: offline, then downloaded only. Each strip stacks under the previous one,
+ * The strips stack in order, offline, downloaded only and private reading,
  * and the first shown also takes the height of the status bar, which it leaves the colour of the page, so a strip stays
  * as thin as Mihon's.
  */
 @Composable
-internal fun AppStateBanners(offline: Boolean, downloadedOnly: Boolean, modifier: Modifier = Modifier) {
+internal fun AppStateBanners(offline: Boolean, downloadedOnly: Boolean, modifier: Modifier = Modifier,
+    privateReading: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val strips = listOf(
         offline to StripLook(stringResource(R.string.app_state_offline_label), colors.inverseSurface,
             colors.inverseOnSurface),
         downloadedOnly to StripLook(stringResource(R.string.app_state_downloaded_only_label), colors.tertiary,
             colors.onTertiary),
+        privateReading to StripLook(stringResource(R.string.reader_private_label), colors.secondaryContainer,
+            colors.onSecondaryContainer),
     )
 
     val statusBars = WindowInsets.statusBars
@@ -68,8 +73,8 @@ internal fun AppStateBanners(offline: Boolean, downloadedOnly: Boolean, modifier
 
 @Composable
 private fun StateStrip(look: StripLook, statusTop: Int) {
-    Text(look.text, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
+    NrText(NrTextRole.Meta, look.text, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
         .windowInsetsPadding(WindowInsets(top = statusTop)).background(look.container)
         .padding(MaterialTheme.padding.extraSmall).semantics { liveRegion = LiveRegionMode.Polite },
-        color = look.content, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium)
+        NrTextOptions(color = look.content, textAlign = TextAlign.Center))
 }

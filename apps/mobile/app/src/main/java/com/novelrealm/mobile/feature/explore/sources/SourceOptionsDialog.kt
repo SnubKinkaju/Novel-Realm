@@ -13,19 +13,14 @@
 // the name alone for a source without a language.
 package com.novelrealm.mobile.feature.explore.sources
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.source.sources.SourceEntry
-import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.core.designsystem.text.NrText
-import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.dialog.NrDialog
+import com.novelrealm.mobile.core.designsystem.row.NrListRow
+import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
 
 @Composable
 internal fun SourceOptionsDialog(source: SourceEntry, onAction: (SourcesAction) -> Unit,
@@ -33,24 +28,16 @@ internal fun SourceOptionsDialog(source: SourceEntry, onAction: (SourcesAction) 
     val close = { onAction(SourcesAction.CloseOptions) }
     val title = if (source.lang.isEmpty()) source.name else "${source.name} (${source.lang.uppercase()})"
 
-    AlertDialog(onDismissRequest = close, confirmButton = {}, modifier = modifier,
-        title = { NrText(NrTextRole.Title, title) },
-        text = {
-            Column {
-                OptionText(stringResource(if (source.pinned) R.string.explore_unpin_description
-                    else R.string.explore_pin_description)) {
-                    onAction(SourcesAction.TogglePin(source.id))
-                    close()
-                }
+    NrDialog(title, close, modifier) {
+        val pin = if (source.pinned) R.string.explore_unpin_description else R.string.explore_pin_description
 
-                OptionText(stringResource(R.string.explore_hide_source_label)) {
-                    onAction(SourcesAction.Hide(source.id))
-                }
-            }
-        })
-}
+        NrListRow(NrRowSpec(stringResource(pin), onClick = {
+            onAction(SourcesAction.TogglePin(source.id))
+            close()
+        }))
 
-@Composable
-private fun OptionText(label: String, onClick: () -> Unit) {
-    NrText(NrTextRole.Body, label, Modifier.clickable(onClick = onClick).fillMaxWidth().padding(vertical = NrSpace.lg))
+        NrListRow(NrRowSpec(stringResource(R.string.explore_hide_source_label), onClick = {
+            onAction(SourcesAction.Hide(source.id))
+        }))
+    }
 }

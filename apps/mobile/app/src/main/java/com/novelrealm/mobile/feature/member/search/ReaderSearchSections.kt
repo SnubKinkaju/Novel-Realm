@@ -1,75 +1,77 @@
 package com.novelrealm.mobile.feature.member.search
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.style.TextOverflow
-import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSize
-import com.novelrealm.mobile.core.designsystem.gesture.NrPressActions
-import com.novelrealm.mobile.core.designsystem.gesture.nrPress
-import com.novelrealm.mobile.core.designsystem.shape.NrShape
-import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
-import com.novelrealm.mobile.core.ui.avatar.UserAvatar
-import com.novelrealm.mobile.core.ui.person.MemberMenuHost
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PeopleOutline
 import androidx.compose.material.icons.outlined.PersonSearch
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import com.novelrealm.mobile.R
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.client.model.MemberSuggestionResponse
 import com.novelrealm.client.model.MemberSummaryResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.readersearch.RecentReader
+import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSize
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrMessageState
+import com.novelrealm.mobile.core.designsystem.gesture.NrPressActions
+import com.novelrealm.mobile.core.designsystem.gesture.nrPress
 import com.novelrealm.mobile.core.designsystem.refresh.PullRefresh
 import com.novelrealm.mobile.core.designsystem.refresh.PullRefreshSpec
 import com.novelrealm.mobile.core.designsystem.row.ListGroupHeader
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
+import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
-import com.novelrealm.mobile.core.ui.person.PersonIdentity
-import com.novelrealm.mobile.core.ui.person.PersonRowEvents
-import com.novelrealm.mobile.core.ui.person.PersonSkeletonList
+import com.novelrealm.mobile.core.ui.person.MemberMenuHost
 import com.novelrealm.mobile.core.ui.person.MemberMenuItem
 import com.novelrealm.mobile.core.ui.person.MemberMenuSpec
 import com.novelrealm.mobile.core.ui.person.MemberRow
 import com.novelrealm.mobile.core.ui.person.MemberRowLook
-import com.novelrealm.mobile.feature.member.rows.PeopleFailure
+import com.novelrealm.mobile.core.ui.person.PersonIdentity
+import com.novelrealm.mobile.core.ui.person.PersonRowEvents
+import com.novelrealm.mobile.core.ui.person.PersonSkeletonList
 import com.novelrealm.mobile.core.ui.person.identity
-import com.novelrealm.mobile.feature.member.rows.nextPageItem
-import com.novelrealm.mobile.feature.member.rows.rowMotion
 import com.novelrealm.mobile.core.ui.person.toPersonReason
 import com.novelrealm.mobile.core.ui.person.toPersonRow
+import com.novelrealm.mobile.feature.member.rows.PeopleFailure
+import com.novelrealm.mobile.feature.member.rows.nextPageItem
+import com.novelrealm.mobile.feature.member.rows.rowMotion
 
 private const val RECENTS_SHOWN = 5
 private const val SUGGESTION_SKELETONS = 6
-private val StateHeight = 240.dp
-private val RecentWidth = 64.dp
+private val StateHeight = NrSocialGeometry.emptyPanelHeight
+private val RecentWidth = NrSocialGeometry.identityTile
 
 internal data class ReaderSearchEvents(val send: (ReaderSearchAction) -> Unit, val navigation: ReaderSearchNavigation) {
     fun open(person: PersonIdentity) {
@@ -198,8 +200,9 @@ private fun RecentFace(reader: RecentReader, events: ReaderSearchEvents, modifie
                 hold)).padding(vertical = NrSpace.xs), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(NrSpace.sm - NrSpace.hair)) {
             UserAvatar(AvatarIdentity(person.id, person.pseudo, person.avatarUrl), NrAvatarSize.feature)
-            Text(person.pseudo, color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+            NrText(NrTextRole.Meta, person.pseudo,
+                options = NrTextOptions(color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis))
         }
     }
 }

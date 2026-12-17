@@ -28,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.R
@@ -43,14 +42,12 @@ import com.novelrealm.mobile.core.designsystem.reorder.rememberNrReorderState
 import com.novelrealm.mobile.core.designsystem.reorder.reorderableItem
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.feature.library.categoryedit.CategoryCreateDialog
 import com.novelrealm.mobile.feature.library.categoryedit.CategoryDeleteDialog
 import com.novelrealm.mobile.feature.library.categoryedit.CategoryListItem
 import com.novelrealm.mobile.feature.library.categoryedit.CategoryListItemActions
 import com.novelrealm.mobile.feature.library.categoryedit.CategoryRenameDialog
-
-private val ITEM_SPACING = 8.dp
-private val LIST_PADDING = 16.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,7 +86,7 @@ private fun CategoryContent(categories: List<Category>, list: LazyListState, pad
     }
 
     LazyColumn(Modifier.fillMaxSize().padding(padding), list,
-        contentPadding = PaddingValues(LIST_PADDING), verticalArrangement = Arrangement.spacedBy(ITEM_SPACING)) {
+        contentPadding = PaddingValues(NrSpace.lg), verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
         items(reorder.items, key = { it.id }) { category ->
             CategoryListItem(category, reorder, CategoryListItemActions(
                 onRename = { onAction(CategoryAction.ShowDialog(CategoryDialog.Rename(category))) },

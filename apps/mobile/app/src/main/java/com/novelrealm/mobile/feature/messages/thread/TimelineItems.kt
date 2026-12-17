@@ -8,12 +8,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -29,9 +28,12 @@ import com.novelrealm.mobile.core.designsystem.shape.NrClusterPosition
 import com.novelrealm.mobile.core.designsystem.shape.nrBubbleShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.typing.NrTypingDots
-import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.date.LocalDay
 import com.novelrealm.mobile.core.ui.date.chatDividerLabel
 import com.novelrealm.mobile.feature.messages.bubble.clusterPositions
@@ -121,9 +123,9 @@ private fun statusLine(input: TimelineInput): TimelineItem.Status? {
 
 @Composable
 internal fun TimeDivider(at: String?, day: LocalDay, modifier: Modifier = Modifier) {
-    Text(chatDividerLabel(at, day).resolve(), modifier.fillMaxWidth().padding(top = NrSpace.lg, bottom = NrSpace.sm),
-        MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
-        style = MaterialTheme.typography.labelMedium)
+    NrText(NrTextRole.Meta, chatDividerLabel(at, day).resolve(),
+        modifier.fillMaxWidth().padding(top = NrSpace.lg, bottom = NrSpace.sm),
+        NrTextOptions(color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center))
 }
 
 /** « Envoi… », « Envoyé », « Vu », or the failures, of which « Non envoyé · Réessayer » is a button. */
@@ -139,9 +141,8 @@ internal fun StatusLine(item: TimelineItem.Status, retry: (UUID) -> Unit, modifi
 
     Box(modifier.fillMaxWidth().then(tap).padding(horizontal = NrSpace.lg)
         .semantics { liveRegion = LiveRegionMode.Polite }, contentAlignment = Alignment.CenterEnd) {
-        Text(item.text.resolve(), Modifier.padding(top = NrSpace.xs),
-            if (failed) colors.error else colors.onSurfaceVariant,
-            style = MaterialTheme.typography.labelMedium)
+        NrText(NrTextRole.Meta, item.text.resolve(), Modifier.padding(top = NrSpace.xs),
+            NrTextOptions(color = if (failed) colors.error else colors.onSurfaceVariant))
     }
 }
 

@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -33,7 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -41,12 +39,15 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.novelrealm.client.model.QuoteResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.color.NrPigment
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
@@ -58,7 +59,6 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
-import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.theme.materialColors
 import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerToggle
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteSelectionState
@@ -135,7 +135,7 @@ fun BoxScope.QuoteConfirmationBanner(
         AnimatedVisibility(
             visible = message != null && landed,
             enter = if (!motion.level.decorated) fadeIn(policy.effect()) else fadeIn(tween(CHIP_IN_MILLIS)) +
-                scaleIn(spring(dampingRatio = 0.5f, stiffness = 650f), initialScale = CHIP_FROM_SCALE),
+                scaleIn(policy.popSpring(), initialScale = CHIP_FROM_SCALE),
             exit = if (!motion.level.decorated) fadeOut(policy.effect())
                 else fadeOut(tween(CHIP_OUT_MILLIS)) + scaleOut(tween(CHIP_OUT_MILLIS), targetScale = CHIP_TO_SCALE),
             modifier = Modifier
@@ -201,7 +201,7 @@ private fun DrawScope.drawOrb(center: Offset, color: Color, alpha: Float, halo: 
     if (halo) {
         val glow = HaloRadius.toPx()
         drawCircle(
-            Brush.radialGradient(listOf(color.copy(alpha = HALO_ALPHA * alpha), Color.Transparent), center, glow),
+            Brush.radialGradient(listOf(color.copy(alpha = HALO_ALPHA * alpha), NrPigment.transparent), center, glow),
             glow,
             center,
         )
@@ -209,7 +209,7 @@ private fun DrawScope.drawOrb(center: Offset, color: Color, alpha: Float, halo: 
 
     drawCircle(color, radius, center, alpha = alpha)
 
-    if (halo) drawCircle(Color.White, radius * CORE_SHARE, center, alpha = CORE_ALPHA * alpha)
+    if (halo) drawCircle(NrPigment.white, radius * CORE_SHARE, center, alpha = CORE_ALPHA * alpha)
 }
 
 private fun arc(start: Offset, bend: Offset, end: Offset, fraction: Float): Offset {

@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
@@ -28,14 +28,14 @@ import com.novelrealm.mobile.core.ui.gif.GifFavoriteHearts
 
 private const val RAIL_ALPHA = 0.12f
 
-private val RootAvatarSize = 36.dp
-internal val ReplyAvatarSize = 24.dp
+private val RootAvatarSize = NrSocialGeometry.rootAvatar
+internal val ReplyAvatarSize = NrSpace.xxl
 private val AvatarGap = NrSpace.md
 private val DefaultContentInset = NrSpace.lg
 
 /** The top padding of a message, from which the rails measure where its avatar lies. */
 internal val RowTopPadding = NrSpace.md
-internal val RailStroke = 1.5.dp
+internal val RailStroke = NrSocialGeometry.threadRail
 internal val RailGap = NrSpace.xs
 
 /**

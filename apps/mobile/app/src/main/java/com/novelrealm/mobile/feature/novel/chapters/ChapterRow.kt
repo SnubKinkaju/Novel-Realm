@@ -26,9 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Circle
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,14 +36,20 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.download.listing.downloadIndication
 import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
+import com.novelrealm.mobile.core.designsystem.spacing.NrNovelGeometry
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences.ChapterSwipe
 import com.novelrealm.mobile.core.ui.download.ChapterDownloadIndicator
 import com.novelrealm.mobile.core.ui.download.ChapterDownloadTap
@@ -54,7 +58,6 @@ private const val COMPLETE_PERCENT = 100
 private const val READ_ALPHA = 0.38f
 private const val SECONDARY_ALPHA = 0.78f
 private const val SUBTITLE_SEPARATOR = " · "
-private val UNREAD_DOT_SIZE = 8.dp
 
 /**
  * A chapter as its row shows it: [title] by the novel's display mode, [dateLabel] its upload or fetch day, whether it
@@ -147,7 +150,8 @@ internal fun ChapterLine(row: ChapterRowUiState, onDownload: (ChapterDownloadTap
 
     Row(Modifier.fillMaxWidth().background(background).padding(start = NrSpace.lg, end = NrSpace.sm),
         verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(vertical = NrSpace.md), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.weight(1f).padding(vertical = NrSpace.md),
+            verticalArrangement = Arrangement.spacedBy(NrNovelGeometry.chapterLineGap)) {
             ChapterTitleLine(row, textAlpha)
             ChapterSubtitle(row)
         }
@@ -163,18 +167,19 @@ internal fun ChapterLine(row: ChapterRowUiState, onDownload: (ChapterDownloadTap
 private fun ChapterTitleLine(row: ChapterRowUiState, textAlpha: Float) {
     val colors = MaterialTheme.colorScheme
 
-    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.hair), verticalAlignment = Alignment.CenterVertically) {
         if (!row.read) {
-            Icon(Icons.Filled.Circle, null, Modifier.padding(end = NrSpace.xs).size(UNREAD_DOT_SIZE),
-                tint = colors.primary)
+            NrIcon(NrIconSpec(Icons.Filled.Circle, null),
+                Modifier.padding(end = NrSpace.xs).size(NrNovelGeometry.unreadDot), tint = colors.primary)
         }
 
         if (row.chapter.bookmark) {
-            Icon(Icons.Filled.Bookmark, null, Modifier.size(18.dp), tint = colors.primary)
+            NrIcon(NrIconSpec(Icons.Filled.Bookmark, null), Modifier.size(NrSize.iconCompact), tint = colors.primary)
         }
 
-        Text(row.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium, color = colors.onSurface.copy(alpha = textAlpha))
+        NrText(NrTextRole.Secondary, row.title,
+            options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = colors.onSurface.copy(alpha = textAlpha)))
     }
 }
 
@@ -187,16 +192,18 @@ private fun ChapterSubtitle(row: ChapterRowUiState) {
     val scanlator = row.chapter.scanlator?.takeIf { it.isNotBlank() }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(row.dateLabel, style = style, color = color.copy(alpha = alpha), maxLines = 1)
+        NrText(NrTextRole.Inherit, row.dateLabel,
+            options = NrTextOptions(style = style, color = color.copy(alpha = alpha), maxLines = 1))
 
         row.startedPercent?.let {
-            Text(stringResource(R.string.novel_chapter_progress_short, it), style = style,
-                color = color.copy(alpha = READ_ALPHA), maxLines = 1)
+            NrText(NrTextRole.Inherit, stringResource(R.string.novel_chapter_progress_short, it),
+                options = NrTextOptions(style = style, color = color.copy(alpha = READ_ALPHA), maxLines = 1))
         }
 
         scanlator?.let {
-            Text(SUBTITLE_SEPARATOR + it, style = style, color = color.copy(alpha = alpha), maxLines = 1,
-                overflow = TextOverflow.Ellipsis)
+            NrText(NrTextRole.Inherit, SUBTITLE_SEPARATOR + it,
+                options = NrTextOptions(style = style, color = color.copy(alpha = alpha), maxLines = 1,
+                    overflow = TextOverflow.Ellipsis))
         }
     }
 }

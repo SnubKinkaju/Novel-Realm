@@ -41,10 +41,14 @@ class SettingsLibraryViewModel(
         combine(libraryPreferences.askCategory.changes(), libraryPreferences.defaultCategory.changes(),
             ::CategoryDefault),
         libraryPreferences.categorizedDisplaySettings.changes(),
-        updateChoice(),
-        ::SettingsLibraryUiState,
-    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), SettingsLibraryUiState(
+        combine(updateChoice(), combine(libraryPreferences.swipeToStartAction.changes(),
+            libraryPreferences.swipeToEndAction.changes(), ::ChapterSwipeChoices), ::Pair),
+    ) { categories, display, default, grouped, (update, swipes) ->
+        SettingsLibraryUiState(categories, display, default, grouped, update, swipes)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), SettingsLibraryUiState(
         displayMode = libraryPreferences.displayMode.get(),
+        swipes = ChapterSwipeChoices(libraryPreferences.swipeToStartAction.get(),
+            libraryPreferences.swipeToEndAction.get()),
         categoryDefault = CategoryDefault(libraryPreferences.askCategory.get(),
             libraryPreferences.defaultCategory.get()),
     ))
@@ -54,6 +58,8 @@ class SettingsLibraryViewModel(
             is SettingsLibraryAction.SetDisplayMode -> libraryPreferences.displayMode.set(action.mode)
             is SettingsLibraryAction.SetDefaultCategory -> setDefaultCategory(action.choice)
             is SettingsLibraryAction.SetCategorizedDisplay -> setCategorizedDisplay(action.enabled)
+            is SettingsLibraryAction.SetSwipeToStart -> libraryPreferences.swipeToStartAction.set(action.swipe)
+            is SettingsLibraryAction.SetSwipeToEnd -> libraryPreferences.swipeToEndAction.set(action.swipe)
             is SettingsLibraryAction.SetUpdateInterval -> libraryPreferences.autoUpdateInterval.set(action.hours)
             is SettingsLibraryAction.SetDeviceRestrictions ->
                 libraryPreferences.autoUpdateDeviceRestrictions.set(action.restrictions)

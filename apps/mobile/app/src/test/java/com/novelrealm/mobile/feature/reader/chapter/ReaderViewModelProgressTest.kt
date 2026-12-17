@@ -143,6 +143,20 @@ class ReaderViewModelProgressTest {
     }
 
     @Test
+    fun enablingPrivateReadingDiscardsAPositionStillWaitingToBeSaved() = runTest(main.dispatcher) {
+        seed()
+
+        val viewModel = open(chapters[0])
+
+        viewModel.onAction(ReaderAction.Read(chapters[0].id, MIDDLE, 40))
+        BasePreferences(bed.preferences).incognitoMode.set(true)
+        viewModel.onAction(ReaderAction.Paused)
+        advanceTimeBy(SETTLE_MILLIS + 1)
+
+        assertNull(positions.getPosition(chapters[0].id))
+    }
+
+    @Test
     fun incognitoTheReaderRecordsNoPositionNoFinishAndNoHistory() = runTest(main.dispatcher) {
         seed()
         BasePreferences(bed.preferences).incognitoMode.set(true)
@@ -276,6 +290,29 @@ class ReaderViewModelProgressTest {
         advanceUntilIdle()
 
         assertEquals(emptyList<Long>(), bed.downloads.queuedFirst)
+    }
+
+    @Test
+    fun privateReadingNeverDownloadsAheadOrCleansUpAfterAnExplicitFinish() = runTest(main.dispatcher) {
+        seed(count = 4)
+        BasePreferences(bed.preferences).incognitoMode.set(true)
+        DownloadPreferences(bed.preferences).autoDownloadWhileReading.set(2)
+        DownloadPreferences(bed.preferences).removeAfterReadSlots.set(0)
+        bed.download(novel.url, chapters[0].url, "One.")
+        bed.download(novel.url, chapters[1].url, "Two.")
+
+        val store = ViewModelStore()
+        val factory = viewModelFactory { initializer { open(chapters[0]) } }
+        val model = ViewModelProvider.create(store, factory)[ReaderViewModel::class]
+
+        model.onAction(ReaderAction.Read(chapters[0].id, ChapterPosition(0, 5_000), 40))
+        model.onAction(ReaderAction.Finish)
+        store.clear()
+
+        assertFalse(rows.getChapterById(chapters[0].id)!!.read)
+        assertEquals(emptyList<String>(), bed.downloads.aheadFrom)
+        assertEquals(emptyList<String>(), bed.downloads.finished)
+        assertEquals(0, bed.downloads.pendingDeletions)
     }
 
     @Test

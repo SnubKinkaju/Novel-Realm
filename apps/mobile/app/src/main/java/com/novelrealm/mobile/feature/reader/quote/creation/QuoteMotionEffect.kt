@@ -2,7 +2,6 @@ package com.novelrealm.mobile.feature.reader.quote.creation
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -11,10 +10,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.feature.reader.quote.highlight.GLIDE_MILLIS
-import com.novelrealm.mobile.feature.reader.quote.motion.MotionLevel
 import com.novelrealm.mobile.feature.reader.quote.motion.QuoteMotion
 import com.novelrealm.mobile.feature.reader.quote.motion.RESTING_GLOW
-import com.novelrealm.mobile.feature.reader.quote.motion.quoteMotionLevel
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteRange
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteSelectionState
 import kotlinx.coroutines.CoroutineScope
@@ -41,12 +38,11 @@ private const val NANOS_PER_MILLI = 1_000_000L
 
 @Composable
 internal fun QuoteMotionEffect(quote: QuoteSelectionState, policy: NrMotion) {
-    val level = policy.quoteMotionLevel()
     val motion = quote.motion
 
-    SideEffect { motion.level = level }
+    SideEffect { motion.level = policy }
 
-    LaunchedEffect(quote, level) {
+    LaunchedEffect(quote, policy) {
         var previous: QuoteRange? = null
         var glide: Job? = null
         var exit: Job? = null
@@ -56,14 +52,14 @@ internal fun QuoteMotionEffect(quote: QuoteSelectionState, policy: NrMotion) {
                 range != null && previous == null -> {
                     exit?.cancel()
                     quote.shown = range
-                    enter(motion, level)
+                    enter(motion, policy)
                 }
 
                 range != null -> {
                     quote.shown = range
                     glide?.cancel()
 
-                    if (level.decorated) glide = launch { tickGlide(motion) }
+                    if (policy.decorated) glide = launch { tickGlide(motion) }
                 }
 
                 previous != null -> exit = launch {
@@ -77,7 +73,7 @@ internal fun QuoteMotionEffect(quote: QuoteSelectionState, policy: NrMotion) {
     }
 }
 
-private fun CoroutineScope.enter(motion: QuoteMotion, level: MotionLevel) {
+private fun CoroutineScope.enter(motion: QuoteMotion, level: NrMotion) {
     if (!level.decorated) {
         launch { settleAtOnce(motion) }
 
@@ -87,13 +83,13 @@ private fun CoroutineScope.enter(motion: QuoteMotion, level: MotionLevel) {
     launch { motion.presence.animateTo(1f, tween(PRESENCE_MILLIS)) }
     launch {
         motion.reveal.snapTo(0f)
-        motion.reveal.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 420f))
+        motion.reveal.animateTo(1f, level.selectionSpring())
     }
 
     launch {
         motion.handles.snapTo(0f)
         delay(HANDLES_DELAY_MILLIS)
-        motion.handles.animateTo(1f, spring(dampingRatio = 0.48f, stiffness = 520f))
+        motion.handles.animateTo(1f, level.popSpring())
     }
 
     surge(motion)

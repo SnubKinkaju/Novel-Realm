@@ -1,0 +1,14 @@
+<resources>
+    <plurals name="chapter_delete_downloads_title">
+        <item quantity="one">Supprimer %1$d chapitre téléchargé ?</item>
+        <item quantity="many">Supprimer %1$d chapitres téléchargés ?</item>
+        <item quantity="other">Supprimer %1$d chapitres téléchargés ?</item>
+    </plurals>
+    <string name="settings_chapter_swipes_title">Gestes sur les chapitres</string>
+    <string name="settings_chapter_swipe_left">Balayer vers la gauche</string>
+    <string name="settings_chapter_swipe_right">Balayer vers la droite</string>
+    <string name="settings_chapter_swipe_none">Aucune action</string>
+    <string name="settings_chapter_swipe_bookmark">Ajouter ou retirer le signet</string>
+    <string name="settings_chapter_swipe_read">Marquer comme lu ou non lu</string>
+    <string name="settings_chapter_swipe_download">Télécharger, annuler ou supprimer</string>
+</resources>

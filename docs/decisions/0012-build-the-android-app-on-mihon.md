@@ -22,7 +22,7 @@ Chosen option: "adapt Mihon's code where it fits", because its screens already a
 
 Each adapted Kotlin file opens with the header `// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.`, which marks it as changed from the original. `apps/mobile/THIRD_PARTY_NOTICES.md` names what was adapted: library layouts, reading and selection controls, category management, settings sheets and related components. The root README repeats it under its licence. Most adapted files sit in the design kit (`core/designsystem`), the library, the novel page, the settings and the updates.
 
-The app also follows three principles taken from Mihon. A reversible action acts at once and offers an undo notice, **Annuler** (undo), instead of asking for confirmation. An icon or a state that speaks for itself carries no text label. A row of a list has no overflow menu of its own: its actions live in the selection bars, such as `SelectionActionBar` and `ChapterSelectionBar`.
+The app also follows three principles taken from Mihon. The action determines the safeguard. A category picker commits on confirmation. Removing novels from the library or deleting downloaded chapters in bulk asks before making the change. Undo remains available where it reverses an immediate action, such as a reader display reset. An icon or a state that speaks for itself carries no text label. A row of a list has no overflow menu of its own: its actions live in the selection bars, such as `SelectionActionBar` and `ChapterSelectionBar`.
 
 ### Consequences
 

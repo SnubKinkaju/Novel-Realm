@@ -16,10 +16,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
@@ -27,17 +24,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.MemberSuggestionResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
+import com.novelrealm.mobile.core.designsystem.button.NrIconButton
+import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
 import com.novelrealm.mobile.core.designsystem.row.ListGroupHeader
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Curve
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
 
@@ -57,7 +61,7 @@ data class SuggestionEvents(
     },
 )
 
-private val SeeAllWidth = 104.dp
+private val SeeAllWidth = NrSocialGeometry.suggestionsWidth
 
 private fun MemberSuggestionResponse.spec(view: SuggestionsView) =
     member.toPersonRow(MemberRowLook(member.id in view.busy, reason?.toPersonReason()))
@@ -126,14 +130,11 @@ fun PersonCarousel(view: SuggestionsView, events: SuggestionEvents, modifier: Mo
 private fun CarouselHeader(seeAll: () -> Unit, close: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth().padding(start = NrSpace.lg, end = NrSpace.sm, top = NrSpace.md, bottom = NrSpace.xs),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.ui_person_suggestions_title), Modifier.weight(1f),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+        NrText(NrTextRole.Section, stringResource(R.string.ui_person_suggestions_title), Modifier.weight(1f),
+            NrTextOptions(fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface))
 
         if (close != null) {
-            IconButton(close) {
-                Icon(Icons.Outlined.Close, stringResource(R.string.common_close), Modifier.size(NrSize.iconInline))
-            }
+            NrIconButton(NrIconButtonSpec(stringResource(R.string.common_close), Icons.Outlined.Close), close)
         } else {
             NrButton(NrButtonSpec(stringResource(R.string.ui_person_see_all_label), NrButtonKind.Text), seeAll)
         }
@@ -144,8 +145,8 @@ private fun CarouselHeader(seeAll: () -> Unit, close: (() -> Unit)?) {
 private fun SeeAllTile(seeAll: () -> Unit) {
     Column(Modifier.size(SeeAllWidth, PersonCardHeight).clickable(role = Role.Button, onClick = seeAll),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(NrSize.iconAction))
-        Text(stringResource(R.string.ui_person_see_all_label), Modifier.padding(top = NrSpace.sm),
-            style = MaterialTheme.typography.labelLarge)
+        NrIcon(NrIconSpec(Icons.AutoMirrored.Outlined.ArrowForward, null), Modifier.size(NrSize.iconAction))
+        NrText(NrTextRole.Label, stringResource(R.string.ui_person_see_all_label),
+            Modifier.padding(top = NrSpace.sm))
     }
 }

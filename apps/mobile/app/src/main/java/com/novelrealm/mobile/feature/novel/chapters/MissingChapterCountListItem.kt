@@ -19,9 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +29,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.surface.NrDivider
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.novel.chapterCountLabel
 
@@ -42,10 +44,9 @@ internal fun MissingChapterCountListItem(count: Int, modifier: Modifier = Modifi
     Row(modifier.padding(horizontal = NrSpace.lg, vertical = NrSpace.sm).alpha(SECONDARY_ALPHA),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(NrSpace.lg)) {
-        HorizontalDivider(Modifier.weight(1f))
-        Text(pluralStringResource(R.plurals.novel_missing_chapter_count, count, count),
-            style = MaterialTheme.typography.labelMedium)
-        HorizontalDivider(Modifier.weight(1f))
+        NrDivider(Modifier.weight(1f))
+        NrText(NrTextRole.Meta, pluralStringResource(R.plurals.novel_missing_chapter_count, count, count))
+        NrDivider(Modifier.weight(1f))
     }
 }
 
@@ -64,13 +65,13 @@ internal fun ChapterListHeader(count: Int?, missingCount: Int, enabled: Boolean,
             chapterCountLabel(count).resolve()
         }
 
-        Text(label, style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onBackground)
+        NrText(NrTextRole.Section, label, options = NrTextOptions(color = MaterialTheme.colorScheme.onBackground))
 
         if (missingCount > 0) {
-            Text(pluralStringResource(R.plurals.novel_missing_chapter_count, missingCount, missingCount), maxLines = 1,
-                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error.copy(alpha = SECONDARY_ALPHA))
+            NrText(NrTextRole.Detail,
+                pluralStringResource(R.plurals.novel_missing_chapter_count, missingCount, missingCount),
+                options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.error.copy(alpha = SECONDARY_ALPHA)))
         }
     }
 }

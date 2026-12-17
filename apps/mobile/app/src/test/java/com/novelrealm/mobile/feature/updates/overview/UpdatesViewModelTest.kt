@@ -1,5 +1,8 @@
 package com.novelrealm.mobile.feature.updates.overview
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.libraryupdate.work.StartLibraryUpdate
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.chapter.ChapterListChange
 import com.novelrealm.mobile.core.data.chapter.ChapterListRepository
@@ -8,6 +11,9 @@ import com.novelrealm.mobile.core.data.download.DownloadTestbed
 import com.novelrealm.mobile.core.data.download.TEST_SOURCE_ID
 import com.novelrealm.mobile.core.data.download.listing.ChapterDownloads
 import com.novelrealm.mobile.core.data.download.queue.Download
+import com.novelrealm.mobile.core.data.libraryupdate.run.ManualUpdate
+import com.novelrealm.mobile.core.data.libraryupdate.run.ManualUpdateStore
+import com.novelrealm.mobile.core.data.libraryupdate.run.ManualUpdateSummary
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.updates.GetUpdates
 import com.novelrealm.mobile.core.data.updates.UpdatesRepository
@@ -51,8 +57,9 @@ class UpdatesViewModelTest {
         val store = InMemoryPreferenceStore()
         val updates = UpdatesPreferences(store)
         val libraryPreferences = LibraryPreferences(store)
+        val manual = ManualUpdateStore()
         val viewModel = UpdatesViewModel(GetUpdates(UpdatesRepository(fixture.handler), Dispatchers.Main), updates,
-            libraryPreferences, ChapterDownloads(downloads.manager))
+            libraryPreferences, ChapterDownloads(downloads.manager), manual, StartLibraryUpdate { true })
 
         val ids: List<Long> get() = chapters.map { it.id }
     }
@@ -78,6 +85,79 @@ class UpdatesViewModelTest {
 
     private suspend fun UpdatesViewModel.shown(predicate: (List<Long>) -> Boolean) =
         uiState.first { !it.isLoading && predicate(it.items.map { item -> item.update.chapterId }) }
+
+    @Test
+    fun refreshingFromRecentsAcknowledgesTheLibraryOnceEvenIfEverythingIsFiltered() = runTest {
+        val library = library()
+        val model = library.viewModel
+
+        model.onAction(UpdatesAction.Refresh(fromPull = false))
+
+        val notice = requireNotNull(model.uiState.first { it.refresh.notice != null }.refresh.notice)
+
+        assertEquals(UiText.Resource(R.string.library_updating_library_message), notice.message)
+
+        model.onAction(UpdatesAction.RefreshShown(notice.id))
+        library.manual.record(ManualUpdate(null, 0, 5))
+
+        val state = model.uiState.first { it.manualReport?.skipped == 5 && it.refresh.notice == null }
+
+        assertEquals(ManualUpdateSummary(0, 0, 0), state.manualReport?.summary)
+        assertFalse(state.refresh.pulling)
+    }
+
+    @Test
+    fun anEntirelyFilteredShelfKeepsTheCountInRecents() = runTest {
+        val library = library()
+        val run = ManualUpdate(2, 0, 3)
+
+        library.manual.record(run)
+
+        assertEquals(run.copy(summary = ManualUpdateSummary(0, 0, 0)),
+            library.viewModel.uiState.first { it.manualReport != null }.manualReport)
+    }
+
+    @Test
+    fun anEmptyShelfHasNoSkippedBooks() = runTest {
+        val library = library()
+        val run = ManualUpdate(2, 0, 0)
+
+        library.manual.record(run)
+
+        assertEquals(run.copy(summary = ManualUpdateSummary(0, 0, 0)),
+            library.viewModel.uiState.first { it.manualReport != null }.manualReport)
+    }
+
+    @Test
+    fun closingTheProfileClearsAnEmptyReport() {
+        val store = ManualUpdateStore()
+
+        store.record(ManualUpdate(2, 0, 3))
+        assertEquals(3, store.report.value?.skipped)
+
+        store.clear()
+        assertEquals(null, store.report.value)
+    }
+
+    @Test
+    fun onlyACompletedReportIsAvailableUntilAnotherRunOrProfileChange() = runTest {
+        val library = library()
+        val state = library.viewModel.uiState
+        val run = ManualUpdate(null, 3, 1)
+        val report = run.copy(summary = ManualUpdateSummary(2, 1, 4))
+
+        library.manual.record(report)
+        assertEquals(report, state.first { it.manualReport != null }.manualReport)
+
+        library.manual.record(run)
+        assertEquals(null, state.first { it.manualReport != report }.manualReport)
+
+        library.manual.record(report)
+        assertEquals(report, state.first { it.manualReport != null }.manualReport)
+
+        library.manual.clear()
+        assertEquals(null, state.first { it.manualReport != report }.manualReport)
+    }
 
     @Test
     fun theUpdatesAreNewestFirstUnderTheirDayWithTheLastLibraryUpdate() = runTest {

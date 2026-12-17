@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -16,14 +15,18 @@ import com.novelrealm.mobile.core.designsystem.button.NrPillButton
 import com.novelrealm.mobile.core.designsystem.button.NrPillSpec
 import com.novelrealm.mobile.core.designsystem.button.NrPillStyle
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 
 /** The answers to a request, in place of the field: block, refuse, or accept and write back. */
 @Composable
 internal fun RequestFooter(peer: String, busy: Boolean, events: RequestFooterEvents, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(NrSpace.lg),
         verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
-        Text(stringResource(com.novelrealm.mobile.R.string.messages_request_read_notice, peer),
-            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        NrText(NrTextRole.Secondary,
+            stringResource(com.novelrealm.mobile.R.string.messages_request_read_notice, peer),
+            options = NrTextOptions(color = MaterialTheme.colorScheme.onSurfaceVariant))
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(NrSpace.sm, Alignment.End)) {
             NrPillButton(NrPillSpec(stringResource(com.novelrealm.mobile.R.string.messages_mailbox_block_label),
                 NrPillStyle.Muted), events.block)

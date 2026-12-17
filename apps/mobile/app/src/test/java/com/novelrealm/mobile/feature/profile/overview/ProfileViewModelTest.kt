@@ -139,6 +139,9 @@ class ProfileViewModelTest {
         assertEquals(0L, page.uiState.value.profile?.followerCount)
         assertFalse(page.uiState.value.busy)
 
+        page.onAction(ProfileAction.NoticeHandled(page.uiState.value.notices.single().id))
+        assertTrue(page.uiState.value.notices.isEmpty())
+
         api.followFailure = null
         page.onAction(ProfileAction.Change(MemberCommand.Follow))
         assertEquals(MemberRelationStatus.FOLLOWING, page.uiState.value.profile?.member?.relation)
@@ -158,10 +161,9 @@ class ProfileViewModelTest {
 
         api.failure = null
 
-        val notice = page.uiState.value.notices.single()
-        page.onAction(ProfileAction.NoticeHandled(notice.id, true))
+        page.onAction(ProfileAction.Refresh)
         assertTrue(page.uiState.value.notices.isEmpty())
-        assertEquals(MemberRelationStatus.REQUESTED, page.uiState.value.profile?.member?.relation)
+        assertEquals(MemberRelationStatus.NONE, page.uiState.value.profile?.member?.relation)
         assertNull(page.uiState.value.profile?.member?.bio)
     }
 
@@ -175,7 +177,11 @@ class ProfileViewModelTest {
         assertNull(page.uiState.value.profile)
 
         api.failure = null
-        page.onAction(ProfileAction.NoticeHandled(page.uiState.value.notices.single().id, true))
+        page.onAction(ProfileAction.Refresh)
+        assertTrue(page.uiState.value.notices.isEmpty())
+        assertEquals(true, page.uiState.value.profile?.muted)
+
+        page.onAction(ProfileAction.Change(MemberCommand.Unmute))
         assertEquals("Une bio", page.uiState.value.profile?.member?.bio)
     }
 
@@ -192,6 +198,7 @@ class ProfileViewModelTest {
         assertEquals(0, blocked.profile?.actions?.size)
 
         page.onAction(ProfileAction.Change(MemberCommand.Unblock))
+        assertTrue(page.uiState.value.notices.isEmpty())
         assertEquals(false, page.uiState.value.profile?.blocked)
         assertEquals("Une bio", page.uiState.value.profile?.member?.bio)
     }

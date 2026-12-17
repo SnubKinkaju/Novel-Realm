@@ -14,26 +14,14 @@
 package com.novelrealm.mobile.feature.library.header
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FilterList
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -45,6 +33,13 @@ import com.novelrealm.mobile.core.designsystem.appbar.SelectionAppBar
 import com.novelrealm.mobile.core.designsystem.appbar.SelectionBarOptions
 import com.novelrealm.mobile.core.designsystem.appbar.SelectionScopeActions
 import com.novelrealm.mobile.core.designsystem.badge.Pill
+import com.novelrealm.mobile.core.designsystem.button.NrIconButton
+import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.menu.NrMenuButton
+import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.notification.NotificationBell
 
 private const val PILL_ALPHA_DARK = 0.12f
@@ -76,13 +71,8 @@ internal fun LibraryHeader(header: LibraryHeaderContent, actions: LibraryHeaderA
     SearchToolbar(header.searchQuery, actions.search, modifier, SearchToolbarOptions(
         titleContent = { HeaderTitle(header) },
         actions = {
-            val filterTint = if (header.hasActiveFilters) MaterialTheme.colorScheme.primary
-                else LocalContentColor.current
-
-            IconButton(actions.filter) {
-                Icon(Icons.Rounded.FilterList, stringResource(R.string.common_filter_label), tint = filterTint)
-            }
-
+            NrIconButton(NrIconButtonSpec(stringResource(R.string.common_filter_label), Icons.Rounded.FilterList,
+                highlighted = header.hasActiveFilters), actions.filter)
             LibraryOverflow(actions)
             NotificationBell(actions.bell)
         },
@@ -96,7 +86,8 @@ private fun HeaderTitle(header: LibraryHeaderContent) {
     val pillAlpha = if (isSystemInDarkTheme()) PILL_ALPHA_DARK else PILL_ALPHA_LIGHT
 
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(header.title, Modifier.weight(1f, false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        NrText(NrTextRole.Inherit, header.title, Modifier.weight(1f, false),
+            NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis))
 
         header.count?.let { count ->
             Pill(count.toString(), color = MaterialTheme.colorScheme.onBackground.copy(alpha = pillAlpha),
@@ -107,30 +98,13 @@ private fun HeaderTitle(header: LibraryHeaderContent) {
 
 @Composable
 private fun LibraryOverflow(actions: LibraryHeaderActions) {
-    var open by remember { mutableStateOf(false) }
-    val pick = { action: () -> Unit ->
-        open = false
-        action()
-    }
+    val items = listOfNotNull(
+        actions.updateLibrary?.let { NrMenuItemSpec(stringResource(R.string.library_refresh_label), it) },
+        actions.updateCategory?.let { NrMenuItemSpec(stringResource(R.string.library_update_shelf_label), it) },
+        NrMenuItemSpec(stringResource(R.string.download_queue_title), actions.openDownloadQueue),
+        NrMenuItemSpec(stringResource(R.string.library_open_random_label), actions.openRandom),
+        NrMenuItemSpec(stringResource(R.string.library_manage_shelves_label), actions.editCategories),
+    )
 
-    Box {
-        IconButton({ open = true }) {
-            Icon(Icons.Rounded.MoreVert, stringResource(R.string.common_more_options_description))
-        }
-
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            actions.updateLibrary?.let { update ->
-                DropdownMenuItem({ Text(stringResource(R.string.library_refresh_label)) }, { pick(update) })
-            }
-
-            actions.updateCategory?.let { update ->
-                DropdownMenuItem({ Text(stringResource(R.string.library_update_shelf_label)) }, { pick(update) })
-            }
-
-            DropdownMenuItem({ Text(stringResource(R.string.library_open_random_label)) },
-                { pick(actions.openRandom) })
-            DropdownMenuItem({ Text(stringResource(R.string.library_manage_shelves_label)) },
-                { pick(actions.editCategories) })
-        }
-    }
+    NrMenuButton(items)
 }

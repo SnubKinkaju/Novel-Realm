@@ -1,8 +1,6 @@
 package com.novelrealm.mobile.core.designsystem.reorder
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.ui.Modifier
@@ -10,8 +8,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.zIndex
+import com.novelrealm.mobile.core.designsystem.motion.settleSpring
 
-private val placement = spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow, IntOffset.VisibilityThreshold)
+private val placement = settleSpring(IntOffset.VisibilityThreshold)
 
 /**
  * Places the row of [key] in a reorderable list: the other rows glide to their new places, while the held one skips

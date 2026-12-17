@@ -14,24 +14,27 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.network.resolveImageUrl
 import com.novelrealm.mobile.feature.messages.preview.messageExcerpt
 
@@ -48,16 +51,17 @@ internal fun AttachmentPreview(draft: MessageDraft, onRemove: () -> Unit, modifi
         horizontalArrangement = Arrangement.spacedBy(NrSpace.md), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(NrSize.iconState).aspectRatio(NrLayout.coverRatio).clip(NrShape.tiny)
             .background(colors.surfaceVariant), contentAlignment = Alignment.Center) {
-            Icon(Icons.AutoMirrored.Outlined.MenuBook, null, Modifier.size(NrSize.iconMeta), colors.onSurfaceVariant)
+            NrIcon(NrIconSpec(Icons.AutoMirrored.Outlined.MenuBook, null), Modifier.size(NrSize.iconMeta),
+                tint = colors.onSurfaceVariant)
             draft.thumbnail()?.let {
                 AsyncImage(resolveImageUrl(it), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
             }
         }
 
         Column(Modifier.weight(1f)) {
-            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
-            Text(detail, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.labelMedium)
+            NrText(NrTextRole.Label, title, options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis))
+            NrText(NrTextRole.Meta, detail, options = NrTextOptions(color = colors.onSurfaceVariant, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis))
         }
 
         NrIconButton(NrIconButtonSpec(

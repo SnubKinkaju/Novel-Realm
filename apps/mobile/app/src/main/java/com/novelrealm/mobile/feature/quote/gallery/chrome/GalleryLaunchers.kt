@@ -22,7 +22,6 @@ import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryAction
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryCommand
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryItem
-import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryNotice
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryUiState
 
 /**
@@ -52,7 +51,7 @@ internal fun rememberGallerySave(state: GalleryUiState, onAction: (GalleryAction
     }
 }
 
-/** Starts the share sheet the ViewModel prepared, once, and buzzes when a download is done or fails. */
+/** Starts the share sheet the ViewModel prepared, once, and buzzes when sharing or downloading fails. */
 @Composable
 internal fun GalleryEffects(state: GalleryUiState, onAction: (GalleryAction) -> Unit) {
     val context = LocalContext.current
@@ -72,11 +71,7 @@ internal fun GalleryEffects(state: GalleryUiState, onAction: (GalleryAction) -> 
     }
 
     SideEffect(state.notice) {
-        when (state.notice) {
-            GalleryNotice.SAVED -> haptics.confirm()
-            GalleryNotice.SAVE_FAILED, GalleryNotice.SHARE_FAILED -> haptics.reject()
-            null -> Unit
-        }
+        if (state.notice != null) haptics.reject()
     }
 }
 

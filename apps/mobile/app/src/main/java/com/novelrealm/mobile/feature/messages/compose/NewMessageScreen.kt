@@ -3,7 +3,6 @@ package com.novelrealm.mobile.feature.messages.compose
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,13 +14,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,36 +25,42 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSize
+import com.novelrealm.mobile.core.designsystem.field.NrInlineField
+import com.novelrealm.mobile.core.designsystem.field.NrInlineFieldSpec
+import com.novelrealm.mobile.core.designsystem.field.NrInlineKind
 import com.novelrealm.mobile.core.designsystem.field.rememberDraftFieldState
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.keyboard.FocusWhenResumed
 import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyContent
 import com.novelrealm.mobile.core.designsystem.row.ListGroupHeader
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrDivider
-import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Opacity
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
-import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Opacity
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import com.novelrealm.mobile.core.ui.opening.Opening
@@ -67,7 +68,7 @@ import com.novelrealm.mobile.core.ui.opening.ReportOpened
 import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
 import com.novelrealm.mobile.feature.messages.chrome.messageFeedback
 
-private val RowHeight = 64.dp
+private val RowHeight = NrSocialGeometry.identityTile
 
 @Composable
 internal fun NewMessageScreen(navigation: NewMessageNavigation, modifier: Modifier = Modifier,
@@ -105,21 +106,11 @@ private fun RecipientField(query: String, search: (String) -> Unit) {
     Column {
         Row(Modifier.fillMaxWidth().heightIn(min = NrSize.touch + NrSpace.xs).padding(horizontal = NrSpace.lg),
             horizontalArrangement = Arrangement.spacedBy(NrSpace.md), verticalAlignment = Alignment.CenterVertically) {
-            Text(recipientPrefix, color = colors.onSurfaceVariant, style = style)
-            BasicTextField(field.value, { field.edit(it)?.let(search) },
-                Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = recipientLabel },
-                textStyle = style.copy(color = colors.onSurface), singleLine = true,
-                cursorBrush = SolidColor(colors.primary),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                decorationBox = { inner ->
-                    Box(contentAlignment = Alignment.CenterStart) {
-                        if (field.value.text.isEmpty()) {
-                            Text(searchReader, color = colors.outline, style = style)
-                        }
-
-                        inner()
-                    }
-                })
+            NrText(NrTextRole.Inherit, recipientPrefix,
+                options = NrTextOptions(color = colors.onSurfaceVariant, style = style))
+            NrInlineField(field.value, { field.edit(it)?.let(search) },
+                NrInlineFieldSpec(searchReader, NrInlineKind.Search),
+                Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = recipientLabel })
         }
 
         NrDivider()
@@ -176,8 +167,9 @@ private fun CandidateRow(row: NewMessageRow.Person, open: () -> Unit) {
         UserAvatar(AvatarIdentity(row.id, row.pseudo, row.avatarUrl), NrAvatarSize.list)
 
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NrSpace.hair)) {
-            Text(row.pseudo, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium)
+            NrText(NrTextRole.Body, row.pseudo,
+                options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontWeight = FontWeight.Medium))
             row.line?.let { CandidateLine(it, row.toRequests, colors.onSurfaceVariant) }
         }
     }
@@ -187,8 +179,9 @@ private fun CandidateRow(row: NewMessageRow.Person, open: () -> Unit) {
 private fun CandidateLine(text: com.novelrealm.mobile.core.designsystem.text.UiText, toRequests: Boolean, ink: Color) {
     Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.xs + NrSpace.hair / 2),
         verticalAlignment = Alignment.CenterVertically) {
-        if (toRequests) Icon(Icons.Outlined.Inbox, null, Modifier.size(NrSize.iconMeta - NrSpace.hair), ink)
-        Text(text.resolve(), color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.labelMedium)
+        if (toRequests) NrIcon(NrIconSpec(Icons.Outlined.Inbox, null), Modifier.size(NrSize.iconMeta - NrSpace.hair),
+            tint = ink)
+        NrText(NrTextRole.Meta, text.resolve(),
+            options = NrTextOptions(color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis))
     }
 }

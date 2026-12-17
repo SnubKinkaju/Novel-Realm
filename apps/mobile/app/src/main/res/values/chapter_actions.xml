@@ -1,0 +1,13 @@
+<resources>
+    <plurals name="chapter_delete_downloads_title">
+        <item quantity="one">Delete %1$d downloaded chapter?</item>
+        <item quantity="other">Delete %1$d downloaded chapters?</item>
+    </plurals>
+    <string name="settings_chapter_swipes_title">Chapter swipes</string>
+    <string name="settings_chapter_swipe_left">Swipe left</string>
+    <string name="settings_chapter_swipe_right">Swipe right</string>
+    <string name="settings_chapter_swipe_none">No action</string>
+    <string name="settings_chapter_swipe_bookmark">Add or remove bookmark</string>
+    <string name="settings_chapter_swipe_read">Mark as read or unread</string>
+    <string name="settings_chapter_swipe_download">Download, cancel or delete</string>
+</resources>

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -19,6 +18,8 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
@@ -31,7 +32,7 @@ internal fun OnlyYouNotice(onShow: () -> Unit, modifier: Modifier = Modifier) {
 
     Row(modifier.fillMaxWidth().padding(start = NrSpace.lg, end = NrSpace.xs),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
-        Icon(Icons.Outlined.VisibilityOff, null, Modifier.size(NrSize.iconMeta), tint = muted)
+        NrIcon(NrIconSpec(Icons.Outlined.VisibilityOff, null), Modifier.size(NrSize.iconMeta), tint = muted)
         CompositionLocalProvider(LocalContentColor provides muted) {
             NrText(NrTextRole.Secondary, stringResource(R.string.profile_only_you_notice), Modifier.weight(1f))
         }

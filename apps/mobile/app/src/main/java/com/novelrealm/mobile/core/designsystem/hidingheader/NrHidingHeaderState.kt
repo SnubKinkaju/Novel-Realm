@@ -1,8 +1,6 @@
 package com.novelrealm.mobile.core.designsystem.hidingheader
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -16,6 +14,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Velocity
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
+import com.novelrealm.mobile.core.designsystem.motion.settleSpring
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
 /**
@@ -86,7 +85,7 @@ private class HidingHeaderConnection(private val state: NrHidingHeaderState) : N
 
         if (!state.follows) state.settleAt(target)
         else if (target != state.offset) {
-            animate(state.offset, target, animationSpec = spring(1f, Spring.StiffnessMediumLow)) { value, _ ->
+            animate(state.offset, target, animationSpec = settleSpring()) { value, _ ->
                 state.settleAt(value)
             }
         }

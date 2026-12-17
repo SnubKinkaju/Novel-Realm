@@ -25,7 +25,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /** A chapter of the phone's database and its novel, as the reader opens them. */
-data class ReaderChapter(val novel: Novel, val chapter: Chapter)
+data class ReaderChapter(val novel: Novel, val chapter: Chapter, val pageUrl: String? = null)
 
 /**
  * Loads what the reader shows: the chapter and its novel, the novel's chapters read once as Mihon's reader does,

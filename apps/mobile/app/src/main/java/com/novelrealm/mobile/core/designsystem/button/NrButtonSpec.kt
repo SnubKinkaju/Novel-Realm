@@ -2,7 +2,7 @@ package com.novelrealm.mobile.core.designsystem.button
 
 import androidx.compose.ui.graphics.vector.ImageVector
 
-enum class NrButtonKind { Primary, Secondary, Tonal, Text, Destructive }
+enum class NrButtonKind { Primary, Secondary, Tonal, Text, Destructive, DestructiveText }
 
 enum class NrButtonStatus { Ready, Disabled, Loading }
 
@@ -21,10 +21,5 @@ data class NrIconButtonSpec(
     val kind: NrIconKind = NrIconKind.Standard,
     val state: NrButtonStatus = NrButtonStatus.Ready,
     val checked: Boolean? = null,
+    val highlighted: Boolean = false,
 )
-
-@Deprecated("Use NrButtonStatus", ReplaceWith("NrButtonStatus"))
-typealias NrButtonState = NrButtonStatus
-
-@Deprecated("Use NrIconButtonSpec", ReplaceWith("NrIconButtonSpec"))
-typealias NrIconAction = NrIconButtonSpec

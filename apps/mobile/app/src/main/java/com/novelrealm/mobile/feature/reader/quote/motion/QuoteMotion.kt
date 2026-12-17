@@ -7,13 +7,14 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 
 internal const val RESTING_GLOW = 0.3f
 
 /** Read animation state during draw and layout to avoid recomposing chapter text on every frame. */
 @Stable
 internal class QuoteMotion {
-    var level by mutableStateOf(MotionLevel.FULL)
+    var level by mutableStateOf(NrMotion.Full)
 
     var origin: Offset? = null
 

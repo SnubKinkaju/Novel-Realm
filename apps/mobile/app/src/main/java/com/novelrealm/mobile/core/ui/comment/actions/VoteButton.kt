@@ -12,7 +12,6 @@ import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,12 +22,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.designsystem.motion.rememberDiscussionHaptics
+import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.motion.rememberPopScale
 import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Opacity
@@ -41,7 +42,7 @@ private const val BURST_PEAK = 1.2f
 private const val BURST_GROW_END = 0.45f
 private const val BURST_SETTLE_END = 0.7f
 
-private val BurstSize = 40.dp
+private val BurstSize = NrSocialGeometry.action
 
 /**
  * The two thumbs of a message. A like and a dislike are exclusive, and pressing the active one withdraws it: the
@@ -80,7 +81,7 @@ internal data class ActionInk(val foreground: Color, val accent: Color) {
 internal fun NrAppearance.VoteButton(direction: VoteDirection, spec: CommentActionRowSpec) {
     val comment = spec.comment
     val active = direction.isMyVote(comment)
-    val haptics = rememberDiscussionHaptics()
+    val haptics = rememberNrHaptics()
     val ink = ActionInk(spec.foreground, MaterialTheme.colorScheme.primary)
     val tint = direction.tint(active, enabled = spec.onVote != null, ink)
     val pop = rememberPopScale(active, owner = this)
@@ -93,17 +94,13 @@ internal fun NrAppearance.VoteButton(direction: VoteDirection, spec: CommentActi
 
     CompactAction(onClick = vote) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = if (active) direction.activeIcon else direction.icon,
-                contentDescription = stringResource(direction.description),
-                tint = tint,
-                modifier = Modifier
+            NrIcon(NrIconSpec(if (active) direction.activeIcon else direction.icon,
+                    stringResource(direction.description)), Modifier
                     .size(NrSize.iconCompact)
                     .graphicsLayer {
                         scaleX = pop
                         scaleY = pop
-                    },
-            )
+                    }, tint = tint)
 
             if (direction == VoteDirection.Up) this@VoteButton.LikeBurst(spec.likeBursts, ink.accent)
         }
@@ -133,11 +130,7 @@ private fun NrAppearance.LikeBurst(bursts: Int, tint: Color) {
 
     if (value >= 1f) return
 
-    Icon(
-        imageVector = Icons.Filled.ThumbUp,
-        contentDescription = null,
-        tint = tint,
-        modifier = Modifier
+    NrIcon(NrIconSpec(Icons.Filled.ThumbUp, null), Modifier
             .size(NrSpace.none)
             .wrapContentSize(unbounded = true)
             .size(BurstSize)
@@ -146,8 +139,7 @@ private fun NrAppearance.LikeBurst(bursts: Int, tint: Color) {
                 scaleX = scale
                 scaleY = scale
                 alpha = burstAlpha(value)
-            },
-    )
+            }, tint = tint)
 }
 
 private fun burstScale(progress: Float): Float = when {

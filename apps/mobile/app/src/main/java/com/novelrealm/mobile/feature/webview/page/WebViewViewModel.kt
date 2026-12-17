@@ -25,12 +25,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.sitenetwork.SiteBrowsingStore
-import com.novelrealm.mobile.core.designsystem.notice.NrNotice
-import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.di.appContainer
-import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,15 +46,7 @@ internal class WebViewViewModel(handle: SavedStateHandle, private val browsing: 
         when (action) {
             is WebViewAction.PageChanged -> state.update { it.copy(url = action.url, title = action.title ?: it.title) }
             is WebViewAction.PageChecked -> state.update { it.copy(challenge = action.challenge) }
-            WebViewAction.ClearCookies -> {
-                browsing.clearCookies(state.value.url)
-
-                val cleared = UiText.Resource(R.string.webview_cookies_cleared_message)
-
-                state.update { it.copy(notices = it.notices + NrNotice(UUID.randomUUID().toString(), cleared)) }
-            }
-            is WebViewAction.NoticeShown ->
-                state.update { current -> current.copy(notices = current.notices.filterNot { it.id == action.id }) }
+            WebViewAction.ClearCookies -> browsing.clearCookies(state.value.url)
         }
     }
 

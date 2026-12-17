@@ -5,6 +5,7 @@ package com.novelrealm.mobile.core.designsystem.settingsitem
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,13 +34,21 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.header
+
+/** Mihon's settings rows: the side inset and the space above and below each row. */
+internal object SettingsItemDefaults {
+    val horizontal = NrSpace.xxl
+    private val vertical = NrSpace.sm + NrSpace.hair
+    val padding = PaddingValues(horizontal = horizontal, vertical = vertical)
+}
 
 @Composable
 fun HeadingItem(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier.semantics { heading() }.padding(horizontal = 24.dp, vertical = 10.dp),
+    Text(text, modifier.semantics { heading() }.padding(SettingsItemDefaults.padding),
         style = MaterialTheme.typography.header)
 }
 
@@ -65,7 +74,8 @@ fun SortItem(label: String, sortDescending: Boolean?, modifier: Modifier = Modif
 @Composable
 fun BaseSortItem(label: String, icon: ImageVector?, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     SettingsItem(label, modifier.clickable(enabled = onClick != null) { onClick?.invoke() }) {
-        if (icon != null) Icon(icon, null, tint = MaterialTheme.colorScheme.primary) else Spacer(Modifier.size(24.dp))
+        if (icon != null) Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+        else Spacer(Modifier.size(NrSize.iconAction))
     }
 }
 
@@ -112,12 +122,9 @@ fun TriStateItem(label: String, state: FilterChoice, onClick: ((FilterChoice) ->
 
 @Composable
 private fun SettingsItem(label: String, modifier: Modifier = Modifier, widget: @Composable () -> Unit) {
-    Row(modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 24.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().heightIn(min = NrSize.touch).padding(SettingsItemDefaults.padding),
+        horizontalArrangement = Arrangement.spacedBy(NrSpace.xxl), verticalAlignment = Alignment.CenterVertically) {
         widget()
         Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }
-
-@Deprecated("Use FilterChoice", ReplaceWith("FilterChoice"))
-typealias FilterState = FilterChoice

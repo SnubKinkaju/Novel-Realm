@@ -6,9 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,16 +14,24 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrEmojiGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.surface.NrSurface
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceRole
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.NrEmojiType
 import com.novelrealm.mobile.core.ui.emoji.palette.EmojiChoice
 import com.novelrealm.mobile.core.ui.emoji.reaction.rememberReactionPopupPosition
 
-private val ToneCellSize = 44.dp
-private val PopupShadow = 6.dp
+private val ToneCellSize = NrEmojiGeometry.cell
 
 /** The base emoji and its five skin tones, above the emoji pressed. */
 @Composable
@@ -38,12 +43,8 @@ internal fun SkinTonePopup(choice: EmojiChoice, onPick: (String) -> Unit, onDism
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true),
     ) {
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            shadowElevation = PopupShadow,
-            modifier = Modifier.semantics { paneTitle = title },
-        ) {
+        NrSurface(NrSurfaceSpec(NrSurfaceRole.Overlay, NrShape.circle, NrElevation.menu),
+            Modifier.semantics { paneTitle = title }) {
             Row(Modifier.padding(horizontal = NrSpace.xs)) {
                 (listOf(choice.base) + choice.variants).forEach { variant ->
                     Box(
@@ -53,7 +54,7 @@ internal fun SkinTonePopup(choice: EmojiChoice, onPick: (String) -> Unit, onDism
                             .clip(CircleShape)
                             .clickable(role = Role.Button, onClickLabel = choice.name) { onPick(variant) },
                     ) {
-                        Text(variant, style = EmojiGlyphStyle)
+                        NrText(NrTextRole.Inherit, variant, options = NrTextOptions(style = NrEmojiType.picker))
                     }
                 }
             }

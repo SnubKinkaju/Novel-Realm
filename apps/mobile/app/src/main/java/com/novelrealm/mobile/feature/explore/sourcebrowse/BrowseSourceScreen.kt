@@ -11,8 +11,7 @@
 // BrowseSourceScreen.kt, app/src/main/java/eu/kanade/presentation/browse/components/BrowseSourceToolbar.kt and
 // app/src/main/java/eu/kanade/presentation/browse/BrowseSourceScreen.kt (MissingSourceScreen).
 // Modified for Novel Realm: the bar, the chips and the sheet of the Nr* kit; the WebView is an action of the bar; the
-// removal of a novel from the library is undone from a notice, where Mihon asks first; the bar keeps its back arrow and
-// title while the source loads or is missing, without the search or the display mode Mihon's bar has then neither.
+// bar keeps its back arrow and title while the source loads or is missing.
 package com.novelrealm.mobile.feature.explore.sourcebrowse
 
 import android.content.res.Configuration
@@ -28,8 +27,6 @@ import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
@@ -48,25 +45,22 @@ import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbar
 import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbarOptions
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.chip.NrFilterChip
+import com.novelrealm.mobile.core.designsystem.chip.NrTogglePill
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
-import com.novelrealm.mobile.core.designsystem.icon.NrIcon
-import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
-import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.core.designsystem.spacing.padding
 import com.novelrealm.mobile.core.designsystem.surface.NrDivider
-import com.novelrealm.mobile.core.designsystem.text.NrText
-import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.feature.explore.favorite.FavoriteDialog
 import com.novelrealm.mobile.feature.explore.favorite.FavoriteEvents
-import com.novelrealm.mobile.feature.explore.favorite.removalNotices
 import com.novelrealm.mobile.feature.explore.novelgrid.DisplayMenu
 import com.novelrealm.mobile.feature.explore.novelgrid.NovelGridDisplay
 import com.novelrealm.mobile.feature.explore.novelgrid.SourceNovelGrid
+import com.novelrealm.mobile.feature.explore.novelgrid.SourcePageFeedback
 import com.novelrealm.mobile.feature.explore.sourcefilter.SourceFilterEvents
 import com.novelrealm.mobile.feature.explore.sourcefilter.SourceFilterSheet
 
@@ -88,11 +82,7 @@ fun BrowseSourceScreen(navigation: BrowseSourceNavigation, modifier: Modifier = 
         BrowseSourceBar(state, BrowseSourceBarActions(navigation.onBack, openWebView, onAction), scroll)
     }
 
-    val notices = removalNotices(state.favorite, undo = { state.favorite.removed?.let {
-        onAction(BrowseSourceAction.UndoRemoval(it))
-    } }, shown = { onAction(BrowseSourceAction.RemovalShown) })
-
-    Scaffold(modifier, bars = ScaffoldBars(bar, snackbarHost = { NrSnackbarHost(notices) })) { padding ->
+    Scaffold(modifier, bars = ScaffoldBars(bar, snackbarHost = { SourcePageFeedback(novels) })) { padding ->
         val missing = state.missing
 
         when {
@@ -100,7 +90,7 @@ fun BrowseSourceScreen(navigation: BrowseSourceNavigation, modifier: Modifier = 
                 missing.label), Modifier.padding(padding))
             source == null -> LoadingScreen(Modifier.padding(padding))
             else -> SourceNovelGrid(novels, NovelGridDisplay(state.layout, state.columns.count(landscape),
-                navigation.onOpenNovel, openWebView) { novel ->
+                navigation.onOpenNovel, openWebView, state.hideInLibraryItems) { novel ->
                 haptics.longPress()
                 onAction(BrowseSourceAction.Hold(novel))
             }, Modifier.padding(padding))
@@ -109,6 +99,7 @@ fun BrowseSourceScreen(navigation: BrowseSourceNavigation, modifier: Modifier = 
 
     state.favorite.question?.let { question ->
         FavoriteDialog(question, FavoriteEvents(
+            onRemove = { onAction(BrowseSourceAction.ConfirmRemoval) },
             onAddDuplicate = { onAction(BrowseSourceAction.AddDuplicate(it)) },
             onChoose = { asked, ids -> onAction(BrowseSourceAction.ChooseCategories(asked, ids)) },
             onDismiss = { onAction(BrowseSourceAction.DismissDialog) },
@@ -183,6 +174,5 @@ private fun ListingChips(state: BrowseSourceUiState, onAction: (BrowseSourceActi
 
 @Composable
 private fun ListingChip(label: String, icon: ImageVector, selected: Boolean, select: () -> Unit) {
-    FilterChip(selected = selected, onClick = select, label = { NrText(NrTextRole.Label, label) },
-        leadingIcon = { NrIcon(NrIconSpec(icon, size = FilterChipDefaults.IconSize)) })
+    NrFilterChip(NrTogglePill(label, selected), select, icon = icon)
 }

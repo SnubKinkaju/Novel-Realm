@@ -12,7 +12,6 @@
 // profile it was posted for, and opens a local target of that profile; the channels are created here.
 package com.novelrealm.mobile.core.data.libraryupdate.notify
 
-import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -25,19 +24,19 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
 import androidx.work.ForegroundInfo
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.libraryupdate.progress.PROGRESS_CHANNEL
+import com.novelrealm.mobile.core.data.libraryupdate.progress.ProgressNotification
+import com.novelrealm.mobile.core.data.libraryupdate.progress.ProgressPublisher
+import com.novelrealm.mobile.core.data.libraryupdate.progress.ProgressSnapshot
 import com.novelrealm.mobile.core.data.libraryupdate.run.UpdateFailure
 import com.novelrealm.mobile.core.data.libraryupdate.run.UpdateReport
-import java.math.RoundingMode
-import java.text.NumberFormat
+import kotlinx.coroutines.CoroutineScope
 
-private const val PROGRESS_CHANNEL = "library_update_progress"
 private const val ERROR_CHANNEL = "library_update_errors"
 private const val PROGRESS_ID = -101
 private const val ERROR_ID = -102
 private const val SIZE_WARNING_ID = -103
-private const val PROGRESS_INTERVAL_MS = 500L
 private const val WARNING_TIMEOUT_MS = 30_000L
-private const val UPDATING_TITLE_LENGTH = 40
 private const val FILES_AUTHORITY_SUFFIX = ".updates"
 
 /** Mihon's warning: more novels than this of one source in one update weigh on the site. */
@@ -48,14 +47,17 @@ internal const val NOVELS_PER_SOURCE_WARNING = 60
  * failures, which open a file of them by error and by source; and the new chapters, a summary then one notification
  * per novel, which opens its first new chapter, with Mark as read, View chapters and Download.
  */
-class LibraryUpdateNotifier(private val context: Context) {
+class LibraryUpdateNotifier(
+    private val context: Context,
+    scope: CoroutineScope,
+    private val hideTitles: () -> Boolean,
+) {
 
     private val manager = NotificationManagerCompat.from(context)
-    private val chapters = NewChapterNotifications(context, manager)
-    private var lastProgress = 0L
-    private val percent = NumberFormat.getPercentInstance().apply {
-        roundingMode = RoundingMode.DOWN
-        maximumFractionDigits = 0
+    private val chapters = NewChapterNotifications(context, manager, hideTitles = hideTitles)
+    private val notification = ProgressNotification(context)
+    private val publisher = ProgressPublisher(scope, SystemClock::elapsedRealtime) {
+        manager.post(context, PROGRESS_ID, notification.build(it, hideTitles()))
     }
 
     /** Android keeps the name a channel was created with: a change of language creates them again. */
@@ -71,27 +73,28 @@ class LibraryUpdateNotifier(private val context: Context) {
     }
 
     fun foregroundInfo(): ForegroundInfo {
-        val notification = progressOf(emptyList(), 0, 0)
+        val preparing = notification.preparing()
 
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ForegroundInfo(PROGRESS_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            ForegroundInfo(PROGRESS_ID, preparing, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {
-            ForegroundInfo(PROGRESS_ID, notification)
+            ForegroundInfo(PROGRESS_ID, preparing)
         }
     }
 
-    // Called from the five sources at once: an update faster than the shade shows it is skipped.
-    @Synchronized
     fun showProgress(updating: List<String>, done: Int, total: Int) {
-        val now = SystemClock.elapsedRealtime()
-
-        if (done < total && now - lastProgress < PROGRESS_INTERVAL_MS) return
-
-        lastProgress = now
-        manager.post(context, PROGRESS_ID, progressOf(updating, done, total))
+        publisher.offer(ProgressSnapshot(updating, done, total))
     }
 
-    fun cancelProgress() = manager.cancel(PROGRESS_ID)
+    fun cancelProgress() {
+        publisher.clear()
+        manager.cancel(PROGRESS_ID)
+    }
+
+    fun privacyChanged() {
+        if (hideTitles()) chapters.hideDetails()
+        publisher.publish()
+    }
 
     /** Warns when one source has more novels in the update than it should be asked for at once. */
     fun showSizeWarning(sourceSizes: Collection<Int>) {
@@ -137,24 +140,11 @@ class LibraryUpdateNotifier(private val context: Context) {
 
     /** Every notification of the update, as a profile closes: none of them may act on the next one. */
     fun cancelAll() {
-        manager.activeNotifications.filter { it.id == NEW_CHAPTERS_ID || it.id == PROGRESS_ID }
-            .forEach { manager.cancel(it.tag, it.id) }
+        cancelProgress()
+        dismissChapters()
     }
 
-    private fun progressOf(updating: List<String>, done: Int, total: Int): Notification {
-        val share = if (total == 0) 0f else done.toFloat() / total
-
-        return NotificationCompat.Builder(context, PROGRESS_CHANNEL)
-            .setContentTitle(context.getString(R.string.notification_library_updating_title, percent.format(share)))
-            .setStyle(NotificationCompat.BigTextStyle()
-                .bigText(updating.joinToString("\n") { it.chop(UPDATING_TITLE_LENGTH) }))
-            .setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setProgress(total, done, false)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setSilent(true)
-            .addAction(0, context.getString(R.string.common_cancel), LibraryUpdateReceiver.cancel(context))
-            .build()
+    private fun dismissChapters() {
+        manager.activeNotifications.filter { it.id == NEW_CHAPTERS_ID }.forEach { manager.cancel(it.tag, it.id) }
     }
-
 }

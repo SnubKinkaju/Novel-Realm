@@ -18,7 +18,6 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DoNotDisturbOn
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
@@ -28,10 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
@@ -47,7 +45,11 @@ import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.materialColors
 import com.novelrealm.mobile.core.network.resolveImageUrl
 import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
@@ -55,7 +57,7 @@ import com.novelrealm.mobile.feature.profile.overview.accountFeedback
 
 private const val CARD_RATIO = 4f / 5f
 private const val QUOTE_LINES = 6
-private val TILE_MIN = 160.dp
+private val TILE_MIN = NrSocialGeometry.pinnedQuoteTile
 
 @Composable
 fun PinnedQuoteScreen(navigation: PinnedQuoteNavigation, modifier: Modifier = Modifier,
@@ -100,7 +102,7 @@ private fun NoneTile(chosen: Boolean, enabled: Boolean, choose: () -> Unit) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(
             NrSpace.sm)) {
             NrIcon(NrIconSpec(Icons.Outlined.DoNotDisturbOn, null))
-            Text(stringResource(R.string.profile_pinned_quote_none_label), style = MaterialTheme.typography.labelLarge)
+            NrText(NrTextRole.Label, stringResource(R.string.profile_pinned_quote_none_label))
         }
 
         if (chosen) ChosenMark()
@@ -120,12 +122,12 @@ private fun QuoteTile(quote: SocialPostResponse, chosen: Boolean, enabled: Boole
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(colors.scrim, colors.overlay))))
         CompositionLocalProvider(LocalContentColor provides colors.onMedia) {
             Column(Modifier.fillMaxSize().padding(NrSpace.md), verticalArrangement = Arrangement.SpaceBetween) {
-                Text(stringResource(R.string.profile_quote_text, quote.content?.quotedText.orEmpty()),
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = QUOTE_LINES, overflow = TextOverflow.Ellipsis)
-                Text(stringResource(R.string.profile_pinned_quote_book_label,
-                    quote.book?.title.orEmpty(), chapter), style = MaterialTheme.typography.labelMedium, maxLines = 2,
-                    overflow = TextOverflow.Ellipsis)
+                NrText(NrTextRole.Secondary,
+                    stringResource(R.string.profile_quote_text, quote.content?.quotedText.orEmpty()),
+                    options = NrTextOptions(maxLines = QUOTE_LINES, overflow = TextOverflow.Ellipsis))
+                NrText(NrTextRole.Meta, stringResource(R.string.profile_pinned_quote_book_label,
+                    quote.book?.title.orEmpty(), chapter),
+                    options = NrTextOptions(maxLines = 2, overflow = TextOverflow.Ellipsis))
             }
         }
 

@@ -9,11 +9,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.core.data.chapter.Chapter
+import com.novelrealm.mobile.core.designsystem.spacing.NrReadingGeometry
 
-private val SwipeThreshold = 96.dp
-private val SwipeMaxTravel = 140.dp
+private val SwipeThreshold = NrReadingGeometry.swipeThreshold
+private val SwipeMaxTravel = NrReadingGeometry.swipeTravel
 
 /** The share of the finger's travel the text follows towards a side with no chapter: it barely gives, like a band. */
 private const val MISSING_CHAPTER_RESISTANCE = 0.12f

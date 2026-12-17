@@ -12,6 +12,7 @@ import com.novelrealm.mobile.core.data.chaptersync.ChapterSyncOptions
 import com.novelrealm.mobile.core.data.chaptersync.SyncChaptersWithSource
 import com.novelrealm.mobile.core.data.cover.CoverCache
 import com.novelrealm.mobile.core.data.library.favorite.GetDuplicateLibraryNovel
+import com.novelrealm.mobile.core.data.library.favorite.GetFavorites
 import com.novelrealm.mobile.core.data.library.favorite.ToggleFavorite
 import com.novelrealm.mobile.core.data.library.schedule.FetchInterval
 import com.novelrealm.mobile.core.data.migration.search.CandidateRows
@@ -49,12 +50,11 @@ class BrowseRowsFixture(val fixture: DatabaseFixture, coverFolder: File) {
     private val getCategories = GetCategories(categories, novelCategories)
     private val networkToLocalNovel = NetworkToLocalNovel(novels, sources)
 
-    val browsed = BrowsedRows(networkToLocalNovel, GetNovel(novels), sources)
+    val browsed = BrowsedRows(networkToLocalNovel, GetNovel(novels), sources, GetFavorites(library))
 
     val favorites = FavoriteRows(
         ToggleFavorite(updateNovel, GetDuplicateLibraryNovel(library), getCategories,
             SetNovelCategories(novelCategories), preferences, coverCache),
-        updateNovel,
         getCategories,
         SetNovelDefaultChapterFlags(preferences, SetNovelChapterFlags(novels), library),
         sources,

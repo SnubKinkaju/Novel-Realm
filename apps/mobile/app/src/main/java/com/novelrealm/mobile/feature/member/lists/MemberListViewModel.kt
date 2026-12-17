@@ -17,8 +17,8 @@ import com.novelrealm.mobile.core.data.readersearch.SuggestionSource
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
+import com.novelrealm.mobile.core.ui.noticequeue.MemberFeedback
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -131,7 +131,7 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
                     if (command == MemberCommand.Refuse) left.answered() else left
                 }
                 is ApiResult.Error -> state.update {
-                    it.copy(notices = it.notices + ListNotice(result.toUiText()))
+                    it.copy(notices = it.notices + MemberFeedback(result))
                 }
             }
 
@@ -181,29 +181,19 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
     }
 
     private fun accept(id: Long) {
-        val row = state.value.page.rows.firstOrNull { it.id == id } ?: return
+        if (state.value.page.rows.none { it.id == id }) return
 
         run(id, MemberCommand.Accept) {
-            state.update { current ->
-                val notice = ListNotice(UiText.Resource(R.string.member_follows_you_message, listOf(row.pseudo)))
-                current.withRows(current.page.rows - row).copy(notices = current.notices + notice).answered()
-            }
-
+            state.update { current -> current.withRows(current.page.rows.filterNot { it.id == id }).answered() }
             summary()
         }
     }
 
     private fun mute(id: Long) {
-        val rows = state.value.page.rows
-        val index = rows.indexOfFirst { it.id == id }
+        if (state.value.page.rows.none { it.id == id }) return
 
-        if (index < 0) return
         run(id, MemberCommand.Mute) {
-            state.update { current ->
-                val undo = MutedRow(rows[index], index)
-                val notice = ListNotice(UiText.Resource(R.string.common_muted_member_label), undo)
-                current.withRows(current.page.rows - rows[index]).copy(notices = current.notices + notice)
-            }
+            state.update { current -> current.withRows(current.page.rows.filterNot { it.id == id }) }
         }
     }
 
@@ -218,7 +208,7 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
             when (result) {
                 is ApiResult.Success -> done(result.data)
                 is ApiResult.Error -> state.update {
-                    it.copy(notices = it.notices + ListNotice(result.toUiText()))
+                    it.copy(notices = it.notices + MemberFeedback(result))
                 }
             }
         }
@@ -227,19 +217,7 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
     private fun resolve(action: MemberListAction.NoticeHandled) {
         if (removals.resolve(action.id, action.undo)) return
 
-        val notice = state.value.notices.firstOrNull { it.id == action.id } ?: return
-        state.update { it.copy(notices = it.notices - notice) }
-
-        notice.undo?.takeIf { action.undo }?.let(::unmute)
-    }
-
-    /** Undo on a muted row: the server unmutes it, then the row comes back in its place. */
-    private fun unmute(undo: MutedRow) {
-        viewModelScope.launch {
-            if (relationships.change(undo.row.id, MemberCommand.Unmute) is ApiResult.Success) {
-                state.update { it.restored(undo) }
-            }
-        }
+        state.update { current -> current.copy(notices = current.notices.filterNot { it.id == action.id }) }
     }
 
     companion object {
@@ -257,7 +235,7 @@ private fun SuggestionDeck.handle(action: MemberListAction) {
     when (action) {
         is MemberListAction.FollowSuggestion -> follow(action.memberId)
         is MemberListAction.DismissSuggestion -> dismiss(action.memberId)
-        is MemberListAction.SuggestionNoticeHandled -> resolve(action.id, action.undo)
+        is MemberListAction.SuggestionNoticeHandled -> resolve(action.id)
         else -> Unit
     }
 }

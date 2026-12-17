@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.feature.socialfeed.timeline
 
 import com.novelrealm.mobile.R
+import com.novelrealm.client.api.PostModerationApi
 import com.novelrealm.client.api.SocialFeedApi
 import com.novelrealm.client.api.SocialPublicationApi
 import com.novelrealm.client.model.CursorPageResponseSocialPostResponse
@@ -31,6 +32,61 @@ class FeedViewModelTest {
     val folder = TemporaryFolder()
 
     private val withdrawn = mutableListOf<Long>()
+    private val hidden = mutableListOf<Long>()
+
+    @Test
+    fun undoRestoresAHiddenPostToTheFeed() {
+        val post = socialPost(2)
+        val kept = socialPost(1)
+        val model = model { CursorPageResponseSocialPostResponse(listOf(post, kept), null) }
+
+        model.onAction(FeedAction.Refresh)
+        model.onAction(FeedAction.Hide(post))
+
+        assertEquals(listOf(post.id), hidden)
+        assertEquals(listOf(kept), model.uiState.value.visible)
+
+        val notice = model.uiState.value.shownNotices.single()
+
+        assertEquals(UiText.Resource(R.string.common_undo), notice.actionLabel)
+        model.onAction(FeedAction.Noticed(notice.id, NrNoticeResult.Performed))
+
+        assertEquals(emptyList<Long>(), hidden)
+        assertEquals(listOf(post, kept), model.uiState.value.visible)
+        assertEquals(emptyList<Any>(), model.uiState.value.shownNotices)
+    }
+
+    @Test
+    fun mutingAnAuthorImmediatelyRemovesTheirPostsWithoutASuccessNotice() {
+        val post = socialPost(2)
+        val model = model { CursorPageResponseSocialPostResponse(listOf(post), null) }
+
+        model.onAction(FeedAction.Refresh)
+        model.onAction(FeedAction.Mute(post))
+
+        assertEquals(setOf(post.author.id), model.uiState.value.silenced)
+        assertEquals(emptyList<Any>(), model.uiState.value.visible)
+        assertEquals(emptyList<Any>(), model.uiState.value.shownNotices)
+    }
+
+    @Test
+    fun confirmingABlockRemovesTheAuthorsPostsWithoutAnotherNotice() {
+        val first = socialPost(2)
+        val second = socialPost(1)
+        val kept = socialPost(3).copy(author = first.author.copy(id = 9))
+        val model = model { CursorPageResponseSocialPostResponse(listOf(first, kept, second), null) }
+
+        model.onAction(FeedAction.Refresh)
+        model.onAction(FeedAction.AskBlock(first))
+
+        assertEquals(first, model.uiState.value.blocking)
+
+        model.onAction(FeedAction.Block)
+
+        assertEquals(null, model.uiState.value.blocking)
+        assertEquals(listOf(kept), model.uiState.value.visible)
+        assertEquals(emptyList<Any>(), model.uiState.value.shownNotices)
+    }
 
     @Test
     fun retriesTheOlderPageWhileArrivalsWaitAboveTheVisiblePosts() {
@@ -61,7 +117,7 @@ class FeedViewModelTest {
     }
 
     @Test
-    fun aDeletedPostLeavesAtOnceAndReachesTheServerOnlyOnceItsUndoExpired() {
+    fun aDeletedPostLeavesAtOnceAndReachesTheServerOnlyOnceItsUndoIsDismissed() {
         val kept = socialPost(4).copy(mine = true)
         val gone = socialPost(5).copy(mine = true)
         val model = model { CursorPageResponseSocialPostResponse(listOf(gone, kept), null) }
@@ -74,7 +130,7 @@ class FeedViewModelTest {
         model.onAction(FeedAction.Delete(gone))
 
         val removed = model.uiState.value.visible
-        model.onAction(FeedAction.Noticed(model.uiState.value.shownNotices.single().id, NrNoticeResult.Expired))
+        model.onAction(FeedAction.Noticed(model.uiState.value.shownNotices.single().id, NrNoticeResult.Dismissed))
 
         assertEquals(UiText.Resource(R.string.common_undo), undone.actionLabel)
         assertEquals(listOf(kept), removed)
@@ -92,8 +148,8 @@ class FeedViewModelTest {
 
             when (calls) {
                 1 -> CursorPageResponseSocialPostResponse(listOf(first), null)
-                2 -> CursorPageResponseSocialPostResponse(listOf(arrival, first), null)
-                else -> throw IOException("offline")
+                3, 4 -> throw IOException("offline")
+                else -> CursorPageResponseSocialPostResponse(listOf(arrival, first), null)
             }
         }
 
@@ -109,6 +165,14 @@ class FeedViewModelTest {
         assertEquals(listOf(UiText.Resource(R.string.feed_refresh_failed_message)),
             model.uiState.value.notices.map { it.message })
         assertEquals(false, model.uiState.value.pulling)
+
+        val retry = model.uiState.value.shownNotices.single()
+        model.onAction(FeedAction.Noticed(retry.id, NrNoticeResult.Performed))
+
+        assertEquals(UiText.Resource(R.string.common_retry), retry.actionLabel)
+        assertEquals(5, calls)
+        assertEquals(null, model.uiState.value.error)
+        assertEquals(emptyList<Any>(), model.uiState.value.shownNotices)
     }
 
     @Test
@@ -153,8 +217,18 @@ class FeedViewModelTest {
             }
         }
 
+        val moderation = object : PostModerationApi by unusedApi<PostModerationApi>() {
+            override suspend fun hide(id: Long) {
+                hidden += id
+            }
+
+            override suspend fun unhide(id: Long) {
+                hidden.remove(id)
+            }
+        }
+
         val scope = CoroutineScope(dispatcher.dispatcher)
-        val publications = SocialPublicationRepository(unusedApi(), unusedApi(), publication, unusedApi(), unusedApi())
+        val publications = SocialPublicationRepository(unusedApi(), unusedApi(), publication, unusedApi(), moderation)
         val outbox = PostOutboxRepository(scope, PostDraftStore(folder.root, { null }, "outbox"),
             OutboxServers(ComposerRepository(unusedApi(), unusedApi()), publications))
         val members = MemberApiFixture()

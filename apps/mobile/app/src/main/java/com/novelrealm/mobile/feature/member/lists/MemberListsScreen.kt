@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +27,9 @@ import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.pager.NrPagerTabRow
 import com.novelrealm.mobile.core.designsystem.pager.NrPagerTabs
 import com.novelrealm.mobile.core.designsystem.tabs.CountedTab
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 
 /** The page a route opens on, whose ViewModel also names the owner and counts the requests received. */
 internal val MemberListsRoute.lead: MemberListPage
@@ -57,7 +59,8 @@ fun MemberListsScreen(route: MemberListsRoute, navigation: MemberListsNavigation
         CountedTab(stringResource(it.label), received.takeIf { _ -> it == MemberListTab.Received })
     }
 
-    val options = SearchToolbarOptions(titleContent = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    val options = SearchToolbarOptions(titleContent = { NrText(NrTextRole.Inherit, title,
+        options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis)) },
         navigateUp = navigation.onBack, placeholderText = stringResource(tabs[pager.currentPage].placeholder),
         onClickCloseSearch = { query = null }, windowInsets = WindowInsets(0))
 

@@ -25,12 +25,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.novelrealm.mobile.R
 import com.novelrealm.client.model.MemberRelationStatus
 import com.novelrealm.client.model.MemberSummaryResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.MemberListTab
 import com.novelrealm.mobile.core.data.readersearch.SuggestedReaders
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
@@ -40,8 +39,8 @@ import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
 import com.novelrealm.mobile.core.designsystem.refresh.PullRefresh
 import com.novelrealm.mobile.core.designsystem.refresh.PullRefreshSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.core.ui.noticequeue.memberNotice
 import com.novelrealm.mobile.core.ui.noticequeue.memberNotices
@@ -72,7 +71,7 @@ private const val FLASH_ALPHA = 0.14f
 private const val SHORT_LIST = 10
 private const val EMPTY_SUGGESTIONS = 5
 private const val CAROUSEL_MIN = 4
-private val EmptyHeight = 240.dp
+private val EmptyHeight = NrSocialGeometry.emptyPanelHeight
 
 /** What a page receives from its screen: the filter of the bar, the new followers to flash and the member's pseudo. */
 internal data class MemberListArgs(val query: String, val fresh: Int, val pseudo: String,
@@ -106,11 +105,8 @@ internal fun MemberListPanel(page: MemberListPage, args: MemberListArgs, modifie
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val send = viewModel::onAction
     val events = MemberListEvents(page, send, args.navigation)
-    val notices = state.removals.notices() + state.notices.map {
-        memberNotice(it.id, it.message.resolve(), it.undo != null)
-    }
-
-    val suggested = state.suggestions?.notices.orEmpty().map { memberNotice(it.id, it.message, it.row != null) }
+    val notices = state.removals.notices() + state.notices.map { memberNotice(it) }
+    val suggested = state.suggestions?.notices.orEmpty().map { memberNotice(it) }
 
     SideEffect(args.query) { send(MemberListAction.Filter(args.query)) }
 
@@ -122,7 +118,7 @@ internal fun MemberListPanel(page: MemberListPage, args: MemberListArgs, modifie
         MemberListContent(state, args, events)
         NrSnackbarHost(memberNotices(notices + suggested) { id, undo ->
             if (notices.any { it.id == id }) send(MemberListAction.NoticeHandled(id, undo))
-            else send(MemberListAction.SuggestionNoticeHandled(id, undo))
+            else send(MemberListAction.SuggestionNoticeHandled(id))
         }, Modifier.align(Alignment.BottomCenter))
     }
 }

@@ -105,8 +105,7 @@ internal fun ProfileBody(spec: ProfileBodySpec, chrome: ProfileChrome, padding: 
     val pinned = pinnedTop(padding, chrome.statusBar)
     val underStatusBar = if (pinned > NrSpace.none) chrome.statusBar else NrSpace.none
     val header: @Composable () -> Unit = {
-        ProfileHeader(spec.state, ProfileHeaderActions(spec.navigation, { spec.onAction(ProfileAction.Change(it)) },
-            { showActivity() }, { spec.onAction(ProfileAction.CloseSimilar) }),
+        ProfileHeader(spec.state, ProfileHeaderActions(spec.navigation, { showActivity() }, spec.onAction),
             ProfileHeaderMotion(underStatusBar) { -collapsing.offset }, spec.tinted)
     }
 

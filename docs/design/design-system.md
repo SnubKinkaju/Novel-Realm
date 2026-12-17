@@ -39,31 +39,75 @@ The web site uses the same six accents and the same French labels in `accent.con
 
 ## Type, space and shape
 
-Android uses the system font family, through Material's default typography, and the web site uses Sora for headings and Figtree for interface text. The following table gives the roles of `NrSharedTokens.Type`, in size and line height in sp, and where each one appears:
+Android uses the system font family. Each `NrTextRole` selects a style from the active Material typography. The web site uses Sora for headings and Figtree for interface text.
 
-| Role | Size and line | Weight | Where it appears |
-|---|---|---|---|
-| display | 32/40 | 700 | The display title that opens a page |
-| headline | 28/36 | 700 | The title of a tab |
-| title | 22/28 | 600 | A compact page title |
-| section | 18/24 | 600 | A section title |
-| item | 16/22 | 600 | The title of a card or a row |
-| body | 16/24 | 400 | Body copy |
-| secondary | 14/20 | 400 | Secondary text |
-| label | 14/20 | 600 | The label of an action |
-| meta | 12/16 | 500 | Chapter numbers, reading times and counts |
+| Role | Material style | Where it appears |
+|---|---|---|
+| Display | displaySmall | The display title that opens a page |
+| Headline | headlineMedium | The title of a tab |
+| Title | titleLarge | A compact page title |
+| Section | titleMedium | A section title |
+| Item | titleSmall | The title of a card or a row |
+| Body | bodyLarge | Body copy |
+| Secondary | bodyMedium | Secondary text |
+| Label | labelLarge | The label of an action |
+| Meta | labelMedium | Chapter numbers, reading times and counts |
+
+The search field and the count beside a tab use `Typography.searchInput` and `Typography.tabBadge`. Keep these variants with the other text styles in the kit so a change applies to every screen.
 
 The posts of the feed read in one size, 15/20, and the post a page is about in 17/24 (`core/designsystem/theme/Typography.kt`): their hierarchy comes from weight and colour rather than size.
 
-Space follows the steps of `NrSharedTokens.Space`, from 2 to 48 dp. A page has 16 dp side gutters on a phone, 24 dp from 600 dp of available width and 32 dp from 840 dp (`NrSpace.pageGutter`). Grid covers use a 2:3 crop. The radii run from 4 dp to the 16 dp of a card, the 24 dp of a large editorial image and the 28 dp of a sheet along its top edge, and a touch target is at least 48 dp, the `touch` size of the tokens.
+Space follows the steps of `NrSharedTokens.Space`, from 2 to 48 dp. A page has 16 dp side gutters on a phone, 24 dp from 600 dp of available width and 32 dp from 840 dp (`NrLayout.pageGutter`). Grid covers use a 2:3 crop. The spacing names in `NrSpace` and `MaterialTheme.padding` share that scale. `NrShape` takes its corners from the same Material shapes as the theme. A sheet rounds its top corners only. A touch target is at least 48 dp.
 
 ## Android foundations
 
-`NovelRealmTheme` resolves the account's mode, palette, accent and motion into an `NrAppearance`, which its content receives and which the components of the kit take as their owner. The check `mobile-feature-design` inventories the calls of feature code that bypass the kit, and in a feature already migrated to it, its rule `feature-design-drift` asks for the kit families and the dimensions and colours of the resolved appearance.
+`NovelRealmTheme` resolves the account's mode, palette, accent and motion into an `NrAppearance`, which its content receives and which the components of the kit take as their owner. It uses `MaterialExpressiveTheme` like Mihon. A banner can replace the palette through `SeedTheme` while keeping the parent typography, shapes and motion. Feature screens, shared views in `core/ui` and the app shell use the same controls. To add a variant, extend its family in `core/designsystem` and show it in the debug catalogue. Keep the behaviour specific to a book, account or discussion in its shared view.
+
+Run `node tools/ci/linters/jvm/check-feature-design.mjs --mode strict --base HEAD` from the repository root to check every feature for direct construction of the controls, colours, shapes and dimensions covered by the inventory. The Weaver check currently reports these calls for review. Its scope is `feature/`. Review shared views and the shell separately. A clean inventory cannot detect every control built with layout primitives. Inspect chains of clipping, backgrounds, touch targets and click handlers, especially when a screen assembles a button from an icon and a label. Check the semantics of each state before replacing such a control.
 
 The kit lives in the subpackages of `core/designsystem/`, one family per package. Most of its components carry the `Nr` prefix, while those adapted from Mihon, such as the preference screens and the app bars, keep Mihon's names. The frame family is the centre: `NrScreen` draws a tab, a detail page, an immersive reader or a sheet body (`NrFrame.Tab`, `Detail`, `Immersive` and `Sheet`). A tab title collapses from 96 to 64 dp, a detail page can use a compact back bar or supply the visible height of its hero, the immersive frame overlays its controls so that revealing them keeps the chapter in place, and the sheet frame fits its contents, opens partially or expands. The tab shell reserves the measured bottom bar and hands the remaining space to its destination, and content receives `PaddingValues` for the measured chrome, which a lazy list uses as `contentPadding`.
 
-The frame also carries the state of a screen. Loading, empty, error and offline phases (`NrPhase`) share it, and a refresh with retained data leaves the list visible. A notice of `NrNoticeQueue` lasts four seconds, or six when it offers an action, which Android's accessibility timeout may lengthen; a reversible operation supplies its own notice ID and receives the result when the reader taps **Annuler**, closes the notice or lets it expire.
+The frame also carries the state of a screen. Loading, empty, error and offline phases (`NrPhase`) share it, and a refresh with retained data leaves the list visible.
+
+### Feedback on Android
+
+For a shared action, check the equivalent screen in [Mihon](https://github.com/mihonapp/mihon/tree/6770b880c8097c897ed051b7155287a0562bd3f0) before designing a new interaction. Follow the trigger through to the result, including empty selections, repeated requests and failures. Match the component, wording in each locale, timing, available actions and dismissal behaviour. Compare the result on a device with the reference screen. Keep a difference when the reading format, platform or an existing safeguard requires it and explain the reason in the feature guide.
+
+The library illustrates the distinction between starting work and finishing it. The requesting screen acknowledges an accepted refresh once, even when the worker later skips every novel. If a run is already active, the same screen explains that instead. The [library report](../features/library.md) is available on demand in **Recents** for the current session.
+
+| Action in a shared screen | Feedback |
+| --- | --- |
+| Refresh a category or the library | A short snackbar in the requesting screen, with one message for the start or an existing run |
+| Clear the entire history | A short confirmation after success. Removing one entry stays quiet |
+| Save or change a cover | A snackbar above the controls with a dismiss button |
+| Download from outside the library | A persistent offer to add the novel, with a dismiss button |
+| Load another catalogue page after a failure | A persistent **Retry** action while the existing results remain visible |
+| Clear global cookies, WebView data or the chapter cache | A system toast through `NrToast`. Clearing cookies for one site stays quiet |
+
+Apply the same reference check to settings. For example, changing the User-Agent in Novel Realm affects the next request immediately, so it needs no restart prompt.
+
+For features specific to Novel Realm, let the changed screen convey routine results. Accepting a message request, archiving a conversation or following a reader needs no success banner. Reserve a notice for an error, a retry, an action such as viewing a sent message or a chance to reverse an otherwise unrecoverable removal.
+
+Use `NrSnackbarHost` for Material 3 snackbars. The default duration is short, subject to Android accessibility settings. A prompt that waits for a decision can opt into indefinite duration and an explicit dismiss button. Each pending operation has a distinct ID. Tapping the action completes that operation with `Performed`. Dismissal and expiry both return `Dismissed`.
+
+### Menus and dialogs
+
+Use `NrMenuButton` for standard overflow buttons and `NrMenu` for a custom anchor. Both use Mihon’s 196 dp text dropdown for ordinary actions, with an offset of 8 dp horizontally and -56 dp vertically. The kit owns placement, focus, checked state and destructive colours. Keep a preview panel for actions that need context and a full screen for large type or short windows. Use `NrConfirmDialog` for a destructive decision, with optional choices inside the same dialog. The content scrolls while the Material text actions stay in view. Use the error colour for a destructive action.
+
+The selection bar accepts menu actions directly. In the library it replaces navigation and waits 300 ms for the navigation bar to leave, as in Mihon. Chapter actions expand from the bottom immediately. When motion is reduced or disabled, both bars appear immediately. Holding an action reveals its label for one second or longer if requested by Android accessibility settings.
+
+Choose the text role with `NrTextRole`. `NrText` preserves links and spans in annotated text and marks heading roles for accessibility. Use `NrInlineField` for search, notes, posts and messages embedded in another surface. The message overload keeps the selection and input method composition in the caller's draft. Use `NrTextField` for labelled form fields. `NrSlider` and `NrSeekBar` share keyboard and accessibility actions with the platform controls.
+
+Use `NrSpace` for spacing and the named dimensions of the relevant family for covers, touch targets, reader margins and reaction cells. A surface normally takes a role from `NrSurfaceRole`. A custom surface supplies both background and foreground in `NrSurfaceTint`. Fixed colours for artwork and masks live in `NrPigment`, and the four reader palettes live in `NrPaper`.
+
+Use `NrLayout.rowPadding` for standard rows and the actions immediately above or below a list. Settings items share their own inset. A tappable card can supply a `clickLabel` through `NrSurfaceSpec` so its visible content and accessible action share one target.
+
+| Interaction | Kit component |
+|---|---|
+| Labelled tool in a composer | `NrToolButton` with a null `checked` value for a button or a Boolean for a switch |
+| Action over a picture or quotation | `NrPillButton` with `NrPillStyle.Overlay` for a label or `NrMediaButton` for an icon |
+| Choose a colour or picture | `NrSwatch` with `enabled = false` to lock a choice or `dimmed = true` to keep a retry available |
+| Open a conversation profile or the next chapter | `NrSurface` with the action label and the appropriate palette |
 
 Around the frame, the other families group by purpose. Actions are `NrButton` (primary, secondary, tonal, text and destructive), `NrIconButton` with its checked state, pills, choice rows and segments, menus and the long-press lift; buttons keep their accessible name while busy. Content is drawn by `NrText`, `NrIcon`, `NrSurface`, avatars, badges, rows, grids, charts, skeletons and the spoiler veil. Fields, editors and the preference screens adapted from Mihon serve the settings and the composers, and bars, tabs, pagers and sheets build the chrome. Book identity, account identity and discussion belong to the shared components of `core/ui`, which [The Android app](../architecture/mobile.md#the-shared-core) describes.
 
@@ -81,13 +125,15 @@ The brand family, `core/designsystem/brand`, draws the logo inside the app. `NrQ
 | `exit` | 160 ms | A screen that leaves |
 | `fadeThrough` | 200 ms | A switch of tab |
 
-Spatial movement uses springs: a firm one for controls, a softer one for selections and a critically damped one for sheets, all replaced by a snap outside full motion. Forward and back navigation move along the same horizontal axis in opposite directions, while a switch of tab fades through in place, as in Mihon. Progress indicators and skeletons animate only at full motion and stay still otherwise.
+The kit and Material controls use the same motion scheme. At full motion, controls use the fast Expressive spring, selections the default spring and sheets the slow spring. At reduced motion spatial transitions snap into place and colour changes remain brief. At zero scale both are immediate. Forward and back navigation move along the same horizontal axis in opposite directions, while a switch of tab fades through in place, as in Mihon. Progress indicators and skeletons animate only at full motion and stay still otherwise.
+
+The reader uses `NrMotion` directly. Its selection toolbar and the reaction controls use the shared pop animation. The toolbar follows the selection with `followSpring`. A dismissed drag can return to rest with `returnSpring`, while list rows and headers share `settleSpring`. Keep the sequence of a feature’s actions with that feature and the animation specifications in the kit.
 
 Discrete interactions have distinct tactile feedback in `NrHaptics`: a long press, a text handle crossing a word, a tick, the step of a stepped control, a refusal at the end of a gesture and a confirmation each map to a native feedback type, with a fallback on older versions of Android. The caller emits it at the transition, and ordinary tab navigation uses visual feedback only.
 
 ## The reader's ambience
 
-The reader has its own ambience, independent of the theme of the app, and it is a setting of the account like the others. The following table gives the four reader themes of `ReaderTheme` (`core/preference/reader/ReaderSettings.kt`) and their colours (`feature/reader/style/ReaderStyle.kt`):
+The reader has its own ambience, independent of the theme of the app, and it is a setting of the account like the others. The following table gives the four reader themes of `ReaderTheme` (`core/preference/reader/ReaderSettings.kt`) and their colours (`core/designsystem/color/NrPigment.kt`):
 
 | Reader theme | Identifier | Background | Text |
 |---|---|---|---|
@@ -101,6 +147,10 @@ The identifiers are those of the web site, since both clients store the reader s
 ## Debug catalogue
 
 The debug application holds a catalogue of the kit, `com.novelrealm.mobile.app.catalog.CatalogActivity`, in the debug source set. Its settings control light or dark mode, the six accents, movement and a compact width. The overview pairs a book grid with a day of reading history, and the family list opens interactive examples of the tokens, the controls, the frames and their states, the galleries adapted from Mihon and a discussion over sepia paper. The examples use local data and jackets of `res/drawable-nodpi`, two of which reproduce public-domain prints by Katsushika Hokusai: [The Great Wave off Kanagawa](https://commons.wikimedia.org/wiki/File:The_Great_Wave_off_Kanagawa.jpg) and [Fine Wind, Clear Morning](https://commons.wikimedia.org/wiki/File:%E3%80%8C%E5%AF%8C%E5%B6%BD%E4%B8%89%E5%8D%81%E5%85%AD%E6%99%AF_%E5%87%B1%E9%A2%A8%E5%BF%AB%E6%99%B4%E3%80%8D-South_Wind%2C_Clear_Sky_%28Gaif%C5%AB_kaisei%29%2C_also_known_as_Red_Fuji%2C_from_the_series_Thirty-six_Views_of_Mount_Fuji_%28Fugaku_sanj%C5%ABrokkei%29_MET_DP141062.jpg).
+
+In **Boutons**, the editor examples show a labelled switch, an action enabled by that switch and a pill for use over a card.
+
+In **États et annulation**, open **État de la liste** and choose **Messages et actions** to preview a brief message, a dismissible confirmation, a retry, an offer to add a novel and a system toast. The examples use the production controls with local state.
 
 Each family is one `CatalogFamily` entry, declared in its own file of the `catalog*` packages of the debug source set, so a family owner can extend its example independently. The activity accepts the extras `dark` (boolean), `accent` (an accent identifier), `theme` and `pureBlack` (a palette and its black switch) and `page` (`overview`, `families`, `shell` or the title of a family). The shell page opens the real navigation of the app with the chosen preview palette, while the account keeps its saved appearance. For example, the following command opens the shell in dark mode with the azure accent:
 

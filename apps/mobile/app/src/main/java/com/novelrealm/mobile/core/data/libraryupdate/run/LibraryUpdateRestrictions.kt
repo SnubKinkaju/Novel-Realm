@@ -38,13 +38,20 @@ private val REASONS = linkedMapOf(
     LibraryPreferences.NOVEL_OUTSIDE_RELEASE_PERIOD to "not in release period",
 )
 
+/** Only rejections within the requested shelves count towards the feedback for a manual update. */
+data class UpdateQueue(val novels: List<LibraryNovel>, val skipped: Int)
+
 /** Mihon's queue of the library update: the novels of the scope the restrictions do not skip, by title. */
 object LibraryUpdateRestrictions {
 
-    fun queue(library: List<LibraryNovel>, scope: UpdateScope): List<LibraryNovel> =
-        library.filter { it.inScope(scope) }
+    fun queue(library: List<LibraryNovel>, scope: UpdateScope): UpdateQueue {
+        val candidates = library.filter { it.inScope(scope) }
+        val novels = candidates
             .filter { it.novel.chapterListCompleteAt == null || skipReason(it, scope) == null }
             .sortedBy { it.novel.title }
+
+        return UpdateQueue(novels, candidates.size - novels.size)
+    }
 
     /** Why the restrictions skip [item], as Mihon logs it; null when it is checked. */
     fun skipReason(item: LibraryNovel, scope: UpdateScope): String? {

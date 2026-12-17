@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.EventKind
-import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.libraryupdate.run.LibraryUpdateRepository
 import com.novelrealm.mobile.core.data.messages.MessagingLiveRepository
 import com.novelrealm.mobile.core.data.notification.NotificationRepository
@@ -22,14 +21,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
  * The count of the bell badge, asked once each time the app comes to the [foreground], and again when a push arrives
  * while the app is open or the inbox is refreshed, rather than polled or asked on a change of tab. A failure keeps the
  * previous count: a stale number beats a badge that blinks with the network. The avatar is the one the device kept for
- * the signed-in account, never another account's. [updates] starts the library update, and counts the new chapters it
+ * the signed-in account, never another account's. [updates] counts the new chapters it
  * found that the Updates page has not shown yet, Mihon's badge of its Updates tab.
  */
 class ShellViewModel(
@@ -37,21 +35,19 @@ class ShellViewModel(
     private val sessionStore: SessionStore,
     ownAvatarStore: OwnAvatarStore,
     private val messaging: MessagingLiveRepository,
-    private val updates: LibraryUpdateRepository,
+    updates: LibraryUpdateRepository,
     foreground: AppForeground? = null,
 ) : ViewModel() {
     private val messageUnread = MutableStateFlow(0L)
-    private val updateToast = MutableStateFlow<UpdateToast?>(null)
 
     val uiState: StateFlow<ShellUiState> = combine(notificationRepository.unread, sessionStore.pseudo,
-        ownAvatarStore.avatar, messageUnread, ::state)
-        .combine(updateToast) { state, toast -> state.copy(updateToast = toast) }
-        .combine(updates.unseen) { state, unseen -> state.copy(newUpdates = unseen) }
+        ownAvatarStore.avatar, messageUnread, sessionStore.account) { unread, pseudo, avatar, messages, _ ->
+        state(unread, pseudo, avatar, messages)
+    }.combine(updates.unseen) { state, unseen -> state.copy(newUpdates = unseen) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, state(notificationRepository.unread.value,
             sessionStore.pseudo.value, ownAvatarStore.avatar.value, messageUnread.value))
 
     private var watch: Job? = null
-    private var toasts = 0L
 
     init {
         viewModelScope.launch { foreground?.entries?.collect { refreshBell() } }
@@ -64,17 +60,6 @@ class ShellViewModel(
                 messaging.events.filter { it.kind != EventKind.TYPING }.collect { refreshMessages() }
             }
             ShellAction.Unwatch -> watch?.cancel()
-            is ShellAction.UpdateLibrary -> viewModelScope.launch {
-                val started = updates.start(action.categoryId)
-
-                // Mihon's toasts: started, of a category or not, or already running
-                updateToast.value = UpdateToast(++toasts, when {
-                    !started -> R.string.library_update_running_message
-                    action.categoryId != null -> R.string.library_updating_shelf_message
-                    else -> R.string.library_updating_library_message
-                })
-            }
-            is ShellAction.ToastShown -> updateToast.update { it?.takeUnless { toast -> toast.id == action.id } }
         }
     }
 
@@ -99,8 +84,7 @@ class ShellViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val container = appContainer()
-                val updates = LibraryUpdateRepository(container.libraryUpdates.startLibraryUpdate,
-                    container.libraryPreferences)
+                val updates = LibraryUpdateRepository(container.libraryPreferences)
 
                 ShellViewModel(container.notificationRepository, container.sessionStore, container.ownAvatarStore,
                     container.messagingLiveRepository, updates, container.foreground)

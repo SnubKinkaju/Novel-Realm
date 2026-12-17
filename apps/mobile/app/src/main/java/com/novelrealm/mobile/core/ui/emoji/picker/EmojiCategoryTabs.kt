@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,13 +17,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
+import com.novelrealm.mobile.core.designsystem.spacing.NrEmojiGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.ui.emoji.palette.EmojiCategory
 
-private val TabIconSize = 22.dp
-private val IndicatorWidth = 18.dp
-private val IndicatorHeight = 3.dp
+private val TabIconSize = NrEmojiGeometry.tabIcon
+private val IndicatorWidth = NrEmojiGeometry.tabIndicator
+private val IndicatorHeight = NrEmojiGeometry.underline
 
 /** The categories as icon tabs of equal width; the label of each is its description, for TalkBack. */
 @Composable
@@ -46,8 +47,7 @@ private fun CategoryTab(category: EmojiCategory, selected: Boolean, onClick: () 
         contentAlignment = Alignment.Center,
         modifier = modifier.height(NrSize.touch).selectable(selected, role = Role.Tab, onClick = onClick),
     ) {
-        Icon(category.icon, contentDescription = stringResource(category.label), tint = tint,
-            modifier = Modifier.size(TabIconSize))
+        NrIcon(NrIconSpec(category.icon, stringResource(category.label)), Modifier.size(TabIconSize), tint = tint)
 
         if (selected) {
             Box(

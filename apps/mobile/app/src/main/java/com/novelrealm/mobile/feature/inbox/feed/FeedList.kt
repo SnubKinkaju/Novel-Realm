@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -26,6 +25,8 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
 import com.novelrealm.mobile.core.designsystem.paging.NrPageError
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyContent
@@ -136,7 +137,7 @@ private fun <T> EmptyFeedMessage(spec: FeedSpec<T>) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ContentAlpha.SECONDARY)
 
     EmptyContent(spec.empty, Modifier.fillMaxSize(), decoration = icon?.let {
-        { Icon(it, null, Modifier.size(NrSize.touch), tint = muted) }
+        { NrIcon(NrIconSpec(it, null), Modifier.size(NrSize.touch), tint = muted) }
     })
 }
 

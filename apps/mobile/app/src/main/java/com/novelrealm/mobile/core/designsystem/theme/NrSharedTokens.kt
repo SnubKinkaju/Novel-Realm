@@ -4,7 +4,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-/** The raw values of the kit: spacing, radii, sizes, type, motion, opacity and colours, which the Nr* tokens name. */
+/** The raw values of the kit: spacing, radii, sizes, motion, opacity and colours, which the Nr* tokens name. */
 object NrSharedTokens {
     object Space {
         val none = 0.dp
@@ -24,9 +24,6 @@ object NrSharedTokens {
         val tiny = 4.dp
         val small = 8.dp
         val medium = 12.dp
-        val large = 16.dp
-        val hero = 24.dp
-        val sheet = 28.dp
     }
 
     object Size {
@@ -44,20 +41,7 @@ object NrSharedTokens {
         val iconState = 32.dp
     }
 
-    object Type {
-        val display = NrTypeMetrics(32, 40, 700, 0f)
-        val headline = NrTypeMetrics(28, 36, 700, 0f)
-        val title = NrTypeMetrics(22, 28, 600, 0f)
-        val section = NrTypeMetrics(18, 24, 600, 0f)
-        val item = NrTypeMetrics(16, 22, 600, 0.1f)
-        val body = NrTypeMetrics(16, 24, 400, 0.5f)
-        val secondary = NrTypeMetrics(14, 20, 400, 0.25f)
-        val label = NrTypeMetrics(14, 20, 600, 0.1f)
-        val meta = NrTypeMetrics(12, 16, 500, 0.2f)
-    }
-
     object Duration {
-        const val instant = 0
         const val fast = 100
         const val normal = 180
         const val enter = 240
@@ -76,7 +60,6 @@ object NrSharedTokens {
         const val hover = 0.08f
         const val pressed = 0.12f
         const val disabledInk = 0.38f
-        const val disabledFill = 0.12f
         const val overlay = 0.56f
         const val scrim = 0.45f
     }
@@ -155,5 +138,3 @@ object NrSharedTokens {
         )
     }
 }
-
-data class NrTypeMetrics(val size: Int, val line: Int, val weight: Int, val tracking: Float)

@@ -16,7 +16,10 @@ import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novelpage.ChapterFlagChange
 import com.novelrealm.mobile.core.data.novelpage.ChapterMarkRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** What the dialog changes: a setting of the novel's list, the defaults, or the novel back to them. */
 internal class ChapterSettingsActions(
@@ -33,8 +36,12 @@ internal class NovelChapterFilters(private val marks: ChapterMarkRepository, pri
         scope.launch { marks.setFlag(novel, change) }
     }
 
-    fun setAsDefault(novel: Novel, applyToLibrary: Boolean) {
-        scope.launch { marks.saveAsDefault(novel, applyToLibrary) }
+    fun setAsDefault(novel: Novel, applyToLibrary: Boolean, onSaved: () -> Unit) {
+        scope.launch {
+            withContext(NonCancellable) { marks.saveAsDefault(novel, applyToLibrary) }
+
+            if (isActive) onSaved()
+        }
     }
 
     fun resetToDefault(novel: Novel) {

@@ -11,15 +11,16 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.core.designsystem.button.NrPillButton
 import com.novelrealm.mobile.core.designsystem.button.NrPillSpec
 import com.novelrealm.mobile.core.designsystem.button.NrPillStyle
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyContent
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreenCommand
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
@@ -67,7 +68,7 @@ fun FeedError(message: String, retry: () -> Unit, modifier: Modifier = Modifier)
 fun CaughtUpRow(elsewhere: FeedElsewhere, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().padding(NrSpace.xl), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
-        Icon(Icons.Outlined.CheckCircle, null, Modifier.size(NrSize.iconAction),
+        NrIcon(NrIconSpec(Icons.Outlined.CheckCircle, null), Modifier.size(NrSize.iconAction),
             tint = materialAppearance().colors.inkMuted)
         NrText(NrTextRole.Secondary, stringResource(com.novelrealm.mobile.R.string.feed_caught_up_state))
         Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
@@ -88,5 +89,5 @@ fun CaughtUpRow(elsewhere: FeedElsewhere, modifier: Modifier = Modifier) {
 
 @Composable
 private fun StateIcon(icon: ImageVector) {
-    Icon(icon, null, Modifier.size(NrSize.iconState), tint = materialAppearance().colors.inkMuted)
+    NrIcon(NrIconSpec(icon, null), Modifier.size(NrSize.iconState), tint = materialAppearance().colors.inkMuted)
 }

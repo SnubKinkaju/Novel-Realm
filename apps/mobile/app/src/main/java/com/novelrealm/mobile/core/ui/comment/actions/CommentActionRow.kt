@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddReaction
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -27,11 +26,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.gesture.compactTouchTarget
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.ui.comment.reaction.ReactionSlot
@@ -39,7 +40,7 @@ import com.novelrealm.mobile.core.ui.comment.thread.ThreadComment
 import com.novelrealm.mobile.core.ui.emoji.reaction.QuickReactionPopup
 
 /** The visual height of the row; each target still measures [NrSize.touch]. */
-internal val ActionHeight = 36.dp
+internal val ActionHeight = NrSocialGeometry.compactAction
 
 /** The horizontal padding of an action, by which the row is pulled left so the first glyph sits on the text column. */
 internal val ActionPadding = NrSpace.md
@@ -94,7 +95,7 @@ private fun ReactAction(slot: ReactionSlot, tint: Color) {
 @Composable
 private fun IconAction(icon: ImageVector, description: String, tint: Color, onClick: () -> Unit) {
     CompactAction(onClick = onClick) {
-        Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(NrSize.iconCompact))
+        NrIcon(NrIconSpec(icon, description), Modifier.size(NrSize.iconCompact), tint = tint)
     }
 }
 

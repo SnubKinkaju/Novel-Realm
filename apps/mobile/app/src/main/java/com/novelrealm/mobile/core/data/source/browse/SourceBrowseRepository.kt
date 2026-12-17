@@ -3,6 +3,7 @@ package com.novelrealm.mobile.core.data.source.browse
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
+import com.novelrealm.mobile.core.data.library.favorite.GetFavorites
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novellookup.GetNovel
 import com.novelrealm.mobile.core.data.novellookup.NetworkToLocalNovel
@@ -19,7 +20,10 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.withContext
@@ -43,6 +47,7 @@ class BrowsedRows(
     val networkToLocalNovel: NetworkToLocalNovel,
     val getNovel: GetNovel,
     val sourceRepository: SourceRepository,
+    val getFavorites: GetFavorites,
 )
 
 /**
@@ -77,6 +82,13 @@ class SourceBrowseRepository(
     fun novels(source: CatalogueSource, listing: SourceListing): Flow<PagingData<Novel>> = Pager(
         PagingConfig(pageSize = PAGE_SIZE),
     ) { SourcePagingSource(source, listing, rows.networkToLocalNovel, ioDispatcher) }.flow
+
+    /** All language variants of a site share one set of library rows. */
+    fun favoriteIds(sourceId: Long): Flow<Set<Long>> = flow {
+        val family = rows.sourceRepository.familySourceId(sourceId)
+
+        emitAll(rows.getFavorites.subscribe(family))
+    }.map { novels -> novels.mapTo(mutableSetOf()) { it.id } }.distinctUntilChanged()
 
     /** Mihon's getManga.subscribe of a card: the row of [novel] as it changes, [novel] itself if it is gone. */
     fun subscribe(novel: Novel): Flow<Novel> = rows.getNovel.subscribe(novel.url, novel.source).map { it ?: novel }

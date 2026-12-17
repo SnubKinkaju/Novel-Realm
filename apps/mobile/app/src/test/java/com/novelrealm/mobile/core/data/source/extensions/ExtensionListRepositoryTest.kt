@@ -2,6 +2,7 @@ package com.novelrealm.mobile.core.data.source.extensions
 
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
+import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.data.source.logoPath
 import com.novelrealm.mobile.core.data.source.index.AppEngine
 import com.novelrealm.mobile.core.data.source.index.UnavailableExtension
@@ -133,5 +134,19 @@ class ExtensionListRepositoryTest {
 
         assertEquals(listOf("gone", "Zeta"), added.map { it.name })
         assertEquals(listOf(true, false), added.map { it.obsolete })
+    }
+
+    @Test
+    fun hiddenRatingsOnlyFilterAvailableExtensions() = runTest {
+        val repository = repository()
+
+        repository.setAdded("alpha", added = true)
+        preferences.hiddenRatings.set(setOf(ContentRating.MIXED))
+
+        assertEquals(listOf("Alpha"), repository.extensions.first().added.map { it.name })
+
+        repository.setAdded("alpha", added = false)
+
+        assertEquals(listOf("Future", "Lumière", "Zeta"), repository.extensions.first().available.map { it.name })
     }
 }

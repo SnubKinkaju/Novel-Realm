@@ -1,7 +1,6 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.app.shell
 
-import android.widget.Toast
 import androidx.compose.animation.ContentTransform
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
@@ -22,7 +20,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -80,7 +77,6 @@ fun ShellScreen(
     val shell by viewModel.uiState.collectAsStateWithLifecycle()
 
     ShellChecks(stacks.shown, viewModel::onAction)
-    UpdateToasts(shell.updateToast) { viewModel.onAction(ShellAction.ToastShown(it)) }
 
     val rail = isTabletLayout()
     val keyboard = keyboardOpen()
@@ -118,29 +114,11 @@ fun ShellScreen(
     val frame = NrFrame.Tab(bottomBar = if (showNavigation && !rail) bottomBar else null)
     FeedRequestEffect(navigation, stacks)
 
-    NrScreen(frame, modifier = modifier) { innerPadding ->
+    NrScreen(frame, modifier) { innerPadding ->
         Row(Modifier.fillMaxSize().padding(innerPadding)) {
             if (showNavigation && rail) bar()
-            ShellDisplay(stacks, ShellGraphInputs(navigation, tabs, motion) {
-                viewModel.onAction(ShellAction.UpdateLibrary(it))
-            })
+            ShellDisplay(stacks, ShellGraphInputs(navigation, tabs, motion))
         }
-    }
-}
-
-/** Mihon's toasts of a start of the library update, from the library's or Updates' pull to refresh. */
-@Composable
-private fun UpdateToasts(toast: UpdateToast?, onShow: (Long) -> Unit) {
-    val context = LocalContext.current
-    val show = rememberUpdatedState(onShow)
-
-    DisposableEffect(toast?.id) {
-        if (toast != null) {
-            Toast.makeText(context, toast.message, Toast.LENGTH_SHORT).show()
-            show.value(toast.id)
-        }
-
-        onDispose { }
     }
 }
 
@@ -186,12 +164,7 @@ private fun RowScope.ShellDisplay(stacks: TabStacks, inputs: ShellGraphInputs) {
     StartedNavDisplay(shown, { stack.pop() }, SceneTransitions(move, move), Modifier.weight(1f))
 }
 
-/**
- * What the shell's destinations read when they compose: its navigation, what it hands its tabs, the motion, and the
- * start of the library update, of a category or of the whole library for null.
- */
-private data class ShellGraphInputs(val navigation: ShellNavigation, val tabs: ShellTabs, val motion: NrMotion,
-    val update: (Long?) -> Unit)
+private data class ShellGraphInputs(val navigation: ShellNavigation, val tabs: ShellTabs, val motion: NrMotion)
 
 private fun EntryProviderScope<NavKey>.tabDestinations(inputs: State<ShellGraphInputs>, stacks: TabStacks) {
     val stack = stacks.shown
@@ -200,7 +173,7 @@ private fun EntryProviderScope<NavKey>.tabDestinations(inputs: State<ShellGraphI
     screen<LibraryRoute>(stack) { _ ->
         val tabs = inputs.value.tabs
 
-        LibraryScreen(libraryNavigation(open).copy(onUpdate = inputs.value.update,
+        LibraryScreen(libraryNavigation(open).copy(
             selection = tabs.selection(TopLevelDestination.Library),
             reselect = tabs.topRequest(TopLevelDestination.Library), bell = tabs.bell))
     }
@@ -208,7 +181,7 @@ private fun EntryProviderScope<NavKey>.tabDestinations(inputs: State<ShellGraphI
     entry<RecentsRoute> {
         val tabs = inputs.value.tabs
 
-        val links = RecentsLinks(open, tabs.selection(TopLevelDestination.Recents), tabs.bell, inputs.value.update)
+        val links = RecentsLinks(open, tabs.selection(TopLevelDestination.Recents), tabs.bell)
 
         RecentsScreen(RecentsNavigation(reselect = tabs.topRequest(TopLevelDestination.Recents),
             bell = tabs.bell)) { tab, page -> RecentsPageContent(tab, page, links) }

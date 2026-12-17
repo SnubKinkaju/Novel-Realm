@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import com.novelrealm.mobile.core.designsystem.color.NrPigment
 import com.novelrealm.mobile.core.designsystem.haptics.NrHaptics
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
@@ -94,10 +95,10 @@ private fun DrawScope.drawHandle(handle: SelectionHandle, color: Color, appear: 
     val shine = center - Offset(radius, radius) * SHINE_SHIFT
 
     scale(appear * growth, pivot = foot) {
-        drawCircle(Color.Black.copy(alpha = SHADOW_ALPHA), radius * SHADOW_SPREAD, shadow)
+        drawCircle(NrPigment.black.copy(alpha = SHADOW_ALPHA), radius * SHADOW_SPREAD, shadow)
         drawLine(color, foot, center, strokeWidth = radius)
         drawCircle(color, radius, center)
-        drawCircle(Color.White.copy(alpha = SHINE_ALPHA), radius * SHINE_SIZE, shine)
+        drawCircle(NrPigment.white.copy(alpha = SHINE_ALPHA), radius * SHINE_SIZE, shine)
     }
 }
 

@@ -10,7 +10,7 @@
 // Ported from mihonapp/mihon at 6770b88, the State and Dialog of
 // app/src/main/java/eu/kanade/tachiyomi/ui/history/HistoryViewModel.kt.
 // Modified for Novel Realm: the chapter to open and the messages are fields of the state rather than events; the
-// heart opens its own panel; a failed read of the list is a field of the state rather than a message.
+// heart opens its own panel.
 package com.novelrealm.mobile.feature.history.overview
 
 import androidx.compose.runtime.Immutable
@@ -23,8 +23,6 @@ data class HistoryUiState(
     val searchQuery: String? = null,
     /** Null while the first list loads. */
     val list: List<HistoryUiModel>? = null,
-    /** Whether the read of the list for the current search failed, which the screen shows in place of the list. */
-    val loadFailed: Boolean = false,
     val dialog: HistoryDialog? = null,
     /** The chapter the screen opens, once the next chapter of a tapped reading is found. */
     val openChapterId: Long? = null,

@@ -13,5 +13,5 @@ sealed interface MemberListAction {
     data class NoticeHandled(val id: String, val undo: Boolean) : MemberListAction
     data class FollowSuggestion(val memberId: Long) : MemberListAction
     data class DismissSuggestion(val memberId: Long) : MemberListAction
-    data class SuggestionNoticeHandled(val id: String, val undo: Boolean) : MemberListAction
+    data class SuggestionNoticeHandled(val id: String) : MemberListAction
 }

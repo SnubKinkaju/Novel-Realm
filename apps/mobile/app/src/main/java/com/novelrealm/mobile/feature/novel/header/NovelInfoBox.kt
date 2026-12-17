@@ -38,9 +38,7 @@ import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,7 +48,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboard
@@ -59,14 +56,22 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novel.asNovelCover
 import com.novelrealm.mobile.core.data.novel.fetchable
 import com.novelrealm.mobile.core.data.source.novel.SNovel
+import com.novelrealm.mobile.core.designsystem.color.NrPigment
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrNovelGeometry
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelCover
 import com.novelrealm.mobile.core.ui.novel.rememberCoverRequest
@@ -105,8 +110,8 @@ internal fun NovelInfoBox(novel: Novel, site: NovelSiteLine?, placement: InfoPla
     Box(Modifier.fillMaxWidth()) {
         AsyncImage(backdrop, null, Modifier.matchParentSize().drawWithContent {
             drawContent()
-            drawRect(Brush.verticalGradient(listOf(Color.Transparent, background)))
-        }.blur(4.dp).alpha(BACKDROP_OPACITY), contentScale = ContentScale.Crop)
+            drawRect(Brush.verticalGradient(listOf(NrPigment.transparent, background)))
+        }.blur(NrNovelGeometry.backdropBlur).alpha(BACKDROP_OPACITY), contentScale = ContentScale.Crop)
 
         val inset = Modifier.fillMaxWidth().padding(start = NrSpace.lg, end = NrSpace.lg, top = top + NrSpace.lg)
 
@@ -119,7 +124,8 @@ internal fun NovelInfoBox(novel: Novel, site: NovelSiteLine?, placement: InfoPla
         } else {
             Row(inset, horizontalArrangement = Arrangement.spacedBy(NrSpace.lg),
                 verticalAlignment = Alignment.CenterVertically) {
-                HeaderCover(novel, actions.onCoverClick, Modifier.width(100.dp).align(Alignment.Top))
+                HeaderCover(novel, actions.onCoverClick,
+                    Modifier.width(NrNovelGeometry.headerCover).align(Alignment.Top))
                 NovelIdentity(novel, site, actions.onSearch)
             }
         }
@@ -130,7 +136,7 @@ internal fun NovelInfoBox(novel: Novel, site: NovelSiteLine?, placement: InfoPla
 private fun HeaderCover(novel: Novel, onClick: () -> Unit, modifier: Modifier = Modifier) {
     NovelCover(novel.asNovelCover().fetchable(), stringResource(R.string.novel_cover_description),
         modifier.clickable(onClick = onClick),
-        CoverFrame(shape = MaterialTheme.shapes.extraSmall, fallbackTitle = novel.title, artworkKey = "${novel.id}"))
+        CoverFrame(shape = NrShape.tiny, fallbackTitle = novel.title, artworkKey = "${novel.id}"))
 }
 
 @Composable
@@ -145,16 +151,15 @@ private fun NovelIdentity(novel: Novel, site: NovelSiteLine?, search: (String) -
         scope.launch { clipboard.setClipEntry(ClipData.newPlainText(label, value).toClipEntry()) }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp),
+    Column(verticalArrangement = Arrangement.spacedBy(NrSpace.hair),
         horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
-        Text(novel.title, style = MaterialTheme.typography.titleLarge,
-            textAlign = if (centered) TextAlign.Center else TextAlign.Start,
-            modifier = Modifier.combinedClickable(onClick = { search(novel.title) },
-                onLongClick = { copy(titleLabel, novel.title) }))
-        Spacer(Modifier.height(2.dp))
+        NrText(NrTextRole.Title, novel.title, Modifier.combinedClickable(onClick = { search(novel.title) },
+                onLongClick = { copy(titleLabel, novel.title) }),
+            NrTextOptions(textAlign = if (centered) TextAlign.Center else TextAlign.Start))
+        Spacer(Modifier.height(NrSpace.hair))
         HeaderFact(Icons.Outlined.PersonOutline, shownAuthor, Modifier.combinedClickable(enabled = author != null,
             onClick = { author?.let(search) }, onLongClick = { author?.let { copy(authorLabel, it) } }))
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(NrSpace.hair))
         StatusLine(novel.status, site)
     }
 }
@@ -166,20 +171,20 @@ private fun StatusLine(status: Long, site: NovelSiteLine?) {
 
     Row(Modifier.alpha(SECONDARY_OPACITY), horizontalArrangement = Arrangement.spacedBy(NrSpace.xs),
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(statusIcon(known), null, Modifier.size(16.dp))
-        Text(stringResource(statusLabel(known)), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+        NrIcon(NrIconSpec(statusIcon(known), null), Modifier.size(NrSize.iconMeta))
+        NrText(NrTextRole.Item, stringResource(statusLabel(known)), options = NrTextOptions(maxLines = 1))
 
         // Mihon names a stub source it has no row of by its id
         val name = site?.let { it.name ?: it.sourceId.toString() } ?: return@Row
 
-        Text(SOURCE_SEPARATOR, style = MaterialTheme.typography.titleSmall)
+        NrText(NrTextRole.Item, SOURCE_SEPARATOR)
 
         if (site.stub) {
-            Icon(Icons.Filled.Warning, stringResource(R.string.novel_source_not_installed_description),
-                Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
+            NrIcon(NrIconSpec(Icons.Filled.Warning, stringResource(R.string.novel_source_not_installed_description)),
+                Modifier.size(NrSize.iconMeta), tint = MaterialTheme.colorScheme.error)
         }
 
-        Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        NrText(NrTextRole.Item, name, options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis))
     }
 }
 
@@ -187,8 +192,8 @@ private fun StatusLine(status: Long, site: NovelSiteLine?) {
 private fun HeaderFact(icon: ImageVector, label: String, modifier: Modifier = Modifier) {
     Row(modifier.alpha(SECONDARY_OPACITY), horizontalArrangement = Arrangement.spacedBy(NrSpace.xs),
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, Modifier.size(16.dp))
-        Text(label, style = MaterialTheme.typography.titleSmall)
+        NrIcon(NrIconSpec(icon, null), Modifier.size(NrSize.iconMeta))
+        NrText(NrTextRole.Item, label)
     }
 }
 

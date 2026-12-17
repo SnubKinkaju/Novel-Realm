@@ -10,9 +10,7 @@
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/browse/source/browse/
 // BrowseSourceViewModel.kt (changeMangaFavorite, addFavorite, getDuplicateLibraryManga, moveMangaToCategories) and the
 // long press of BrowseSourceScreen.kt.
-// Modified for Novel Realm: the choices of ToggleFavorite; a novel leaves the library at once, with no question, and
-// the screen offers to undo it, which puts back the time it joined; a duplicate names its source from the sources the
-// phone stored, a stub included.
+// Modified for Novel Realm to name duplicate sources from the local catalog, including missing sources.
 package com.novelrealm.mobile.core.data.source.browse
 
 import com.novelrealm.mobile.core.data.category.Category
@@ -22,9 +20,7 @@ import com.novelrealm.mobile.core.data.cover.removeCovers
 import com.novelrealm.mobile.core.data.library.favorite.ToggleFavorite
 import com.novelrealm.mobile.core.data.novel.DuplicateNovel
 import com.novelrealm.mobile.core.data.novel.Novel
-import com.novelrealm.mobile.core.data.novel.NovelUpdate
 import com.novelrealm.mobile.core.data.novelchange.SetNovelDefaultChapterFlags
-import com.novelrealm.mobile.core.data.novelchange.UpdateNovel
 import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
 import com.novelrealm.mobile.core.preference.checkbox.CheckboxChoice
 import kotlinx.coroutines.CoroutineDispatcher
@@ -33,7 +29,6 @@ import kotlinx.coroutines.withContext
 /** What the long press of a cover changes: Mihon's interactors of the library, and the files of the covers. */
 class FavoriteRows(
     val toggleFavorite: ToggleFavorite,
-    val updateNovel: UpdateNovel,
     val getCategories: GetCategories,
     val setNovelDefaultChapterFlags: SetNovelDefaultChapterFlags,
     val sourceRepository: SourceRepository,
@@ -48,8 +43,7 @@ sealed interface FavoriteOutcome {
 
     data object Added : FavoriteOutcome
 
-    /** [novel] left the library; it is the row as it was, which an undo puts back. */
-    data class Removed(val novel: Novel) : FavoriteOutcome
+    data object Removed : FavoriteOutcome
 
     data class Duplicates(val novel: Novel, val duplicates: List<DuplicateEntry>) : FavoriteOutcome
 
@@ -74,11 +68,6 @@ class BrowseFavoriteRepository(private val rows: FavoriteRows, private val ioDis
         rows.setNovelDefaultChapterFlags.await(novel)
     }
 
-    /** Puts [removed] back in the library, with the time it first joined it; its categories never left. */
-    suspend fun undoRemoval(removed: Novel) {
-        rows.updateNovel.await(NovelUpdate(removed.id) { favoriteAt = removed.favoriteAt })
-    }
-
     private suspend fun outcome(novel: Novel, result: ToggleFavorite.Result): FavoriteOutcome = when (result) {
         ToggleFavorite.Result.Added -> {
             rows.setNovelDefaultChapterFlags.await(novel)
@@ -86,7 +75,7 @@ class BrowseFavoriteRepository(private val rows: FavoriteRows, private val ioDis
         }
         ToggleFavorite.Result.Removed -> {
             withContext(ioDispatcher) { novel.removeCovers(rows.coverCache) }
-            FavoriteOutcome.Removed(novel)
+            FavoriteOutcome.Removed
         }
         is ToggleFavorite.Result.Duplicates -> FavoriteOutcome.Duplicates(novel, result.duplicates.map { entry(it) })
         is ToggleFavorite.Result.AskCategories -> FavoriteOutcome.AskCategories(novel, result.selection)

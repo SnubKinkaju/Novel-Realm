@@ -3,14 +3,14 @@ package com.novelrealm.mobile.core.designsystem.tabs
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.core.designsystem.appbar.pageChromeColor
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.surface.NrDivider
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -24,7 +24,7 @@ fun ScrollableTabRow(tabs: List<CountedTab>, selectedIndex: Int, onSelect: (Int)
     // under it rather than in it, where the row's background would cover it.
     Column(modifier.fillMaxWidth()) {
         PrimaryScrollableTabRow(selectedTabIndex = selected, containerColor = pageChromeColor(),
-            edgePadding = 0.dp, divider = {}) {
+            edgePadding = NrSpace.none, divider = {}) {
             tabs.forEachIndexed { index, tab ->
                 Tab(selected = selected == index, enabled = tab.enabled, onClick = { onSelect(index) },
                     text = { TabText(tab.title, tab.count) },
@@ -32,6 +32,6 @@ fun ScrollableTabRow(tabs: List<CountedTab>, selectedIndex: Int, onSelect: (Int)
             }
         }
 
-        HorizontalDivider()
+        NrDivider()
     }
 }

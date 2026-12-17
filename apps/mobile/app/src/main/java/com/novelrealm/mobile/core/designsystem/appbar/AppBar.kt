@@ -4,8 +4,8 @@ package com.novelrealm.mobile.core.designsystem.appbar
 
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -15,8 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -37,8 +35,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.button.NrIconButton
+import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
 
 @Composable
 fun AppBarTitle(title: String?, modifier: Modifier = Modifier, subtitle: String? = null) {
@@ -78,7 +78,7 @@ fun AppBar(titleContent: @Composable () -> Unit, modifier: Modifier = Modifier, 
     val windowInsets = options.windowInsets ?: TopAppBarDefaults.windowInsets.union(
         WindowInsets.statusBarsIgnoringVisibility.only(WindowInsetsSides.Top))
     val resting = options.backgroundColor ?: if (options.isActionMode) {
-        MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
+        MaterialTheme.colorScheme.surfaceColorAtElevation(NrElevation.bar)
     } else pageChromeColor()
 
     // The bar keeps its colour when content scrolls under it: the owner wants no tint there, only the selection's.
@@ -89,14 +89,16 @@ fun AppBar(titleContent: @Composable () -> Unit, modifier: Modifier = Modifier, 
 
     TintStatusBar(resting)
     TopAppBar(title = titleContent, modifier = modifier, navigationIcon = {
-        if (options.isActionMode && options.navigateUp != null) {
-            IconButton(
-                onClick = options.navigateUp) { Icon(Icons.Rounded.Close,
-                    stringResource(R.string.kit_selection_exit_description)) }
-        } else if (options.navigateUp != null) {
-            IconButton(
-                onClick = options.navigateUp) { Icon(options.navigationIcon,
-                    options.navigationLabel ?: stringResource(R.string.common_back)) }
+        options.navigateUp?.let { navigate ->
+            val button = if (options.isActionMode) {
+                NrIconButtonSpec(stringResource(R.string.kit_selection_exit_description), Icons.Rounded.Close)
+            } else {
+                val label = options.navigationLabel ?: stringResource(R.string.common_back)
+
+                NrIconButtonSpec(label, options.navigationIcon)
+            }
+
+            NrIconButton(button, navigate)
         }
     }, actions = options.actions, windowInsets = windowInsets, scrollBehavior = options.scrollBehavior, colors = colors)
 }

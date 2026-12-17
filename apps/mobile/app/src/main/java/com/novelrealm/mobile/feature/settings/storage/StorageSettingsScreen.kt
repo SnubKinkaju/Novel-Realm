@@ -28,9 +28,8 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmDialog
 import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmEvents
 import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmation
-import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
-import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
+import com.novelrealm.mobile.core.designsystem.notice.NrToast
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
@@ -43,13 +42,12 @@ fun StorageSettingsScreen(navigation: StorageSettingsNavigation, modifier: Modif
     val context = LocalContext.current
     val format = { bytes: Long -> Formatter.formatFileSize(context, bytes) }
     var confirm by rememberSaveable { mutableStateOf(false) }
-    val notices = NrNoticeQueue(state.notices) { id, _ -> viewModel.onAction(StorageSettingsAction.NoticeShown(id)) }
 
+    NrToast(state.notices) { viewModel.onAction(StorageSettingsAction.NoticeShown(it)) }
     ReloadEffect { viewModel.onAction(StorageSettingsAction.Refresh) }
 
     PreferenceScaffold(NrTopBarSpec(stringResource(R.string.settings_storage_title), navigation.onBack),
-        storagePreferences(state, format, { confirm = true }, viewModel::onAction), modifier,
-        NrScreenFeedback(notices = notices))
+        storagePreferences(state, format, { confirm = true }, viewModel::onAction), modifier)
 
     if (confirm) {
         NrConfirmDialog(NrConfirmation(stringResource(R.string.settings_delete_downloads_confirm),

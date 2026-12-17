@@ -7,6 +7,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.platform.app.InstrumentationRegistry
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.preference.ListPreference
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -37,8 +38,9 @@ class PreferenceDialogGateTest {
         var applied = emptySet<String>()
         compose.setContent {
             NovelRealmTheme {
-                val entries = mapOf("reviews" to resources.getString(R.string.common_reviews_title), "chapters" to "Chapitres")
-                MultiSelectListPreferenceWidget("Alertes", applied, entries) { applied = it }
+                val entries = mapOf("reviews" to resources.getString(R.string.common_reviews_title),
+                    "chapters" to "Chapitres")
+                MultiSelectListPreferenceWidget(ListPreference("Alertes", entries), applied, { applied = it })
             }
         }
 

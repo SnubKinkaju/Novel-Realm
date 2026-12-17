@@ -1,19 +1,13 @@
 package com.novelrealm.mobile.feature.socialfeed.composer
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,18 +21,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil3.compose.AsyncImage
 import com.novelrealm.mobile.core.data.composer.DraftCard
 import com.novelrealm.mobile.core.data.composer.DraftImage
+import com.novelrealm.mobile.core.designsystem.button.NrMediaButton
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonBlock
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
-import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
-import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
+import com.novelrealm.mobile.core.designsystem.surface.NrSurface
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
 import com.novelrealm.mobile.core.ui.activity.MediaGrid
 import com.novelrealm.mobile.core.ui.activity.imagesRatio
 import java.io.File
@@ -77,16 +72,17 @@ private fun AttachedCard(card: DraftCard, navigation: ComposerNavigation, remove
     val image = printed
     val ratio = image?.let { it.width.toFloat() / it.height } ?: CARD_RATIO
 
-    Box(modifier.height(CARD_HEIGHT).aspectRatio(ratio).clip(NrShape.medium)
-        .border(NrLayout.hairline, materialAppearance().colors.outline, NrShape.medium)
-        .clickable(onClickLabel = stringResource(com.novelrealm.mobile.R.string.feed_edit_card_description)) {
-            navigation.editCard(card.quoteId, card.passage)
-        }) {
-        if (image == null) NrSkeletonBlock(Modifier.fillMaxSize())
-        else Image(image, stringResource(com.novelrealm.mobile.R.string.feed_post_image_description),
-            Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    val label = stringResource(com.novelrealm.mobile.R.string.feed_edit_card_description)
+    val frame = NrSurfaceSpec(shape = NrShape.medium, outlined = true, clickLabel = label)
+    val edit = { navigation.editCard(card.quoteId, card.passage) }
+    NrSurface(frame, modifier.height(CARD_HEIGHT).aspectRatio(ratio), edit) {
+        Box(Modifier.fillMaxSize()) {
+            if (image == null) NrSkeletonBlock(Modifier.fillMaxSize())
+            else Image(image, stringResource(com.novelrealm.mobile.R.string.feed_post_image_description),
+                Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
 
-        RemoveBadge(stringResource(com.novelrealm.mobile.R.string.feed_remove_card_description), remove)
+            RemoveBadge(stringResource(com.novelrealm.mobile.R.string.feed_remove_card_description), remove)
+        }
     }
 }
 
@@ -105,17 +101,10 @@ private fun AttachedImages(images: List<DraftImage>, modifier: Modifier = Modifi
 /** The small « × » on an attachment's corner: a dark disc on the media, as X draws it. */
 @Composable
 private fun BoxScope.RemoveBadge(label: String, onClick: () -> Unit) {
-    val colors = materialAppearance().colors
-
-    Box(Modifier.align(Alignment.TopEnd).padding(BADGE_MARGIN).size(BADGE).clip(NrShape.circle)
-        .background(colors.overlay).clickable(onClickLabel = label, onClick = onClick), Alignment.Center) {
-        Icon(Icons.Outlined.Close, label, Modifier.size(NrSize.iconMeta), tint = colors.onMedia)
-    }
+    NrMediaButton(NrIconSpec(Icons.Outlined.Close, label, NrSize.iconMeta), onClick, Modifier.align(Alignment.TopEnd))
 }
 
-private val CARD_HEIGHT = 220.dp
+private val CARD_HEIGHT = NrSocialGeometry.attachmentHeight
 private const val CARD_WIDTH_PX = 600
 private const val CARD_RATIO = 4f / 5f
 private const val GRID_RATIO = 4f / 3f
-private val BADGE = 28.dp
-private val BADGE_MARGIN = NrSpace.xs + NrSpace.hair

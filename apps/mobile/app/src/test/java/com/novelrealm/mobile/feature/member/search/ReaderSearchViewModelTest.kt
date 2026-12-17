@@ -1,7 +1,5 @@
 package com.novelrealm.mobile.feature.member.search
 
-import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.designsystem.text.UiText
 import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.client.model.MemberRelationStatus
 import com.novelrealm.client.model.MemberSuggestionResponse
@@ -51,7 +49,7 @@ class ReaderSearchViewModelTest {
     }
 
     @Test
-    fun aDismissedSuggestionLeavesAtOnceAndUndoPutsItBackInPlace() = runTest {
+    fun aDismissedSuggestionLeavesWithoutAnUndoNotice() = runTest {
         api.suggested = listOf(suggestion(2), suggestion(3), suggestion(4))
 
         val model = viewModel()
@@ -60,16 +58,10 @@ class ReaderSearchViewModelTest {
         model.onAction(ReaderSearchAction.Dismiss(3))
         advanceUntilIdle()
 
-        val notice = model.uiState.value.notices.single()
-
         assertEquals(listOf(2L, 4L), model.uiState.value.suggestions.rows.map { it.member.id })
-        assertEquals(UiText.Resource(R.string.ui_member_hidden_message), notice.message)
-
-        model.onAction(ReaderSearchAction.NoticeHandled(notice.id, undo = true))
-        advanceUntilIdle()
-
-        assertEquals(listOf(2L, 3L, 4L), model.uiState.value.suggestions.rows.map { it.member.id })
-        assertEquals(listOf(3L to true, 3L to false), api.dismissals)
+        assertTrue(model.uiState.value.notices.isEmpty())
+        assertTrue(model.uiState.value.busy.isEmpty())
+        assertEquals(listOf(3L to true), api.dismissals)
     }
 
     @Test

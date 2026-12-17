@@ -11,7 +11,7 @@
 // Modified for Novel Realm: split as the plan's porting limits ask, its fetches, marks, downloads, heart, selection and
 // chapter settings in their own classes; the header and the list two flows, each emitting only when it changed; the
 // first state read before the route opens, the list held still during the open animation, and the heart drawn before
-// its write; the removal undone from its notice, the question of the downloads following it.
+// its write. A removal and optional deletion of downloads share a confirmation.
 package com.novelrealm.mobile.feature.novel.overview
 
 import androidx.lifecycle.SavedStateHandle
@@ -22,13 +22,11 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.chapter.Chapter
-import com.novelrealm.mobile.core.data.link.NovelLink
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novelpage.ChapterMarkRepository
 import com.novelrealm.mobile.core.data.novelpage.NovelEditRepository
 import com.novelrealm.mobile.core.data.novelpage.NovelPageRepository
 import com.novelrealm.mobile.core.data.novelpage.NovelRefreshRepository
-import com.novelrealm.mobile.core.data.novelpage.NovelSiteFacts
 import com.novelrealm.mobile.core.database.driver.SubscriberGate
 import com.novelrealm.mobile.core.database.trace.TraceSection
 import com.novelrealm.mobile.core.database.trace.tracedUntilFirst
@@ -38,6 +36,7 @@ import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences.ChapterSwipe
 import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.core.ui.opening.RoutePreparation
+import com.novelrealm.mobile.core.ui.selection.SelectionSet
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.novel.chapteractions.NovelChapterActions
 import com.novelrealm.mobile.feature.novel.chapterfilter.NovelChapterFilters
@@ -45,22 +44,15 @@ import com.novelrealm.mobile.feature.novel.chapters.NovelChapterList
 import com.novelrealm.mobile.feature.novel.download.NovelDownloadActions
 import com.novelrealm.mobile.feature.novel.favorite.FavoriteEvents
 import com.novelrealm.mobile.feature.novel.favorite.NovelFavoriteActions
-import com.novelrealm.mobile.feature.novel.favorite.RemovedNovel
-import com.novelrealm.mobile.feature.novel.favorite.shownInLibrary
-import com.novelrealm.mobile.feature.novel.header.NovelFiguresLine
-import com.novelrealm.mobile.feature.novel.header.NovelSiteLine
 import com.novelrealm.mobile.feature.novel.opening.NovelHead
 import com.novelrealm.mobile.feature.novel.opening.NovelOpening
-import com.novelrealm.mobile.feature.novel.opening.NovelRows
 import com.novelrealm.mobile.feature.novel.opening.openedNovel
 import com.novelrealm.mobile.feature.novel.opening.rows
 import com.novelrealm.mobile.feature.novel.opening.settledWhileOpening
 import com.novelrealm.mobile.feature.novel.opening.shownChapterIds
 import com.novelrealm.mobile.feature.novel.refresh.NovelRefresh
 import com.novelrealm.mobile.feature.novel.refresh.RefreshFailure
-import com.novelrealm.mobile.feature.novel.refresh.RefreshStatus
 import com.novelrealm.mobile.feature.novel.refresh.RefreshTarget
-import com.novelrealm.mobile.feature.novel.selection.NovelSelection
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -76,18 +68,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
-
-/**
- * The page's own state beside the rows: the site once resolved, the dialog, the notices, the last removal, and the
- * heart as the member just set it until the row says so.
- */
-private data class NovelLocal(
-    val site: NovelSiteFacts? = null,
-    val dialog: NovelDialog? = null,
-    val notices: List<NrNotice> = emptyList(),
-    val removed: RemovedNovel? = null,
-    val favorite: Boolean? = null,
-)
 
 /**
  * Mihon's page of a manga for a novel of the phone's database: drawn from its rows as soon as they are read, filled by
@@ -106,15 +86,16 @@ class NovelViewModel(
     private val gate = SubscriberGate()
     private val scope = viewModelScope + gate
     private val local = MutableStateFlow(NovelLocal(site = opening?.head?.site))
-    private val selection = NovelSelection()
+    private val selection = MutableStateFlow(SelectionSet<Long>())
     private val chapters = NovelChapterActions(marks, viewModelScope)
-    private val downloads = NovelDownloadActions({ marks.downloads }, viewModelScope)
+    private var promptedToAdd = false
+    private val downloads = NovelDownloadActions({ marks.downloads }, viewModelScope, ::offerLibrary)
     private val filters = NovelChapterFilters(marks, viewModelScope)
-    private val refresh = NovelRefresh(refreshes, viewModelScope, { page.shownChapterIds(it) }, ::onFailure)
+    private val refresh = NovelRefresh(refreshes, viewModelScope, { page.shownChapterIds(it) }) { notify(it.notice()) }
     private val favorites = NovelFavoriteActions(edits, page, viewModelScope, FavoriteEvents(
         onAskCategories = { show(NovelDialog.Categories(it)) },
         onDuplicates = { show(NovelDialog.Duplicates(it)) },
-        onRemoved = ::onRemoved,
+        onAskRemoval = { show(NovelDialog.Remove(downloads.hasDownloads(it))) },
         onShown = { shown -> local.update { it.copy(favorite = shown) } },
     ))
 
@@ -132,9 +113,9 @@ class NovelViewModel(
         .flowOn(page.worker).distinctUntilChanged()
         .settledWhileOpening(OPEN_SETTLE) { it.list.chapters.isEmpty() }
 
-    val uiState: StateFlow<NovelUiState> = combine(head, rows, selection.ids, refresh.state, local) {
+    val uiState: StateFlow<NovelUiState> = combine(head, rows, selection, refresh.state, local) {
             header, list, selected, fetches, state ->
-        stateOf(header, list, PageExtras(selected, fetches, state, route.fromSource))
+        stateOf(header, list, PageExtras(selected.ids, fetches, state, route.fromSource))
     }.tracedUntilFirst(TraceSection.NovelFirst) { it.listLoaded }
         .stateIn(scope, gate.whileSubscribed(STOP_TIMEOUT), opening?.let {
             stateOf(it.head, it.rows, PageExtras(fromSource = route.fromSource))
@@ -149,15 +130,12 @@ class NovelViewModel(
         val row = shown.novel ?: return
 
         when (action) {
-            NovelAction.Favorite -> favorites.tap(row)
-            NovelAction.AddDespiteDuplicates -> favorites.toggle(row, checkDuplicate = false).also { show(null) }
-            NovelAction.EditCategories -> favorites.editCategories(row)
-            is NovelAction.SetCategories -> favorites.setCategories(row, action.categoryIds).also { show(null) }
+            is NovelAction.LibraryEdit -> onLibraryEdit(action, row)
             NovelAction.Refresh -> viewModelScope.launch { target(row)?.let(refresh::refresh) }
             NovelAction.Retry -> viewModelScope.launch { target(row)?.let(refresh::retry) }
             is NovelAction.SetFetchInterval -> viewModelScope.launch { edits.setFetchInterval(row, action.days) }
             is NovelAction.ShowDialog -> show(action.dialog)
-            is NovelAction.NoticeDone -> noticeDone(action)
+            is NovelAction.NoticeDone -> noticeDone(action, row)
             else -> onChapterAction(action, shown, row)
         }
     }
@@ -176,11 +154,17 @@ class NovelViewModel(
             is NovelAction.DownloadChapter -> downloads.tap(action.chapter, action.tap, states[action.chapter.id])
             is NovelAction.DownloadNext -> downloads.downloadNext(row, shown.list, action.amount, action.custom)
             is NovelAction.ChangeChapters -> filters.change(row, action.change)
-            is NovelAction.SetChapterDefaults -> filters.setAsDefault(row, action.applyToLibrary)
+            is NovelAction.SetChapterDefaults -> filters.setAsDefault(row, action.applyToLibrary) {
+                notify(NrNotice("defaults", UiText.Resource(R.string.novel_chapter_settings_updated_message)))
+            }
             NovelAction.ResetChapterSettings -> filters.resetToDefault(row)
-            is NovelAction.Select -> selection.toggle(list, action.change)
-            is NovelAction.SelectAll -> selection.all(list, action.select)
-            NovelAction.InvertSelection -> selection.invert(list)
+            is NovelAction.Select -> selection.update {
+                it.toggle(list.map(Chapter::id), action.chapterId, action.selected, action.fromLongPress)
+            }
+            is NovelAction.SelectAll -> selection.update {
+                if (action.select) it.all(list.map(Chapter::id)) else SelectionSet()
+            }
+            NovelAction.InvertSelection -> selection.update { it.invert(list.map(Chapter::id)) }
             else -> onSelectedAction(action, shown.list, selected, row)
         }
     }
@@ -193,11 +177,11 @@ class NovelViewModel(
             NovelAction.MarkPreviousRead -> selected.singleOrNull()
                 ?.let { chapters.markPreviousRead(list.chapters, it, row.sortDescending()) }
             NovelAction.DownloadSelected -> downloads.download(row, selected, list)
-            NovelAction.DeleteSelected -> downloads.delete(row, selected)
+            is NovelAction.DeleteSelected -> downloads.delete(row, selected.filter { it.id in action.chapterIds })
             else -> return
         }
 
-        selection.clear()
+        selection.value = SelectionSet()
     }
 
     override fun onCleared() {
@@ -221,53 +205,48 @@ class NovelViewModel(
 
     private fun show(dialog: NovelDialog?) = local.update { it.copy(dialog = dialog) }
 
-    private fun onFailure(failure: RefreshFailure) {
-        val message = when (failure) {
-            RefreshFailure.SITE -> R.string.novel_refresh_failed_message
-            RefreshFailure.NO_CHAPTERS -> R.string.novel_no_chapters_message
-        }
+    private fun onLibraryEdit(action: NovelAction.LibraryEdit, row: Novel) {
+        when (action) {
+            NovelAction.Favorite -> favorites.tap(row)
+            NovelAction.AddDespiteDuplicates -> favorites.add(row, checkDuplicate = false).also { show(null) }
+            NovelAction.EditCategories -> favorites.editCategories(row)
+            is NovelAction.SetCategories -> favorites.setCategories(row, action.categoryIds).also { show(null) }
+            is NovelAction.ConfirmRemoval -> {
+                val prompt = local.value.dialog as? NovelDialog.Remove ?: return
 
-        notify(NrNotice("refresh-${failure.name}", UiText.Resource(message)))
-    }
+                show(null)
 
-    private fun onRemoved(removed: RemovedNovel) {
-        val notice = NrNotice(REMOVED_NOTICE, UiText.Resource(R.string.novel_removed_from_library_message),
-            UiText.Resource(R.string.common_undo))
-
-        local.update { state ->
-            state.copy(removed = removed,
-                notices = state.notices.filterNot { it.id == notice.id || it.id == DELETE_NOTICE })
-        }
-
-        notify(notice)
-
-        // Mihon asks once the novel left the library whether its downloads go too
-        if (downloads.hasDownloads(removed.novel)) {
-            notify(NrNotice(DELETE_NOTICE, UiText.Resource(R.string.novel_delete_downloads_message),
-                UiText.Resource(R.string.common_delete)))
+                if (row.favorite) favorites.remove(row) {
+                    if (prompt.hasDownloads && action.deleteDownloads) downloads.deleteAll(row)
+                }
+            }
         }
     }
 
-    private fun noticeDone(done: NovelAction.NoticeDone) {
-        val removed = local.value.removed
-        val performed = done.result == NrNoticeResult.Performed
+    private fun offerLibrary() {
+        if (promptedToAdd || uiState.value.novel?.favorite != false) return
 
-        if (removed != null && performed && done.id == REMOVED_NOTICE) favorites.undo(removed)
+        promptedToAdd = true
+        notify(NrNotice(ADD_NOTICE, UiText.Resource(R.string.novel_add_to_library_message),
+            UiText.Resource(R.string.novel_add_to_library_label), withDismissAction = true, indefinite = true))
+    }
 
-        if (removed != null && performed && done.id == DELETE_NOTICE) downloads.deleteAll(removed.novel)
+    private fun noticeDone(done: NovelAction.NoticeDone, row: Novel) {
+        if (local.value.notices.none { it.id == done.id }) return
 
         local.update { state -> state.copy(notices = state.notices.filterNot { it.id == done.id }) }
+
+        if (done.id == ADD_NOTICE && done.result == NrNoticeResult.Performed && !row.favorite) favorites.add(row)
     }
 
     private fun notify(notice: NrNotice) = local.update { it.copy(notices = it.notices + notice) }
 
     companion object {
+        private const val ADD_NOTICE = "add-to-library"
         private val STOP_TIMEOUT = 5.seconds
 
         /** The open animation, during which the rows drawn are not laid out again. */
         private val OPEN_SETTLE = 300.milliseconds
-        private const val REMOVED_NOTICE = "novel-removed"
-        private const val DELETE_NOTICE = "novel-delete-downloads"
 
         val Factory = viewModelFactory {
             initializer {
@@ -279,30 +258,11 @@ class NovelViewModel(
     }
 }
 
-/**
- * What the page shows beside its header and rows: the selection, the site's fetches, its own state, and whether it was
- * opened from a source.
- */
-private class PageExtras(
-    val selection: Set<Long> = emptySet(),
-    val refresh: RefreshStatus = RefreshStatus(),
-    val local: NovelLocal = NovelLocal(),
-    val fromSource: Boolean = false,
-)
+private fun RefreshFailure.notice(): NrNotice {
+    val message = when (this) {
+        RefreshFailure.SITE -> R.string.novel_refresh_failed_message
+        RefreshFailure.NO_CHAPTERS -> R.string.novel_no_chapters_message
+    }
 
-private fun stateOf(head: NovelHead, rows: NovelRows, extras: PageExtras): NovelUiState {
-    val state = extras.local
-    val novel = state.favorite?.let(head.novel::shownInLibrary) ?: head.novel
-
-    return NovelUiState(novel, head.site?.line(novel), head.link?.figuresLine(), rows.list, listLoaded = true,
-        rows.swipes, extras.selection, extras.refresh, state.dialog, state.notices, extras.fromSource)
-}
-
-private fun NovelSiteFacts.line(novel: Novel) =
-    NovelSiteLine(novel.source, site.name, site.stub, webUrl)
-
-private fun NovelLink.figuresLine(): NovelFiguresLine? {
-    val serverId = serverNovelId ?: return null
-
-    return NovelFiguresLine(serverId, figures?.rating, figures?.ratingCount)
+    return NrNotice("refresh-$name", UiText.Resource(message))
 }

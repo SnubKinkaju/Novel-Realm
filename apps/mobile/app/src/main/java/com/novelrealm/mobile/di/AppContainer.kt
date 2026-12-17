@@ -179,7 +179,7 @@ class AppContainer(context: Context) {
     val readerPreferences by lazy { ReaderPreferences(preferenceStore) }
     val libraryPreferences by lazy { LibraryPreferences(preferenceStore) }
     val updatesPreferences by lazy { UpdatesPreferences(preferenceStore) }
-    val sourcePreferences by lazy { SourcePreferences(preferenceStore) }
+    val sourcePreferences by lazy { SourcePreferences(preferenceStore).also(sessionStore::register) }
     val downloadPreferences by lazy { DownloadPreferences(preferenceStore) }
     val basePreferences by lazy { BasePreferences(preferenceStore) }
     val networkPreferences by lazy { NetworkPreferences(preferenceStore, BuildConfig.DEBUG) }

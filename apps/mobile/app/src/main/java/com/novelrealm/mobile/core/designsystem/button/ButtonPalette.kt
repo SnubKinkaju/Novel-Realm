@@ -18,6 +18,7 @@ internal fun ColorScheme.buttonPalette(kind: NrButtonKind): ButtonPalette {
         NrButtonKind.Tonal -> ButtonPalette(secondaryContainer, onSecondaryContainer)
         NrButtonKind.Text -> ButtonPalette(Color.Transparent, onPrimaryContainer)
         NrButtonKind.Destructive -> ButtonPalette(error, onError)
+        NrButtonKind.DestructiveText -> ButtonPalette(Color.Transparent, error)
     }
 
     return readableButton(colors, kind == NrButtonKind.Primary)

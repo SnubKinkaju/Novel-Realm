@@ -33,12 +33,8 @@ import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -54,15 +50,16 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbar
 import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbarOptions
 import com.novelrealm.mobile.core.designsystem.appbar.pageChromeColor
-import com.novelrealm.mobile.core.designsystem.icon.NrIcon
-import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
+import com.novelrealm.mobile.core.designsystem.chip.NrFilterChip
+import com.novelrealm.mobile.core.designsystem.chip.NrTogglePill
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
+import com.novelrealm.mobile.core.designsystem.placeholder.NrProgress
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.padding
 import com.novelrealm.mobile.core.designsystem.surface.NrDivider
-import com.novelrealm.mobile.core.designsystem.text.NrText
-import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.surface.NrVerticalDivider
 
 @Composable
 fun GlobalSearchScreen(navigation: GlobalSearchNavigation, modifier: Modifier = Modifier,
@@ -139,7 +136,7 @@ private fun GlobalSearchToolbar(state: GlobalSearchUiState, onBack: () -> Unit, 
                     onSearch = { onAction(GlobalSearchAction.Search) }, scrollBehavior = scroll))
 
             if (state.progress in 1..<state.total) {
-                LinearProgressIndicator(progress = { state.progress / state.total.toFloat() },
+                NrProgress(progress = { state.progress / state.total.toFloat() },
                     modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth())
             }
         }
@@ -155,7 +152,7 @@ private fun GlobalSearchToolbar(state: GlobalSearchUiState, onBack: () -> Unit, 
                 SearchChip(stringResource(R.string.explore_global_search_all_label), Icons.Outlined.DoneAll,
                     !state.pinnedOnly) { onAction(GlobalSearchAction.SetPinnedOnly(false)) }
 
-                VerticalDivider(Modifier.height(FilterChipDefaults.Height))
+                NrVerticalDivider(Modifier.height(NrSize.iconState))
             }
 
             SearchChip(stringResource(R.string.explore_global_search_has_results_label), Icons.Outlined.FilterList,
@@ -168,6 +165,5 @@ private fun GlobalSearchToolbar(state: GlobalSearchUiState, onBack: () -> Unit, 
 
 @Composable
 private fun SearchChip(label: String, icon: ImageVector, selected: Boolean, select: () -> Unit) {
-    FilterChip(selected = selected, onClick = select, label = { NrText(NrTextRole.Label, label) },
-        leadingIcon = { NrIcon(NrIconSpec(icon, size = FilterChipDefaults.IconSize)) })
+    NrFilterChip(NrTogglePill(label, selected), select, icon = icon)
 }

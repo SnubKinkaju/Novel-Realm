@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -36,8 +35,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.novelrealm.client.model.MentionSuggestionResponse
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.designsystem.motion.rememberDiscussionHaptics
+import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
+import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
+import com.novelrealm.mobile.core.designsystem.surface.NrSurface
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceRole
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
 import com.novelrealm.mobile.core.designsystem.text.resolve
 
 private val Anchor = TransformOrigin(pivotFractionX = 0.1f, pivotFractionY = 1f)
@@ -84,15 +87,11 @@ private fun MentionPopover(state: MentionSuggestionsUiState, onPick: (MentionSug
 
     val announcement = suggestionsAnnouncement(state).resolve()
 
-    Surface(
-        shape = MentionPickerStyle.Shape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = MentionPickerStyle.TonalElevation,
-        shadowElevation = MentionPickerStyle.ShadowElevation,
-        border = BorderStroke(
-            MentionPickerStyle.BorderWidth,
-            MaterialTheme.colorScheme.onSurface.copy(alpha = MentionPickerStyle.BORDER_ALPHA),
-        ),
+    val border = BorderStroke(MentionPickerStyle.BorderWidth,
+        MaterialTheme.colorScheme.onSurface.copy(alpha = MentionPickerStyle.BORDER_ALPHA))
+
+    NrSurface(
+        NrSurfaceSpec(NrSurfaceRole.Raised, MentionPickerStyle.Shape, NrElevation.modal, border = border),
         modifier = Modifier
             .fillMaxWidth()
             .then(if (rememberReducedMotion()) Modifier else Modifier.animateContentSize())
@@ -112,7 +111,7 @@ private fun MentionPopover(state: MentionSuggestionsUiState, onPick: (MentionSug
 
 @Composable
 private fun SuggestionList(state: MentionSuggestionsUiState, onPick: (MentionSuggestionResponse) -> Unit) {
-    val haptics = rememberDiscussionHaptics()
+    val haptics = rememberNrHaptics()
     val listState = rememberLazyListState()
     val query = state.query.orEmpty()
 

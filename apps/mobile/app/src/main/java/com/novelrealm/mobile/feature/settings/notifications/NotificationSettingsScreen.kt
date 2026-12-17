@@ -34,9 +34,8 @@ internal fun NotificationSettingsScreen(onBack: (() -> Unit)?, modifier: Modifie
     val device = deviceNotifications(reload)
 
     PreferenceScaffold(NrTopBarSpec(stringResource(R.string.settings_notifications_title), onBack),
-        notificationPreferences(device, state, notificationSettingsLabels()) {
-        viewModel.onAction(NotificationSettingsAction.Preview(it))
-    }, modifier, settingsFeedback(true, state.error, reload))
+        notificationPreferences(device, state, notificationSettingsLabels(), viewModel::onAction),
+        modifier, settingsFeedback(true, state.error, reload))
 }
 
 /** The notifications the system lets the app post, by category, opened in the settings of the system. */
@@ -55,7 +54,7 @@ internal fun notificationSearchScreen(
 
 internal data class NotificationSettingsLabels(val device: String, val allow: String, val enabled: String,
     val disabled: String, val enabledState: String, val disabledState: String, val directMessages: String,
-    val preview: String)
+    val preview: String, val library: String, val hideTitles: String, val hideTitlesSummary: String)
 
 @Composable
 private fun notificationSettingsLabels() = NotificationSettingsLabels(
@@ -65,10 +64,14 @@ private fun notificationSettingsLabels() = NotificationSettingsLabels(
     stringResource(R.string.settings_notifications_disabled_label),
     stringResource(R.string.settings_notifications_enabled_state),
     stringResource(R.string.settings_notifications_disabled_state),
-    stringResource(R.string.settings_direct_messages_title), stringResource(R.string.settings_message_preview_label))
+    stringResource(R.string.settings_direct_messages_title), stringResource(R.string.settings_message_preview_label),
+    stringResource(R.string.settings_library_title),
+    stringResource(R.string.settings_hide_library_titles_label),
+    stringResource(R.string.settings_hide_library_titles_summary),
+)
 
 internal fun notificationPreferences(device: DeviceNotifications, state: NotificationSettingsUiState,
-    labels: NotificationSettingsLabels, onPreview: (Boolean) -> Unit): List<Preference> = listOf(
+    labels: NotificationSettingsLabels, onAction: (NotificationSettingsAction) -> Unit): List<Preference> = listOf(
     Preference.Group(labels.device, listOf(
         Preference.Text(labels.allow,
             PreferenceOptions(if (device.enabled) labels.enabledState else labels.disabledState),
@@ -78,9 +81,14 @@ internal fun notificationPreferences(device: DeviceNotifications, state: Notific
             visible = device.enabled,
             onClick = { device.open(name) })
     }),
+    Preference.Group(labels.library, listOf(
+        Preference.Switch(labels.hideTitles, state.hideLibraryTitles,
+            { onAction(NotificationSettingsAction.HideLibraryTitles(it)) },
+            PreferenceOptions(subtitle = labels.hideTitlesSummary)),
+    )),
     Preference.Group(labels.directMessages, listOf(
-        Preference.Switch(labels.preview,
-            state.previews ?: PUSH_PREVIEWS_BY_DEFAULT, onPreview,
+        Preference.Switch(labels.preview, state.previews ?: PUSH_PREVIEWS_BY_DEFAULT,
+            { onAction(NotificationSettingsAction.Preview(it)) },
             PreferenceOptions(enabled = !state.busy && state.previews != null)),
     )),
 )

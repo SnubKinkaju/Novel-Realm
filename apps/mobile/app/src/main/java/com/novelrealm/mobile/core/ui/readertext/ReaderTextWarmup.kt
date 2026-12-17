@@ -9,16 +9,16 @@ import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.core.designsystem.spacing.NrReadingGeometry
 import com.novelrealm.mobile.core.designsystem.theme.Typography
-import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlin.coroutines.coroutineContext
 
 /**
  * The characters measured at most for one chapter: a long chapter, whose words stay well within the five thousand
@@ -53,7 +53,7 @@ class ReaderTextWarmup(context: Context, dispatcher: CoroutineDispatcher) {
         if (!enabled) return
 
         val density = Density(appContext)
-        val margins = 2 * with(density) { type.margin.dp.roundToPx() }
+        val margins = 2 * with(density) { NrReadingGeometry.pageMargin(type.margin).roundToPx() }
         val width = (appContext.resources.displayMetrics.widthPixels - margins).coerceAtLeast(1)
         val warming = Warming(chapterId, readerTextStyle(Typography.bodyLarge, type), density.density,
             density.fontScale, width)

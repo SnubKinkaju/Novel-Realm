@@ -60,8 +60,11 @@ internal fun PreferenceGalleryPage(close: () -> Unit) {
             SwitchPreferenceWidget(TogglePreference("Nouveaux chapitres", show, PreferenceOptions(subtitle =
                 "Romans de votre bibliothèque", icon = Icons.Rounded.Notifications)), { show = it })
             CheckboxPreferenceWidget("Afficher les compteurs", badges, { badges = it })
-            MultiSelectListPreferenceWidget("Types de publication", kinds.toSet(),
-                mapOf("chapters" to "Nouveaux chapitres", "reviews" to "Avis")) { kinds = it.toList() }
+
+            val types = mapOf("chapters" to "Nouveaux chapitres", "reviews" to "Avis")
+            MultiSelectListPreferenceWidget(ListPreference("Types de publication", types), kinds.toSet(),
+                { kinds = it.toList() })
+
             InfoWidget("Vous pouvez modifier les notifications de lecture à tout moment.")
         }
     }

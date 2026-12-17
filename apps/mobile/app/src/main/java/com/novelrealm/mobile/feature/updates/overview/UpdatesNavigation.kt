@@ -16,6 +16,4 @@ data class UpdatesNavigation(
     val onBar: (NrPageBar) -> Unit = {},
     /** Whether the page is on screen. */
     val shown: () -> Boolean = { true },
-    /** Starts the update of the whole library, which the pull to refresh asks for; null hides the pull. */
-    val onUpdateLibrary: (() -> Unit)? = null,
 )

@@ -7,7 +7,6 @@ import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.OpenWith
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Wallpaper
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -17,16 +16,20 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.editor.NrToolDock
 import com.novelrealm.mobile.core.designsystem.editor.NrToolItem
 import com.novelrealm.mobile.core.designsystem.editor.NrToolLane
-import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.motion.rememberEntrance
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrDarkSystemBars
+import com.novelrealm.mobile.core.designsystem.surface.NrSurface
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceTint
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
@@ -40,7 +43,6 @@ import com.novelrealm.mobile.feature.quote.lanes.ShareLane
 import com.novelrealm.mobile.feature.quote.lanes.SignatureLane
 import com.novelrealm.mobile.feature.quote.lanes.TemplateLane
 import com.novelrealm.mobile.feature.quote.rewrite.RewriteBar
-import com.novelrealm.mobile.feature.quote.sharing.CONFIRMED
 import com.novelrealm.mobile.feature.quote.sharing.ForgeLaunchers
 import com.novelrealm.mobile.feature.quote.sharing.REJECTED
 import com.novelrealm.mobile.feature.quote.sharing.ShareHooks
@@ -79,14 +81,14 @@ internal fun ForgeScreen(
     }
 
     NovelRealmTheme(appearance.inTheDark()) {
-        val savedNotice = stringResource(R.string.quote_forge_card_saved_message)
         val context = StageContext(state, this, viewModel::onAction)
         val launchers = rememberForgeLaunchers(state.launch, state.passage.chapter, viewModel::onAction)
 
         NoticeHaptics(state)
         Composing(state, navigation, viewModel::onAction)
-        Closing(state, navigation, viewModel::onAction, savedNotice)
-        Surface(modifier, color = colors.canvas, contentColor = colors.ink) {
+        Closing(state, navigation, viewModel::onAction)
+        NrSurface(NrSurfaceSpec(shape = NrShape.none, tint = NrSurfaceTint(colors.canvas, colors.ink)),
+            modifier) {
             ForgeFrame(slots(context, launchers, navigation.copy(onBack = leave)), state.rewriting,
                 context.appearance.motion)
         }
@@ -168,28 +170,23 @@ private fun Composing(state: ForgeUiState, navigation: ForgeNavigation, onAction
     }
 }
 
-/** Closes the forge once “Save” saved the card, the screen under it saying so. */
+/** Closes the forge after the card is saved. */
 @Composable
-private fun Closing(state: ForgeUiState, navigation: ForgeNavigation, onAction: (ForgeAction) -> Unit,
-    savedNotice: String) {
+private fun Closing(state: ForgeUiState, navigation: ForgeNavigation, onAction: (ForgeAction) -> Unit) {
     MoveWhenResumed(state.closing) {
         onAction(ForgeAction.Consumed(ForgeEvent.CLOSE))
         onAction(ForgeAction.Leave)
-        navigation.onSaved(savedNotice)
+        navigation.onBack()
     }
 }
 
-/** A success buzzes once, a failure refuses, when their notice shows. */
+/** Reports failed saves and shares through haptics. */
 @Composable
 private fun NoticeHaptics(state: ForgeUiState) {
     val haptics = rememberNrHaptics()
     val latest = state.notices.lastOrNull()?.id
 
     SideEffect(latest) {
-        when {
-            latest == null -> Unit
-            latest.startsWith(CONFIRMED) -> haptics.confirm()
-            latest.startsWith(REJECTED) -> haptics.reject()
-        }
+        if (latest?.startsWith(REJECTED) == true) haptics.reject()
     }
 }

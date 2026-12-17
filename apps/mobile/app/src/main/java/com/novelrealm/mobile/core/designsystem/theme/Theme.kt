@@ -2,6 +2,7 @@
 package com.novelrealm.mobile.core.designsystem.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -37,7 +38,8 @@ fun NovelRealmTheme(appearance: NrAppearance, content: @Composable NrAppearance.
     val scheme = themeColorScheme(appearance)
     val custom = appearance.choice.theme != ThemePalette.DEFAULT || appearance.dark && appearance.choice.pureBlack
     val resolved = remember(appearance, scheme) { if (custom) appearance.resolved(scheme) else appearance }
-    MaterialTheme(colorScheme = scheme, shapes = NrShape.material, typography = Typography) {
+    MaterialExpressiveTheme(colorScheme = scheme, motionScheme = appearance.motion.scheme,
+        shapes = NrShape.material, typography = Typography) {
         resolved.content()
     }
 }

@@ -6,12 +6,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FlipToBack
-import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material.icons.outlined.SelectAll
+import androidx.compose.material.icons.rounded.FlipToBack
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,9 +56,12 @@ fun SelectionAppBar(options: SelectionBarOptions, modifier: Modifier = Modifier,
 @Composable
 fun SelectionScopeActions(onSelectAll: () -> Unit, modifier: Modifier = Modifier, onInvert: (() -> Unit)? = null) {
     Row(modifier) {
-        IconButton(onSelectAll) { Icon(Icons.Outlined.SelectAll, stringResource(R.string.kit_selection_all_label)) }
+        NrIconButton(NrIconButtonSpec(stringResource(R.string.kit_selection_all_label), Icons.Rounded.SelectAll),
+            onSelectAll)
         onInvert?.let { invert ->
-            IconButton(invert) { Icon(Icons.Outlined.FlipToBack, stringResource(R.string.kit_selection_invert_label)) }
+            val label = stringResource(R.string.kit_selection_invert_label)
+
+            NrIconButton(NrIconButtonSpec(label, Icons.Rounded.FlipToBack), invert)
         }
     }
 }
@@ -70,7 +71,7 @@ fun SelectionOverflow(actions: List<NrMenuItemSpec>, owner: NrAppearance = mater
     var open by remember { mutableStateOf(false) }
     owner.NrMenu(NrMenuSpec(open, actions), { open = false }) {
         NrIconButton(
-            NrIconButtonSpec(stringResource(R.string.kit_selection_more_description), Icons.Outlined.MoreHoriz),
-                { open = true }, owner = owner)
+            NrIconButtonSpec(stringResource(R.string.kit_selection_more_description), Icons.Rounded.MoreVert),
+            { open = true }, owner = owner)
     }
 }

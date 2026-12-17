@@ -63,16 +63,12 @@ internal suspend fun CardMediaRepository.changed(store: QuoteCardStore, command:
     null
 }
 
-/** The snackbar a command on the saved looks shows, and what its undo action does; [current] is the look saved. */
-internal fun lookNotice(command: LookCommand, current: CardLook, count: Int, onAction: (ForgeAction) -> Unit):
+/** Only a removal needs a shortcut to put the look back in its original position. */
+internal fun lookNotice(command: LookCommand, count: Int, onAction: (ForgeAction) -> Unit):
     Pair<NrNotice, () -> Unit>? = when (command) {
-    LookCommand.Save -> NrNotice("look-$count", UiText.Resource(R.string.quote_style_saved_message),
-        UiText.Resource(R.string.common_undo)) to {
-        onAction(ForgeAction.Looks(LookCommand.Remove(current, 0)))
-    }
+    LookCommand.Save, is LookCommand.Restore -> null
     is LookCommand.Remove -> NrNotice("look-$count", UiText.Resource(R.string.quote_style_removed_message),
         UiText.Resource(R.string.common_undo)) to {
         onAction(ForgeAction.Looks(LookCommand.Restore(command.look, command.index)))
     }
-    is LookCommand.Restore -> null
 }

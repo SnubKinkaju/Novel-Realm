@@ -71,7 +71,7 @@ private val EMPTY_TITLE = R.string.reader_phase_empty_title
 class ReaderViewModel(
     private val savedStateHandle: SavedStateHandle,
     private val readerRepository: ReaderRepository,
-    readerProgressRepository: ReaderProgressRepository,
+    private val readerProgressRepository: ReaderProgressRepository,
     private val readerPreferences: ReaderPreferences,
     sessionStore: SessionStore,
     private val chapterActivityRepository: ChapterActivityRepository,
@@ -126,7 +126,8 @@ class ReaderViewModel(
     override fun onCleared() {
         pause()
         downloads.onClosed()
-        downloads.deletePending()
+
+        if (!readerProgressRepository.incognito) downloads.deletePending()
     }
 
     private fun loadChapter(chapterId: Long, kind: ChapterLoad) {
@@ -158,7 +159,8 @@ class ReaderViewModel(
 
             when (val text = loader.peek(request)?.let { ApiResult.Success(LoadedText(it, TextOrigin.MEMORY)) }
                 ?: loader.load(request)) {
-                is ApiResult.Success -> showChapter(chapter, text.data)
+                is ApiResult.Success -> showChapter(chapter.copy(pageUrl = readerRepository.chapterUrl(request)),
+                    text.data)
                 is ApiResult.Error -> reading.update { it.failed(text.toReaderFailure()) }
             }
         }
@@ -170,8 +172,12 @@ class ReaderViewModel(
         val opening = if (chapter.read) ChapterPosition.START else chapter.position
 
         loader.shape(chapter.id, loaded.content, opening.block.toInt())
-        progress.keepBlockCount(chapter, loaded.content)
-        downloads.onChapterOpened(chapter.id)
+
+        if (!readerProgressRepository.incognito) {
+            progress.keepBlockCount(chapter, loaded.content)
+            downloads.onChapterOpened(chapter.id)
+        }
+
         savedStateHandle.showReading(chapter.id)
         this.opened = opened
         origin = loaded.origin
@@ -222,7 +228,7 @@ class ReaderViewModel(
         val finishing = action.percent >= FINISHED_PERCENT
 
         // The page moving itself to a position another device wrote is not the member moving it.
-        if (!position.settled(action.position, finishing)) return
+        if (!position.settled(action.position, finishing) || readerProgressRepository.incognito) return
 
         if (finishing) finish(action.position)
         else progress.savePosition(opened.chapter.id, action.position)
@@ -241,6 +247,10 @@ class ReaderViewModel(
 
         finished = chapter.id
         reading.update { if (it.chapter?.id == chapter.id) it.copy(isRead = true) else it }
+
+        // Keep the end card navigable after an explicit finish without writing anything in private mode.
+        if (readerProgressRepository.incognito) return
+
         progress.finish(chapter, position, loader.chapters)
         loader.markRead(chapter.id)
         downloads.deleteChapterIfNeeded(opened.novel, chapter, loader.chapters)

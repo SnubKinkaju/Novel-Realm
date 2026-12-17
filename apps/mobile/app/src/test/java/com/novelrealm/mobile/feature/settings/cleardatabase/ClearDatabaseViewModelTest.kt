@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.settings.cleardatabase
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
 import com.novelrealm.mobile.core.data.chapter.ChapterUpdate
 import com.novelrealm.mobile.core.data.novel.LibraryRepository
@@ -64,12 +66,18 @@ class ClearDatabaseViewModelTest {
         model.onAction(ClearDatabaseAction.ShowConfirmation)
         model.onAction(ClearDatabaseAction.Clear)
 
-        val done = model.uiState.first { it.notices.isNotEmpty() }
+        val done = model.uiState.first { !it.clearing && it.selection.isEmpty() }
 
         assertEquals(false to emptySet<Long>(), done.confirming to done.selection)
         assertNull(novels.getNovelOrNull(unread.id))
         assertNotNull(novels.getNovelOrNull(started.id))
         assertNotNull(novels.getNovelOrNull(other.id))
+
+        val notice = done.notices.single()
+
+        assertEquals(UiText.Resource(R.string.clear_database_done_message), notice.message)
+        model.onAction(ClearDatabaseAction.NoticeShown(notice.id))
+        assertEquals(emptyList<String>(), model.uiState.value.notices.map { it.id })
     }
 
     @Test
@@ -89,7 +97,7 @@ class ClearDatabaseViewModelTest {
         model.onAction(ClearDatabaseAction.SetKeepRead(false))
         model.onAction(ClearDatabaseAction.Toggle(alpha))
         model.onAction(ClearDatabaseAction.Clear)
-        model.uiState.first { it.notices.isNotEmpty() }
+        model.uiState.first { !it.clearing && it.selection.isEmpty() }
 
         assertNotNull(NovelRepository(fixture.handler).getNovelOrNull(started.id))
     }

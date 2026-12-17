@@ -23,10 +23,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
+import com.novelrealm.mobile.core.designsystem.spacing.NrNovelGeometry
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.date.LocalDay
 import com.novelrealm.mobile.core.ui.date.relativeDayLabel
@@ -98,7 +98,7 @@ private fun ChapterListContent.rowOf(item: ChapterListItem.Item): ChapterRowUiSt
 @Composable
 private fun ChapterListMessage(content: ChapterListContent) {
     val list = content.list
-    val box = Modifier.fillMaxWidth().height(240.dp)
+    val box = Modifier.fillMaxWidth().height(NrNovelGeometry.chaptersPlaceholder)
 
     when {
         // As Mihon's page: while the site lists the chapters, only the refresh indicator at the top turns

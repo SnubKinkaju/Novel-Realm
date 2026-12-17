@@ -15,15 +15,16 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.core.designsystem.color.NrPigment
+import com.novelrealm.mobile.core.designsystem.spacing.NrReadingGeometry
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
-private val SideDepth = 20.dp
-private val BottomDepth = 132.dp
-private val TopDepth = 40.dp
-private val BloomStart = 20.dp
-private val BloomEnd = 220.dp
+private val SideDepth = NrReadingGeometry.glowSide
+private val BottomDepth = NrReadingGeometry.glowBottom
+private val TopDepth = NrReadingGeometry.glowTop
+private val BloomStart = NrReadingGeometry.bloomStart
+private val BloomEnd = NrReadingGeometry.bloomEnd
 private const val EDGE_ALPHA = 0.85f
 private const val TOP_ALPHA = 0.45f
 private const val BLOOM_ALPHA = 0.2f
@@ -45,7 +46,7 @@ private class GlowEdges(size: Size, side: Float, bottom: Float, top: Float) {
 
 private val FalloffShares = listOf(1f, 0.4f, 0.1f, 0f)
 
-private fun falloff(alpha: Float): List<Color> = FalloffShares.map { Color.White.copy(alpha = alpha * it) }
+private fun falloff(alpha: Float): List<Color> = FalloffShares.map { NrPigment.white.copy(alpha = alpha * it) }
 
 
 @Composable
@@ -54,7 +55,7 @@ internal fun SelectionGlow(motion: QuoteMotion, bloomAt: () -> Offset?, modifier
     val colors = owner.colors
     val accent = colors.accentFill
     val deep = colors.accentInk
-    val light = lerp(accent, Color.White, LIGHTEN)
+    val light = lerp(accent, NrPigment.white, LIGHTEN)
 
     Spacer(
         modifier
@@ -72,7 +73,8 @@ internal fun SelectionGlow(motion: QuoteMotion, bloomAt: () -> Offset?, modifier
                 )
 
                 val feather = size.height * FEATHER
-                val mask = Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = feather)
+                val mask = Brush.verticalGradient(listOf(NrPigment.transparent, NrPigment.black),
+                    startY = 0f, endY = feather)
                 val bloom = BloomStart.toPx() to BloomEnd.toPx()
 
                 onDrawBehind {
@@ -112,7 +114,7 @@ private fun DrawScope.drawEdges(edges: GlowEdges) {
 private fun DrawScope.drawBloom(progress: Float, center: Offset, radii: Pair<Float, Float>, color: Color) {
     val radius = radii.first + (radii.second - radii.first) * progress
     val brush = Brush.radialGradient(
-        colors = listOf(color.copy(alpha = BLOOM_ALPHA * (1f - progress)), Color.Transparent),
+        colors = listOf(color.copy(alpha = BLOOM_ALPHA * (1f - progress)), NrPigment.transparent),
         center = center,
         radius = radius,
     )

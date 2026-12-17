@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.mutableStateOf
@@ -29,21 +28,23 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.color.NrPigment
+import com.novelrealm.mobile.core.designsystem.spacing.NrEmojiGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.NrEmojiType
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionCount
 
 private const val STACK_SIZE = 3
 private const val COUNT_ALPHA = 0.45f
-private val StackGlyphStyle = TextStyle(fontSize = 14.sp, lineHeight = 16.sp)
-private val StackCircle = 20.dp
-private val StackOverlap = (-5).dp
+private val StackCircle = NrSpace.xl
+private val StackOverlap = -NrEmojiGeometry.overlap
 
 /**
  * The look of a stack: the ink of the reader's page and its paper, on which the stacked emoji are cut out, and whether
@@ -114,7 +115,7 @@ fun EmojiStack(reactions: List<ReactionCount>, paper: Color, modifier: Modifier 
                     .size(StackCircle)
                     .then(if (cutOut) Modifier.cutOutBelow() else Modifier.background(paper, CircleShape)),
             ) {
-                Text(reaction.emoji, style = StackGlyphStyle)
+                NrText(NrTextRole.Inherit, reaction.emoji, options = NrTextOptions(style = NrEmojiType.stack))
             }
         }
     }
@@ -122,6 +123,6 @@ fun EmojiStack(reactions: List<ReactionCount>, paper: Color, modifier: Modifier 
 
 /** Clears a disc behind the emoji before drawing it, so that it stands out of the one it overlaps. */
 private fun Modifier.cutOutBelow(): Modifier = drawWithContent {
-    drawCircle(Color.Black, radius = size.minDimension / 2, blendMode = BlendMode.Clear)
+    drawCircle(NrPigment.black, radius = size.minDimension / 2, blendMode = BlendMode.Clear)
     drawContent()
 }

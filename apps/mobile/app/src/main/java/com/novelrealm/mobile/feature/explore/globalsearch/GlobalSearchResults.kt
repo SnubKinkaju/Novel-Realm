@@ -29,12 +29,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.novel.Novel
@@ -44,6 +42,7 @@ import com.novelrealm.mobile.core.designsystem.grid.GridSelection
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.placeholder.NrProgress
+import com.novelrealm.mobile.core.designsystem.spacing.NrNovelGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
@@ -54,21 +53,6 @@ import com.novelrealm.mobile.feature.explore.novelgrid.BrowseLayout
 import com.novelrealm.mobile.feature.explore.novelgrid.SourceCover
 import com.novelrealm.mobile.feature.explore.novelgrid.SourceCoverLook
 import kotlinx.coroutines.flow.StateFlow
-
-private val CARD_WIDTH = 96.dp
-
-/**
- * Where a result leads: the browse of its source on the same search, unless [openSource] is null, a novel, and the long
- * press of a novel. The same for every source, so that a source that answers redraws its own row only.
- * [currentSourceId] is the source of the novel a migration searches for, whose header is marked.
- */
-@Immutable
-internal data class ResultLinks(
-    val openSource: ((sourceId: Long) -> Unit)?,
-    val openNovel: (novel: Novel) -> Unit,
-    val holdNovel: (novel: Novel) -> Unit = openNovel,
-    val currentSourceId: Long? = null,
-)
 
 /** A source and what its search found; its header opens the browse of the source on the same search, if it can. */
 @Composable
@@ -136,7 +120,7 @@ private fun CardRow(novels: List<StateFlow<Novel>>, links: ResultLinks) {
             val hold = { links.holdNovel(novel) }
 
             SourceCover(novel, look, GridSelection(false, open, hold, stringResource(R.string.common_open)),
-                Modifier.width(CARD_WIDTH))
+                Modifier.width(NrNovelGeometry.searchCover))
         }
     }
 }

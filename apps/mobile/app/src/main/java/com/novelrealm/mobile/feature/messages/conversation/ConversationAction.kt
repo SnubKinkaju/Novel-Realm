@@ -34,7 +34,6 @@ internal sealed interface ConversationAction {
     data class Retry(val clientId: UUID) : ConversationAction
     data class React(val message: DirectMessageResponse, val emoji: String) : ConversationAction
     data class Remove(val id: Long, val everyone: Boolean) : ConversationAction
-    data class Copied(val text: String) : ConversationAction
     data class OpenReport(val messageId: Long?) : ConversationAction
     data object DismissReport : ConversationAction
     data class Report(val reason: String) : ConversationAction

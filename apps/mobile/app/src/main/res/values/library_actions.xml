@@ -1,0 +1,12 @@
+<resources>
+    <plurals name="library_confirm_remove">
+        <item quantity="one">Remove this novel from your library?</item>
+        <item quantity="other">Remove these %1$d novels from your library?</item>
+    </plurals>
+    <plurals name="library_delete_options">
+        <item quantity="one">What do you want to delete for this novel?</item>
+        <item quantity="other">What do you want to delete for these %1$d novels?</item>
+    </plurals>
+    <string name="library_delete_files">Delete downloaded chapters</string>
+    <string name="ui_download_queued_state">Queued for download</string>
+</resources>

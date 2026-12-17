@@ -65,7 +65,13 @@ class MemberListViewModelTest {
             CursorPageResponseMemberSuggestionResponse(emptyList(), null)
     }
 
-    private val relationships = RelationshipRepository(follows, unusedApi<MemberSafetyApi>(), suggestions)
+    private val safety = object : MemberSafetyApi by unusedApi() {
+        override suspend fun mute(memberId: Long) {
+            writes += "mute $memberId"
+        }
+    }
+
+    private val relationships = RelationshipRepository(follows, safety, suggestions)
 
     private fun page(q: String?): CursorPageResponseMemberSummaryResponse {
         queries += q
@@ -124,9 +130,21 @@ class MemberListViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(3L), model.uiState.value.rows.map { it.id })
-        assertEquals(UiText.Resource(R.string.member_follows_you_message, listOf("Lea")),
-            model.uiState.value.notices.single().message)
+        assertTrue(model.uiState.value.notices.isEmpty())
         assertEquals(1L, model.uiState.value.summary?.received)
+    }
+
+    @Test
+    fun mutingRemovesTheRowWithoutAnUndoNotice() = runTest {
+        val model = viewModel(MemberListTab.Followers)
+        advanceUntilIdle()
+
+        model.onAction(MemberListAction.Mute(2))
+        advanceUntilIdle()
+
+        assertEquals(listOf(3L), model.uiState.value.rows.map { it.id })
+        assertTrue(model.uiState.value.notices.isEmpty())
+        assertEquals(listOf("mute 2"), writes)
     }
 
     @Test

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
@@ -43,6 +42,9 @@ import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
@@ -161,11 +163,11 @@ private fun NrAppearance.CardCaption(card: NrNovelCardSpec, modifier: Modifier =
     val scheme = MaterialTheme.colorScheme
     Column(modifier, verticalArrangement = Arrangement.spacedBy(NrSpace.hair)) {
         val lines = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.8f) Int.MAX_VALUE else 2
-        Text(book.title, style = MaterialTheme.typography.titleSmall, color = scheme.onSurface,
-            maxLines = lines, overflow = TextOverflow.Ellipsis)
+        NrText(NrTextRole.Item, book.title,
+            options = NrTextOptions(color = scheme.onSurface, maxLines = lines, overflow = TextOverflow.Ellipsis))
 
-        book.author?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.inkMuted,
-            maxLines = lines, overflow = TextOverflow.Ellipsis) }
+        book.author?.let { NrText(NrTextRole.Secondary, it,
+            options = NrTextOptions(color = colors.inkMuted, maxLines = lines, overflow = TextOverflow.Ellipsis)) }
         book.statusLabel?.let { NrBadge(NrBadgeSpec.Status(it), owner = appearance) }
     }
 }

@@ -21,12 +21,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarTitle
 import com.novelrealm.mobile.core.designsystem.appbar.pageChromeColor
+import com.novelrealm.mobile.core.designsystem.color.NrPigment
 
 /**
  * Mihon's bar of a manga: clear over the header and its backdrop while the header is at the top of the [list], then
@@ -45,5 +45,5 @@ internal fun NovelPageBar(title: String?, list: LazyListState?, navigateUp: () -
 
     AppBar(titleContent = { AppBarTitle(title, Modifier.graphicsLayer { alpha = titleAlpha.value }) },
         Modifier.drawBehind { drawRect(chrome.copy(alpha = surfaceAlpha.value)) },
-        AppBarOptions(navigateUp = navigateUp, backgroundColor = Color.Transparent, actions = actions))
+        AppBarOptions(navigateUp = navigateUp, backgroundColor = NrPigment.transparent, actions = actions))
 }

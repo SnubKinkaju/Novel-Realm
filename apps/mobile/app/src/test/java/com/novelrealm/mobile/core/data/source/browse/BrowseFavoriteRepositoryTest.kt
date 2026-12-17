@@ -52,7 +52,7 @@ class BrowseFavoriteRepositoryTest {
     }
 
     @Test
-    fun aNovelLeavesTheLibraryWithItsCoverFileAndTheUndoPutsBackTheTimeItJoined() = runTest {
+    fun aNovelLeavesTheLibraryWithItsCoverFile() = runTest {
         val repository = repository()
 
         repository.toggle(listed())
@@ -60,14 +60,10 @@ class BrowseFavoriteRepositoryTest {
         val kept = row(listed())
         val file = checkNotNull(rows.coverCache.getCoverFile(COVER)).also { it.writeText("cover") }
 
-        val outcome = repository.toggle(kept) as FavoriteOutcome.Removed
+        assertEquals(FavoriteOutcome.Removed, repository.toggle(kept))
 
         assertFalse(row(kept).favorite)
         assertFalse(file.exists())
-
-        repository.undoRemoval(outcome.novel)
-
-        assertEquals(kept.favoriteAt, row(kept).favoriteAt)
     }
 
     @Test

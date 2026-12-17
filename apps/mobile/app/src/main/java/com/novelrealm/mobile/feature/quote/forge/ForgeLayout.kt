@@ -54,9 +54,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.core.data.cardprint.arrangement.CardArrangement
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.cardprint.arrangement.CardArrangement
 import com.novelrealm.mobile.core.data.cardprint.drafting.CardEdit
 import com.novelrealm.mobile.core.data.cardprint.printing.CardFit
 import com.novelrealm.mobile.core.data.quotecard.CardLayer
@@ -70,12 +69,13 @@ import com.novelrealm.mobile.core.designsystem.editor.NrDestinationSpec
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrReadingGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
 
-private val SIDE_COLUMN = 360.dp
-private val WIDE = 600.dp
+private val SIDE_COLUMN = NrReadingGeometry.sideColumn
+private val WIDE = NrReadingGeometry.widePage
 private val HINT_DOT = NrSpace.xs + NrSpace.hair
 
 /** The zones of the forge, each drawn by the screen into the modifier the frame gives it. */
@@ -113,7 +113,8 @@ internal fun ForgeFrame(slots: ForgeSlots, rewriting: Boolean, motion: NrMotion,
             if (wide) WideBody(slots, rewriting, Modifier.weight(1f)) else NarrowBody(slots, rewriting, motion)
         }
 
-        slots.notices(Modifier.align(Alignment.BottomCenter).padding(bottom = if (rewriting) 0.dp else NrSize.bar)
+        slots.notices(Modifier.align(Alignment.BottomCenter)
+            .padding(bottom = if (rewriting) NrSpace.none else NrSize.bar)
             .windowInsetsPadding(WindowInsets.navigationBars))
     }
 }

@@ -9,16 +9,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,27 +23,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.messages.Mailbox
-import com.novelrealm.mobile.core.designsystem.icon.NrGlyphs
+import com.novelrealm.mobile.core.designsystem.button.FloatingButtonSpec
+import com.novelrealm.mobile.core.designsystem.button.NrFloatingButton
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
+import com.novelrealm.mobile.core.designsystem.icon.NrGlyphs
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
-import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
-import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyContent
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreenCommand
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.ui.date.rememberLocalDay
@@ -141,37 +138,20 @@ private fun MailboxContent(page: MailboxPage, modifier: Modifier = Modifier) {
  */
 @Composable
 private fun NewMessageButton(page: MailboxPage, modifier: Modifier = Modifier) {
-    val shown = page.state.notices.isNotEmpty() || page.session.notices.isNotEmpty()
+    val shown = page.session.notices.isNotEmpty()
     val motion = materialAppearance().motion
     val description = stringResource(R.string.messages_mailbox_new_message_description)
     val lift by animateDpAsState(if (shown) NrSize.touch else NrSpace.none,
         if (motion == NrMotion.Full) tween(Duration.normal) else snap(), label = "fab lift")
 
     Box(modifier.padding(NrSpace.lg).padding(bottom = lift)) {
-        FloatingActionButton(page.nav.onCompose, Modifier.semantics {
-            contentDescription = description
-        },
-            containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
-            Icon(NrGlyphs.NewMessage, null, Modifier.size(NrSize.iconAction))
-        }
+        NrFloatingButton(FloatingButtonSpec(description, NrGlyphs.NewMessage, page.nav.onCompose))
     }
 }
 
-/** The list's own snackbars, then the removals and notes the session holds for every list. */
-private fun noticeQueue(page: MailboxPage): NrNoticeQueue {
-    val own = page.state.notices
-    val notices = own.map { NrNotice(it.id, it.label, it.actionLabel) } + page.session.notices
-
-    return NrNoticeQueue(notices) { id, result ->
-        val mine = own.firstOrNull { it.id == id }
-        val performed = result == NrNoticeResult.Performed
-
-        if (mine == null) page.tell(MessageSessionAction.Resolve(id, result))
-        else {
-            if (performed && mine.kind == MailboxNoticeKind.Accepted) page.nav.onOpen(mine.chatId)
-            page.send(MailboxAction.Resolve(id, performed))
-        }
-    }
+/** Only deferred removals and errors follow the member between folders. */
+private fun noticeQueue(page: MailboxPage) = NrNoticeQueue(page.session.notices) { id, result ->
+    page.tell(MessageSessionAction.Resolve(id, result))
 }
 
 @Composable
@@ -197,9 +177,9 @@ private fun MailboxList(page: MailboxPage, list: LazyListState) {
 
 @Composable
 private fun RequestsAbout() {
-    Text(stringResource(R.string.messages_mailbox_requests_intro),
+    NrText(NrTextRole.Meta, stringResource(R.string.messages_mailbox_requests_intro),
         Modifier.padding(horizontal = NrSpace.lg).padding(top = NrSpace.xs, bottom = NrSpace.md),
-        MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+        NrTextOptions(color = MaterialTheme.colorScheme.onSurfaceVariant))
 }
 
 @Composable

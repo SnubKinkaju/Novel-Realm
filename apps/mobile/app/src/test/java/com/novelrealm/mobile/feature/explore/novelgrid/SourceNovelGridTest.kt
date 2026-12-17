@@ -10,9 +10,11 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.paging.LoadState
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.novelrealm.mobile.core.data.novel.Novel
+import com.novelrealm.mobile.core.data.source.browse.NoResultsException
 import com.novelrealm.mobile.core.database.networkNovel
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
@@ -20,6 +22,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -81,7 +85,21 @@ class SourceNovelGridTest {
         compose.onNodeWithText("Latest 0").assertExists()
     }
 
+    @Test
+    fun retryAppearsOverExistingRowsForARefreshOrAnAppendThatFailed() {
+        val refresh = LoadState.Error(IllegalStateException())
+        val append = LoadState.Error(IllegalArgumentException())
+        val loaded = LoadState.NotLoading(false)
+
+        assertSame(refresh.error, pageError(2, refresh, append))
+        assertSame(append.error, pageError(2, loaded, append))
+        assertNull(pageError(0, refresh, loaded))
+        assertNull(pageError(2, loaded, LoadState.Error(NoResultsException())))
+        assertNull(pageError(2, loaded, LoadState.Loading))
+    }
+
     private fun scrollFarDown() {
+        compose.waitUntil { compose.onAllNodes(hasScrollToIndexAction()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(FAR_DOWN)
         compose.onNodeWithText("Popular 0").assertDoesNotExist()
     }

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
@@ -30,17 +29,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.core.designsystem.color.NrPigment
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrDarkSystemBars
+import com.novelrealm.mobile.core.designsystem.surface.NrSurface
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceTint
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.feature.quote.ambient.ForgeAmbient
@@ -86,7 +89,8 @@ internal fun GalleryScreen(navigation: GalleryNavigation, modifier: Modifier = M
     NrDarkSystemBars()
     GalleryEffects(state, viewModel::onAction)
     NovelRealmTheme(materialAppearance().inTheDark()) {
-        Surface(modifier, color = Color.Black, contentColor = colors.ink) { GalleryContent(state, onAction) }
+        NrSurface(NrSurfaceSpec(shape = NrShape.none, tint = NrSurfaceTint(NrPigment.black, colors.ink)),
+            modifier) { GalleryContent(state, onAction) }
     }
 }
 
@@ -152,6 +156,6 @@ private fun GalleryRoom(state: GalleryUiState, page: Int, modifier: Modifier = M
 
     Crossfade(card, modifier, appearance.motion.effect(), label = "room") { tinted ->
         if (tinted) ForgeAmbient(state.prints[page], appearance, dim = false, Modifier.fillMaxSize())
-        else Box(Modifier.fillMaxSize().background(Color.Black))
+        else Box(Modifier.fillMaxSize().background(NrPigment.black))
     }
 }

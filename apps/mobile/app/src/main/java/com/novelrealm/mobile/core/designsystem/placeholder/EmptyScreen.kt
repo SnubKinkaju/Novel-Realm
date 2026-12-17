@@ -117,6 +117,3 @@ fun EmptyScreen(message: String, modifier: Modifier = Modifier, actionLabel: Str
 }
 
 data class EmptyScreenCommand(val title: String, val icon: ImageVector, val onClick: () -> Unit)
-
-@Deprecated("Use EmptyScreenCommand", ReplaceWith("EmptyScreenCommand"))
-typealias EmptyScreenAction = EmptyScreenCommand

@@ -10,7 +10,7 @@
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/presentation/history/HistoryScreen.kt and
 // app/src/main/java/eu/kanade/tachiyomi/ui/history/HistoryTab.kt.
 // Modified for Novel Realm: the search and the clearing in the bar « Récents » shares with Updates, as main's History
-// placed them; the chapter opened from the state; a failed read shown in place of the list.
+// placed them; the chapter opened from the state.
 package com.novelrealm.mobile.feature.history.overview
 
 import androidx.compose.foundation.layout.WindowInsets
@@ -21,8 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -37,6 +35,8 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarTitle
 import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbar
 import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbarOptions
+import com.novelrealm.mobile.core.designsystem.button.NrIconButton
+import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
 import com.novelrealm.mobile.core.designsystem.pager.NrPageBar
@@ -123,7 +123,6 @@ private fun HistoryBody(ui: HistoryUiState, list: LazyListState, onAction: (Hist
     val rows = ui.list
 
     when {
-        ui.loadFailed -> EmptyScreen(stringResource(R.string.history_load_failed_message), modifier)
         rows == null -> LoadingScreen(modifier)
         rows.isEmpty() -> {
             val searching = !ui.searchQuery.isNullOrEmpty()
@@ -149,7 +148,7 @@ private fun HistoryRowTap.toAction(): HistoryAction = when (this) {
 @OptIn(ExperimentalMaterial3Api::class)
 private fun historyBar(controls: HistoryBarControls, labels: HistoryBarLabels) = NrPageBar(
     actions = {
-        IconButton({ controls.change("") }) { Icon(Icons.Rounded.Search, labels.searchDescription) }
+        NrIconButton(NrIconButtonSpec(labels.searchDescription, Icons.Rounded.Search), { controls.change("") })
         ClearHistoryButton(controls.clear)
     },
     mode = if (controls.query() == null) null else {
@@ -171,7 +170,6 @@ private data class HistoryBarLabels(val searchDescription: String, val recentTit
 
 @Composable
 private fun ClearHistoryButton(onClear: () -> Unit) {
-    IconButton(onClick = onClear) {
-        Icon(Icons.Outlined.DeleteSweep, stringResource(R.string.history_clear_description))
-    }
+    NrIconButton(NrIconButtonSpec(stringResource(R.string.history_clear_description), Icons.Outlined.DeleteSweep),
+        onClear)
 }

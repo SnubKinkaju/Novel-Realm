@@ -12,6 +12,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.novelrealm.mobile.core.designsystem.color.NrPigment
 import com.novelrealm.mobile.core.designsystem.keyboard.rememberKeyboardOpening
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
@@ -57,5 +58,5 @@ private fun Modifier.halo(glow: Color, shown: () -> Float): Modifier = drawBehin
     val reach = minOf(size.width * GLOW_WIDTH, center.y * GLOW_EDGE)
     val half = color.copy(alpha = color.alpha * GLOW_HALF)
 
-    drawRect(Brush.radialGradient(listOf(color, half, Color.Transparent), center, reach))
+    drawRect(Brush.radialGradient(listOf(color, half, NrPigment.transparent), center, reach))
 }

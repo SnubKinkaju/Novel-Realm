@@ -29,8 +29,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.core.designsystem.scroll.VerticalFastScroller
+import com.novelrealm.mobile.core.designsystem.spacing.NrNovelGeometry
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.ui.date.rememberLocalDay
 import com.novelrealm.mobile.feature.novel.chapters.ChapterListContent
 import com.novelrealm.mobile.feature.novel.chapters.ChapterListEmptyActions
@@ -47,8 +48,6 @@ import com.novelrealm.mobile.feature.novel.header.NovelDescriptionActions
 import com.novelrealm.mobile.feature.novel.header.NovelInfoActions
 import com.novelrealm.mobile.feature.novel.header.NovelInfoBox
 import com.novelrealm.mobile.feature.novel.overview.NovelUiState
-
-private val INFO_PANE_MAX = 450.dp
 
 /** What both layouts of the page show, and what their rows and header do. */
 internal class NovelBody(
@@ -78,7 +77,9 @@ internal fun NovelPageBody(body: NovelBody, twoPanes: Boolean) {
         end = body.padding.calculateEndPadding(direction))
 
     if (twoPanes) {
-        BoxWithConstraints(edges) { NovelPanes(body, infoWidth = (maxWidth / 2).coerceAtMost(INFO_PANE_MAX)) }
+        BoxWithConstraints(edges) {
+            NovelPanes(body, infoWidth = (maxWidth / 2).coerceAtMost(NrNovelGeometry.infoPaneLimit))
+        }
     } else {
         Row(edges) { ChapterPane(body, embeddedHeader = true) }
     }
@@ -119,7 +120,7 @@ private fun RowScope.ChapterPane(body: NovelBody, embeddedHeader: Boolean) {
 
     VerticalFastScroller(body.list, Modifier.weight(1f), topContentPadding = top) {
         LazyColumn(Modifier.fillMaxSize(), state = body.list, contentPadding = PaddingValues(
-            top = if (embeddedHeader) 0.dp else top, bottom = body.padding.calculateBottomPadding())) {
+            top = if (embeddedHeader) NrSpace.none else top, bottom = body.padding.calculateBottomPadding())) {
             if (embeddedHeader) novelInformation(body, top, wide = false)
 
             item("chapter-header", contentType = "chapter-header") {

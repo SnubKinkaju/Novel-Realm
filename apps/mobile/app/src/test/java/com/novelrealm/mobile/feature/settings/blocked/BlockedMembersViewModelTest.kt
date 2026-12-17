@@ -1,6 +1,6 @@
 package com.novelrealm.mobile.feature.settings.blocked
 
-import com.novelrealm.mobile.core.ui.noticequeue.MemberFeedback
+import com.novelrealm.mobile.core.network.ApiErrorKind
 import com.novelrealm.mobile.core.data.account.MEMBER_ID
 import com.novelrealm.mobile.core.data.account.MemberApiFixture
 import com.novelrealm.mobile.testing.MainDispatcherRule
@@ -22,7 +22,7 @@ class BlockedMembersViewModelTest {
     private fun shownList() = BlockedMembersViewModel(api.relationships).apply { onAction(BlockedMembersAction.Load) }
 
     @Test
-    fun unblockingTakesTheRowAwayAtOnceAndAnnulerBlocksTheMemberAgain() = runTest {
+    fun unblockingTakesTheRowAwayWithoutANoticeAndSurvivesReload() = runTest {
         api.blocked = true
 
         val list = shownList()
@@ -32,16 +32,17 @@ class BlockedMembersViewModelTest {
         assertEquals(emptyList<Long>(), list.ids())
         assertFalse(api.blocked)
 
-        val notice = list.uiState.value.notices.single()
-        assertEquals(MemberFeedback.Unblocked("Noé"), notice.message)
-        list.onAction(BlockedMembersAction.NoticeHandled(notice.id, undo = true))
-        assertEquals(listOf(MEMBER_ID), list.ids())
-        assertTrue(api.blocked)
         assertTrue(list.uiState.value.notices.isEmpty())
+
+        list.onAction(BlockedMembersAction.Load)
+
+        assertTrue(list.ids().isEmpty())
+        assertFalse(list.uiState.value.loading)
+        assertNull(list.uiState.value.error)
     }
 
     @Test
-    fun aRefusedUnblockPutsTheRowBackWithTheReasonAndNoAnnuler() = runTest {
+    fun aRefusedUnblockPutsTheRowBackAndReportsTheFailureOnce() = runTest {
         api.blocked = true
         api.unblockFailure = IOException("offline")
 
@@ -51,7 +52,12 @@ class BlockedMembersViewModelTest {
 
         assertEquals(listOf(MEMBER_ID), list.ids())
         assertTrue(api.blocked)
-        assertNull(list.uiState.value.notices.single().undo)
+
+        val notice = list.uiState.value.notices.single()
+
+        assertEquals(ApiErrorKind.Connection, notice.error.kind)
+        list.onAction(BlockedMembersAction.NoticeHandled(notice.id))
+        assertTrue(list.uiState.value.notices.isEmpty())
     }
 
     @Test

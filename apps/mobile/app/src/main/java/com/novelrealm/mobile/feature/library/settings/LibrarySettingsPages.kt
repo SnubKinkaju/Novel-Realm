@@ -18,16 +18,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.category.Category
+import com.novelrealm.mobile.core.designsystem.chip.NrFilterChip
+import com.novelrealm.mobile.core.designsystem.chip.NrTogglePill
 import com.novelrealm.mobile.core.designsystem.settingsitem.BaseSortItem
 import com.novelrealm.mobile.core.designsystem.settingsitem.CheckboxItem
 import com.novelrealm.mobile.core.designsystem.settingsitem.FilterChoice
@@ -37,6 +36,7 @@ import com.novelrealm.mobile.core.designsystem.settingsitem.SliderSetting
 import com.novelrealm.mobile.core.designsystem.settingsitem.SortItem
 import com.novelrealm.mobile.core.designsystem.settingsitem.TriStateItem
 import com.novelrealm.mobile.core.designsystem.sheet.TabbedDialogPaddings
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.spacing.WrappingRow
 import com.novelrealm.mobile.core.preference.checkbox.TriStateFilter
 import com.novelrealm.mobile.core.preference.library.LibraryDisplayMode
@@ -139,12 +139,11 @@ internal fun DisplayPage(state: LibrarySettingsUiState, onAction: (LibrarySettin
     val display = state.display
 
     HeadingItem(stringResource(R.string.common_display_mode_label))
-    WrappingRow(8.dp, Modifier.fillMaxWidth().padding(start = TabbedDialogPaddings.Horizontal,
+    WrappingRow(NrSpace.sm, Modifier.fillMaxWidth().padding(start = TabbedDialogPaddings.Horizontal,
         end = TabbedDialogPaddings.Horizontal, bottom = TabbedDialogPaddings.Vertical)) {
         displayModes.forEach { (mode, label) ->
-            FilterChip(selected = display.displayMode == mode,
-                onClick = { onAction(LibrarySettingsAction.SetDisplayMode(mode)) },
-                label = { Text(stringResource(label)) })
+            NrFilterChip(NrTogglePill(stringResource(label), display.displayMode == mode),
+                { onAction(LibrarySettingsAction.SetDisplayMode(mode)) })
         }
     }
 

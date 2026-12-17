@@ -171,7 +171,7 @@ private fun ReaderFrame(
     val visible = screen.chrome.barsVisible && !screen.quote.presented
     val bars = ReaderBarsContent(uiState.novel?.title ?: uiState.chapter?.displayTitle?.resolve().orEmpty(),
         chapterSubtitle(uiState), uiState.isBookmarked, uiState.hasPrevious, uiState.hasNext,
-        MaterialTheme.colorScheme.surface)
+        MaterialTheme.colorScheme.surface, uiState.pageUrl)
     val saved = if (uiState.isRead) FULL_PERCENT else 0
     val bottomVisible = visible && !screen.chrome.pageCovered
     val frame = NrFrame.Immersive(

@@ -6,9 +6,8 @@ import com.novelrealm.client.model.MemberProfileResponse
 import com.novelrealm.client.model.MessagingCandidateResponse
 import com.novelrealm.client.model.MemberRelationStatus
 import com.novelrealm.mobile.core.data.account.MemberCommand
-import com.novelrealm.mobile.core.data.account.MemberNotice
-import com.novelrealm.mobile.core.data.account.removalNotice
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.noticequeue.MemberFeedback
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -22,7 +21,7 @@ data class ProfileUiState(
     val unavailable: Boolean = false,
     val preview: Boolean = false,
     val error: ApiResult.Error? = null,
-    val notices: List<MemberNotice> = emptyList(),
+    val notices: List<MemberFeedback> = emptyList(),
     val similar: Boolean = false,
     val reach: MessagingCandidateResponse? = null,
     val fromConversation: Boolean = false,
@@ -66,27 +65,12 @@ private fun accepted(relation: MemberRelationStatus) = if (relation == MemberRel
 private val relationshipActions = setOf(MemberAction.FOLLOW, MemberAction.REQUEST_FOLLOW, MemberAction.CANCEL_REQUEST,
     MemberAction.UNFOLLOW, MemberAction.MUTE, MemberAction.UNMUTE)
 
-internal fun ProfileUiState.afterCommand(id: Long, command: MemberCommand, relation: MemberRelationStatus?,
-    undoing: Boolean): ProfileUiState {
-    val blocked = command == MemberCommand.Block
-    val next = profile?.afterChange(command, relation)
-    val notice = if (!undoing && next == null && profile?.audience in visibleAudiences) command.removalNotice(id)
-        else null
-
-    val pending = notices.filterNot { blocked || command.supersedes(it.undo) } + listOfNotNull(notice)
-
-    val followed = command == MemberCommand.Follow && !undoing
+internal fun ProfileUiState.afterCommand(command: MemberCommand, relation: MemberRelationStatus?): ProfileUiState {
+    val followed = command == MemberCommand.Follow
     val left = command == MemberCommand.Unfollow || command == MemberCommand.CancelRequest
 
-    return copy(profile = next, loading = true, busy = false, unavailable = false, error = null,
-        notices = pending, similar = (similar || followed) && !left && !blocked)
-}
-
-private val visibleAudiences = setOf(MemberAudience.MEMBERS, MemberAudience.FOLLOWERS)
-
-private fun MemberCommand.supersedes(undo: MemberCommand?): Boolean = when (this) {
-    MemberCommand.Mute, MemberCommand.Unmute -> undo == MemberCommand.Mute || undo == MemberCommand.Unmute
-    else -> undo == MemberCommand.Follow || undo == MemberCommand.Unfollow || undo == MemberCommand.CancelRequest
+    return copy(profile = profile?.afterChange(command, relation), loading = true, busy = false,
+        unavailable = false, error = null, similar = (similar || followed) && !left && command != MemberCommand.Block)
 }
 
 /** The month and year a member joined, in the app locale and device zone; null when the server hides the date. */

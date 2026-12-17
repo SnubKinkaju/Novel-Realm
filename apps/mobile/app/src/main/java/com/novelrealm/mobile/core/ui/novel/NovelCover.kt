@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.paint
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -43,6 +42,7 @@ import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.ImageRequest
 import coil3.request.Options
+import com.novelrealm.mobile.core.designsystem.color.NrPigment
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Accents
@@ -140,7 +140,7 @@ private fun coverState(state: AsyncImagePainter.State, missing: Painter): AsyncI
 }
 
 /** Mihon's CoverPlaceholderColor, a grey that reads on a light page and a dark one alike. */
-private val coverPlaceholder = Color(0x1F888888)
+private val coverPlaceholder = NrPigment.artworkPlaceholder
 private val loadingCover = ColorPainter(coverPlaceholder)
 private val placeholderTint = ColorFilter.tint(coverPlaceholder)
 

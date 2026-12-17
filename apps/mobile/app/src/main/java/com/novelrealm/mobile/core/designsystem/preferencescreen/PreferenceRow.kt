@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.sp
+import com.novelrealm.mobile.core.designsystem.theme.preferenceTitle
 import com.novelrealm.mobile.core.designsystem.preference.InfoWidget
 import com.novelrealm.mobile.core.designsystem.preference.ListPreference
 import com.novelrealm.mobile.core.designsystem.preference.ListPreferenceWidget
@@ -38,10 +38,10 @@ private fun PreferenceWidget(item: Preference.Item) {
         is Preference.Switch -> SwitchPreferenceWidget(TogglePreference(item.title, item.checked, item.options),
             item.onChange)
         is Preference.Choice<*> -> ChoiceWidget(item)
-        is Preference.MultiChoice -> MultiSelectListPreferenceWidget(item.title, item.values, item.entries,
-            item.onChange)
-        is Preference.Slider -> BaseSliderItem(item.setting.copy(labelStyle = MaterialTheme.typography.titleLarge
-            .copy(fontSize = 16.sp)), item.value, item.onChange, Modifier.padding(MaterialTheme.padding.medium))
+        is Preference.MultiChoice -> MultiSelectListPreferenceWidget(ListPreference(item.title, item.entries),
+            item.values, onChange = item.onChange)
+        is Preference.Slider -> BaseSliderItem(item.setting.copy(labelStyle = MaterialTheme.typography.preferenceTitle),
+            item.value, item.onChange, Modifier.padding(MaterialTheme.padding.medium))
         is Preference.EditText -> EditTextPreferenceWidget(item.title, item.value, item.onChange)
         is Preference.Info -> InfoWidget(item.title)
         is Preference.Custom -> item.content()

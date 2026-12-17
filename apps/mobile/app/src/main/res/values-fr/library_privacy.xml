@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_hide_library_titles_label">Masquer les titres des romans</string>
+    <string name="settings_hide_library_titles_summary">Sur cet appareil, les notifications de mise à jour de la bibliothèque et de nouveaux chapitres n’affichent plus les titres.</string>
+</resources>

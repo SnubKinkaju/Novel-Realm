@@ -1,7 +1,13 @@
 package com.novelrealm.mobile.feature.explore.sourcebrowse
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.paging.PagingDataEvent
+import androidx.paging.PagingDataPresenter
+import com.novelrealm.mobile.core.data.novel.Novel
+import com.novelrealm.mobile.core.data.novel.NovelUpdate
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
+import com.novelrealm.mobile.core.data.source.SiteAnswer
+import com.novelrealm.mobile.core.data.source.SiteStub
 import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.browse.BrowseFavoriteRepository
 import com.novelrealm.mobile.core.data.source.browse.BrowseRowsFixture
@@ -21,6 +27,11 @@ import com.novelrealm.mobile.feature.explore.favorite.FavoriteQuestion
 import com.novelrealm.mobile.feature.explore.novelgrid.BrowseLayout
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.ScreenshotApplication
+import kotlin.time.Instant
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -55,10 +66,11 @@ class BrowseSourceViewModelTest {
     private lateinit var rows: BrowseRowsFixture
     private lateinit var extensions: ExtensionsFixture
 
-    private suspend fun TestScope.alphaId(): Long {
+    private suspend fun TestScope.alphaId(site: SiteStub? = null): Long {
         extensions = ExtensionsFixture(SITES, folder.root, StandardTestDispatcher(testScheduler))
 
-        val registry = extensions.registry(preferences.addedExtensions, backgroundScope)
+        val network = site?.client ?: extensions.site.client
+        val registry = extensions.registry(preferences.addedExtensions, backgroundScope, network)
 
         rows = BrowseRowsFixture(DatabaseFixture.open(), folder.newFolder("covers"))
         repository = SourceBrowseRepository(BrowsedSites(registry, extensions.index, preferences), rows.browsed,
@@ -73,6 +85,42 @@ class BrowseSourceViewModelTest {
 
     private fun viewModel(arguments: Map<String, Any>) = BrowseSourceViewModel(repository, favorites, preferences,
         LibraryPreferences(InMemoryPreferenceStore()), SavedStateHandle(arguments))
+
+    @Test
+    fun aHiddenFirstPageLeadsToTheNextAndAddingItsLastNovelEmptiesTheGrid() = runTest {
+        val site = SiteStub { request ->
+            if (request.url.encodedPath == "/api/genres") return@SiteStub SiteAnswer("[]")
+
+            val slug = if (request.url.queryParameter("offset") == "0") "kept" else "new"
+
+            SiteAnswer("""{"items":[{"slug":"$slug","title":"$slug"}],"total":2}""")
+        }
+
+        val id = alphaId(site)
+        val kept = rows.browsed.networkToLocalNovel(networkNovel("kept", id, "/novels/kept"))
+
+        rows.novels.update(NovelUpdate(kept.id) { favoriteAt = Instant.fromEpochMilliseconds(1) })
+        preferences.hideInLibraryItems.set(true)
+
+        val model = viewModel(mapOf("sourceId" to id))
+        val presenter = object : PagingDataPresenter<StateFlow<Novel>>(StandardTestDispatcher(testScheduler)) {
+            override suspend fun presentPagingDataEvent(event: PagingDataEvent<StateFlow<Novel>>) = Unit
+        }
+
+        runCurrent()
+        backgroundScope.launch { model.uiState.value.novels.collectLatest(presenter::collectFrom) }
+        presenter.onPagesUpdatedFlow.first { presenter.size > 0 }
+
+        val visible = presenter.snapshot().items.single().value
+
+        assertEquals("/novels/new", visible.url)
+
+        rows.novels.update(NovelUpdate(visible.id) { favoriteAt = Instant.fromEpochMilliseconds(2) })
+        runCurrent()
+
+        assertEquals(0, presenter.size)
+        assertEquals(2, site.requests.count { it.url.encodedPath == "/api/series" })
+    }
 
     @Test
     fun theLatestNovelsOpenAsAskedAndTheSourceBecomesTheLastUsed() = runTest {
@@ -157,7 +205,7 @@ class BrowseSourceViewModelTest {
     }
 
     @Test
-    fun aLongPressAddsTheNovelAtOnceAndASecondTakesItOutWithAnUndo() = runTest {
+    fun aLongPressAddsTheNovelAndAsksBeforeRemovingIt() = runTest {
         val model = viewModel(mapOf("sourceId" to alphaId()))
         val listed = rows.browsed.networkToLocalNovel(networkNovel())
 
@@ -169,17 +217,21 @@ class BrowseSourceViewModelTest {
         model.onAction(BrowseSourceAction.Hold(added))
         advanceUntilIdle()
 
-        val removed = model.uiState.value.favorite.removed
-
         assertTrue(added.favorite)
-        assertFalse(rows.novels.getNovelById(listed.id).favorite)
-        assertEquals(listed.id, removed?.id)
+        assertEquals(FavoriteQuestion.Remove(added), model.uiState.value.favorite.question)
 
-        model.onAction(BrowseSourceAction.UndoRemoval(checkNotNull(removed)))
+        model.onAction(BrowseSourceAction.DismissDialog)
+        model.onAction(BrowseSourceAction.ConfirmRemoval)
         advanceUntilIdle()
 
         assertEquals(added.favoriteAt, rows.novels.getNovelById(listed.id).favoriteAt)
-        assertNull(model.uiState.value.favorite.removed)
+
+        model.onAction(BrowseSourceAction.Hold(added))
+        model.onAction(BrowseSourceAction.ConfirmRemoval)
+        advanceUntilIdle()
+
+        assertFalse(rows.novels.getNovelById(listed.id).favorite)
+        assertNull(model.uiState.value.favorite.question)
         assertEquals(emptyList<String>(), novelRequests())
     }
 

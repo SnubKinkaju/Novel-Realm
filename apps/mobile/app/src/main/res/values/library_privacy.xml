@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_hide_library_titles_label">Hide novel titles</string>
+    <string name="settings_hide_library_titles_summary">Hide titles in library update progress and new chapter notifications on this device.</string>
+</resources>

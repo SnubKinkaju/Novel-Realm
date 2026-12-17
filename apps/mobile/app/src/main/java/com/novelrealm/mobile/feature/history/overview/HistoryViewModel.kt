@@ -10,8 +10,8 @@
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/history/HistoryViewModel.kt.
 // Modified for Novel Realm: manga renamed novel; one onAction for the screen's calls; the chapter to open and the
 // messages kept in the state instead of an event channel; the search matched whatever its case; adding to the library
-// moved to HistoryFavoriteViewModel; no tracking; the dispatcher of the rows given; a failed read shown as a state of
-// the screen; a failed clearing of the whole History said rather than only logged.
+// moved to HistoryFavoriteViewModel; no tracking; the dispatcher of the rows given; failures to clear history
+// reported to the reader.
 package com.novelrealm.mobile.feature.history.overview
 
 import androidx.lifecycle.ViewModel
@@ -34,6 +34,8 @@ import com.novelrealm.mobile.feature.history.rows.toHistoryUiModels
 import java.time.ZoneId
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -43,7 +45,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -75,8 +76,10 @@ class HistoryViewModel(
                 .distinctUntilChanged()
                 .map { it.toHistoryUiModels(ZoneId.systemDefault()) }
                 .flowOn(getHistory.computation)
-                .onStart { screen.update { state -> state.copy(loadFailed = false) } }
-                .catch { screen.update { state -> state.copy(loadFailed = true) } }
+                .catch {
+                    notify(R.string.history_load_failed_message)
+                    emit(emptyList())
+                }
         }
         .tracedUntilFirst(TraceSection.HistoryFirst)
         .stateIn(viewModelScope + subscriberGate, SharingStarted.Eagerly, null)
@@ -95,7 +98,7 @@ class HistoryViewModel(
             is HistoryAction.ShowDialog -> screen.update { it.copy(dialog = action.dialog) }
             HistoryAction.DismissDialog -> screen.update { it.copy(dialog = null) }
             is HistoryAction.Remove -> remove(action.history, action.everything)
-            HistoryAction.RemoveAll -> removeAll()
+            HistoryAction.RemoveAll -> clearHistory(wholeHistory = true) { removeHistory.awaitAll() }
             is HistoryAction.NoticeShown -> screen.update { ui -> ui.copy(notices = ui.notices.filterNot {
                 it.id == action.id
             }) }
@@ -115,32 +118,34 @@ class HistoryViewModel(
         if (next == null) {
             notify(R.string.history_no_next_chapter_message)
         } else {
-            screen.update { it.copy(openChapterId = next.id) }
+            screen.update { it.copy(openChapterId = next.id, notices = emptyList()) }
         }
     }
 
     private fun remove(history: HistoryWithRelations, everything: Boolean) {
-        screen.update { it.copy(dialog = null) }
-
-        viewModelScope.launch {
+        clearHistory(wholeHistory = false) {
             if (everything) removeHistory.await(history.novelId) else removeHistory.await(history)
         }
     }
 
-    private fun removeAll() {
+    private fun clearHistory(wholeHistory: Boolean, clear: suspend () -> Unit) {
         screen.update { it.copy(dialog = null) }
 
         viewModelScope.launch {
-            val cleared = runCatching { removeHistory.awaitAll() }.isSuccess
+            val result = runCatching { clear() }
+            currentCoroutineContext().ensureActive()
 
-            notify(if (cleared) R.string.history_cleared_message else R.string.history_clear_failed_message)
+            when {
+                result.isFailure -> notify(R.string.history_clear_failed_message)
+                wholeHistory -> notify(R.string.history_cleared_message)
+            }
         }
     }
 
     private fun notify(message: Int) {
         val notice = NrNotice("history-${noticeCount++}", UiText.Resource(message))
 
-        screen.update { it.copy(notices = it.notices + notice) }
+        screen.update { it.copy(notices = listOf(notice)) }
     }
 
     companion object {

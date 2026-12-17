@@ -9,8 +9,7 @@
 //
 // Ported from mihonapp/mihon at 6770b88, toggleFavorite, showChangeCategoryDialog and
 // moveMangaToCategoriesAndAddToLibrary of app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt.
-// Modified for Novel Realm: split out of the view model; a removal offers its undo, the app's rule for what can be
-// taken back, rather than Mihon's question about the downloads; the heart drawn before its write when it asks nothing.
+// Modified for Novel Realm to draw the heart before its write when no questions remain.
 package com.novelrealm.mobile.feature.novel.favorite
 
 import com.novelrealm.mobile.core.data.category.Category
@@ -29,24 +28,18 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-/** A novel taken out of the library, and the categories it held, for the undo. */
-data class RemovedNovel(val novel: Novel, val categoryIds: List<Long>)
-
-/**
- * What the heart asks of the screen: the categories to choose, the duplicates to compare, the undo of a removal, and
- * the heart to draw before the novel's row says so, null once it does.
- */
+/** The questions the heart asks and the state to draw until the database reflects a change. */
 internal class FavoriteEvents(
     val onAskCategories: (List<CheckboxChoice<CategoryOption>>) -> Unit,
     val onDuplicates: (List<DuplicateNovelCard>) -> Unit,
-    val onRemoved: (RemovedNovel) -> Unit,
+    val onAskRemoval: (Novel) -> Unit,
     val onShown: (favorite: Boolean?) -> Unit = {},
 )
 
 /**
  * Mihon's heart and categories of a novel: one write of the novel's row in or out of the library, the categories
- * asked only when the library has some and no default is set. The heart is drawn in the frame after the tap, before
- * its write, whenever it asks nothing: a removal, or an addition that has no duplicate and no category to choose.
+ * asked only when the library has some and no default is set. The heart is drawn before the write, once the
+ * member has answered any questions.
  */
 internal class NovelFavoriteActions(
     private val edits: NovelEditRepository,
@@ -63,9 +56,11 @@ internal class NovelFavoriteActions(
     fun tap(row: Novel) {
         val showing = shown ?: row.favorite
 
-        if (showing || addingAsks == false) show(!showing)
+        if (showing) return events.onAskRemoval(row)
 
-        toggle(row.shownInLibrary(showing))
+        if (addingAsks == false) show(true)
+
+        add(row.shownInLibrary(showing))
     }
 
     /** The novel's row as read: a heart it now agrees with is drawn from it, and adding it is known to ask or not. */
@@ -77,17 +72,23 @@ internal class NovelFavoriteActions(
         asking = if (row.favorite) null else scope.launch { addingAsks = edits.addingAsks(row) }
     }
 
-    fun toggle(novel: Novel, checkDuplicate: Boolean = true) {
+    fun remove(novel: Novel, onRemoved: () -> Unit) {
+        show(false)
         scope.launch {
-            val held = if (novel.favorite) edits.categoryIds(novel.id) else emptyList()
+            if (edits.toggleFavorite(novel) == ToggleFavorite.Result.Removed) onRemoved() else show(null)
+        }
+    }
 
+    fun add(novel: Novel, checkDuplicate: Boolean = true) {
+        if (novel.favorite) return
+
+        scope.launch {
             val result = edits.toggleFavorite(novel, checkDuplicate)
 
             if (result.favorite() == null) show(null)
 
             when (result) {
-                ToggleFavorite.Result.Added -> Unit
-                ToggleFavorite.Result.Removed -> events.onRemoved(RemovedNovel(novel, held))
+                ToggleFavorite.Result.Added, ToggleFavorite.Result.Removed -> Unit
                 is ToggleFavorite.Result.Duplicates -> events.onDuplicates(result.duplicates.map { it.card() })
                 is ToggleFavorite.Result.AskCategories -> events.onAskCategories(result.selection.options())
             }
@@ -109,10 +110,6 @@ internal class NovelFavoriteActions(
         scope.launch {
             if (novel.favorite) edits.setCategories(novel.id, categoryIds) else edits.addToLibrary(novel, categoryIds)
         }
-    }
-
-    fun undo(removed: RemovedNovel) {
-        scope.launch { edits.addToLibrary(removed.novel, removed.categoryIds) }
     }
 
     private suspend fun DuplicateNovel.card(): DuplicateNovelCard {

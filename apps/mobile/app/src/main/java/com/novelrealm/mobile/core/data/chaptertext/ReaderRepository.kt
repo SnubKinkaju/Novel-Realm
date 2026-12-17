@@ -24,6 +24,7 @@ import kotlin.time.Clock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * What the server calls the chapter read and its novel, null until the link lane reported them, and whether the
@@ -110,6 +111,15 @@ class ReaderRepository(
 
     /** The text of [request] if the memory holds it, without suspending. */
     fun peekText(request: TextRequest): String? = sources.texts.peek(request)
+
+    /** Use the installed source to resolve the public chapter page even for a chapter read offline. */
+    fun chapterUrl(request: TextRequest): String? = try {
+        sources.texts.pageUrl(request)?.toHttpUrlOrNull()
+            ?.takeIf { it.username.isEmpty() && it.password.isEmpty() }?.toString()
+    } catch (_: IllegalArgumentException) {
+        // A malformed source link must not prevent a downloaded chapter from opening.
+        null
+    }
 
     /**
      * The text of [request], from the memory, the download, the cache or the site, or why none came: the site's

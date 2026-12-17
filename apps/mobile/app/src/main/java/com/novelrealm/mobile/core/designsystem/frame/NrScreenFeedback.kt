@@ -51,6 +51,3 @@ data class NrScreenFeedback(
         val Ready = NrScreenFeedback()
     }
 }
-
-@Deprecated("Use NrMessageActionSpec", ReplaceWith("NrMessageActionSpec"))
-typealias NrAction = NrMessageActionSpec

@@ -21,12 +21,7 @@ data class ReaderSearchUiState(
     val idle: Boolean get() = query.isBlank()
 }
 
-sealed interface ReaderUndo {
-    data class Suggestion(val row: MemberSuggestionResponse, val index: Int) : ReaderUndo
-    data class Recents(val readers: List<RecentReader>) : ReaderUndo
-}
-
-data class ReaderNotice(val message: UiText, val undo: ReaderUndo? = null,
+data class ReaderNotice(val message: UiText, val cleared: List<RecentReader> = emptyList(),
     val id: String = UUID.randomUUID().toString())
 
 /** The member as the page last saw them, in the results or the suggestions. */

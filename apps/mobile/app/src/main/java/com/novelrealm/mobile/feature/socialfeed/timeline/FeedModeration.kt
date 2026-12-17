@@ -25,36 +25,26 @@ internal data class FeedServices(
     val outbox: PostOutboxRepository,
 )
 
-/**
- * The menu of a post in the Fil, with no dialog but « Bloquer ». A removal shows at once and offers « Annuler » for six
- * seconds: a deletion reaches the server only once that time is over, or once the tab goes; a hidden post or a
- * silenced member comes back with a second call.
- */
+/** A post deletion waits for undo. Changes to visibility are applied directly after the server agrees. */
 internal class FeedModeration(
     private val scope: CoroutineScope,
     private val services: FeedServices,
     private val state: StateFlow<FeedUiState>,
     private val change: ((FeedUiState) -> FeedUiState) -> Unit,
 ) {
-    /** What « Annuler » does on a notice, once the hide or the silence it takes back was sent. */
-    class Undo(val restore: suspend () -> Unit)
-
-    private val undos = mutableMapOf<String, Undo>()
+    private val actions = mutableMapOf<String, () -> Unit>()
     private val deletions = DeferredCommits<Long>(scope) { pending -> change { it.copy(deleting = pending) } }
     private var notices = 0
 
     /** « Impossible d'actualiser le fil » with « Réessayer », which runs [retry]. */
-    fun offerRetry(retry: () -> Unit) = say(UiText.Resource(R.string.feed_refresh_failed_message),
-        Undo { retry() }, UiText.Resource(R.string.common_retry))
+    fun offerRetry(retry: () -> Unit) = say(UiText.Resource(R.string.feed_refresh_failed_message), retry)
 
     fun onAction(action: FeedAction) {
         when (action) {
             is FeedAction.Delete -> delete(action.post)
             is FeedAction.Hide -> hide(action.post)
             is FeedAction.Mute -> mute(action.post)
-            is FeedAction.Pin -> act({ services.members.pin(action.post.id) }) {
-                say(UiText.Resource(R.string.feed_pin_succeeded_message))
-            }
+            is FeedAction.Pin -> act({ services.members.pin(action.post.id) })
             is FeedAction.AskReport -> change { it.copy(reporting = action.post) }
             is FeedAction.Report -> report(action.reason)
             is FeedAction.AskBlock -> change { it.copy(blocking = action.post) }
@@ -67,29 +57,24 @@ internal class FeedModeration(
     private fun delete(post: SocialPostResponse) {
         deletions.stage(post.id, UiText.Resource(R.string.feed_post_deleted_message)) {
             when (services.publications.withdrawPost(post.id)) {
-                is ApiResult.Success -> change { it.withRemoved(post.id, true) }
+                is ApiResult.Success -> change { it.copy(removed = it.removed + post.id) }
                 is ApiResult.Error -> say(UiText.Resource(R.string.feed_delete_failed_message))
             }
         }
     }
 
     private fun hide(post: SocialPostResponse) = act({ services.publications.hidePost(post.id, true) }) {
-        change { it.withRemoved(post.id, true) }
-        say(UiText.Resource(R.string.feed_post_hidden_message), Undo {
-            change { it.withRemoved(post.id, false) }
-            services.publications.hidePost(post.id, false)
-        })
+        change { it.copy(removed = it.removed + post.id) }
+        say(UiText.Resource(R.string.feed_post_hidden_message), {
+            act({ services.publications.hidePost(post.id, false) }) {
+                change { it.copy(removed = it.removed - post.id) }
+            }
+        }, UiText.Resource(R.string.common_undo))
     }
 
     private fun mute(post: SocialPostResponse) {
-        val author = post.author
-
-        act({ services.relationships.change(author.id, MemberCommand.Mute) }) {
-            change { it.withSilenced(author.id, true) }
-            say(UiText.Resource(R.string.feed_member_muted_message, listOf(author.pseudo)), Undo {
-                change { it.withSilenced(author.id, false) }
-                services.relationships.change(author.id, MemberCommand.Unmute)
-            })
+        act({ services.relationships.change(post.author.id, MemberCommand.Mute) }) {
+            change { it.copy(silenced = it.silenced + post.author.id) }
         }
     }
 
@@ -98,8 +83,7 @@ internal class FeedModeration(
 
         change { it.copy(reporting = null) }
         act({ services.publications.reportPost(post.id, reason) }) {
-            change { it.withRemoved(post.id, true) }
-            say(UiText.Resource(R.string.feed_report_succeeded_message))
+            change { it.copy(removed = it.removed + post.id) }
         }
     }
 
@@ -108,13 +92,12 @@ internal class FeedModeration(
 
         change { it.copy(blocking = null) }
         act({ services.relationships.change(post.author.id, MemberCommand.Block) }) {
-            change { it.withSilenced(post.author.id, true) }
-            say(UiText.Resource(R.string.feed_member_blocked_message, listOf(post.author.pseudo)))
+            change { it.copy(silenced = it.silenced + post.author.id) }
         }
     }
 
     /** Runs [call], then [done] when the server agreed, else says it failed. */
-    private fun act(call: suspend () -> ApiResult<*>, done: suspend () -> Unit) {
+    private fun act(call: suspend () -> ApiResult<*>, done: () -> Unit = {}) {
         scope.launch {
             when (call()) {
                 is ApiResult.Success -> done()
@@ -128,24 +111,20 @@ internal class FeedModeration(
 
         change { current -> current.copy(notices = current.notices.filterNot { it.id == id }) }
 
-        val undo = undos.remove(id) ?: return
+        val perform = actions.remove(id) ?: return
 
-        if (result == NrNoticeResult.Performed) scope.launch { undo.restore() }
+        if (result == NrNoticeResult.Performed) perform()
     }
 
-    /** A notice, with [label] running [undo] when there is one; without, a failure the member can do nothing about. */
-    fun say(message: UiText, undo: Undo? = null, label: UiText = UiText.Resource(R.string.common_undo)) {
+    fun say(message: UiText, perform: (() -> Unit)? = null, action: UiText = UiText.Resource(R.string.common_retry)) {
         notices++
 
         val id = "feed-$notices"
+        val label = perform?.let {
+            actions[id] = it
+            action
+        }
 
-        undo?.let { undos[id] = it }
-        change { it.copy(notices = it.notices + NrNotice(id, message, label.takeIf { undo != null })) }
+        change { it.copy(notices = it.notices + NrNotice(id, message, label)) }
     }
 }
-
-private fun FeedUiState.withRemoved(id: Long, removed: Boolean) =
-    copy(removed = if (removed) this.removed + id else this.removed - id)
-
-private fun FeedUiState.withSilenced(author: Long, silenced: Boolean) =
-    copy(silenced = if (silenced) this.silenced + author else this.silenced - author)

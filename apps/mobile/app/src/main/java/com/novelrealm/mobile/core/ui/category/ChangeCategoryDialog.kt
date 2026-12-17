@@ -13,15 +13,10 @@
 // and the rows of the design kit.
 package com.novelrealm.mobile.core.ui.category
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,10 +26,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.button.NrButton
+import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
+import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.choice.NrCheckRow
 import com.novelrealm.mobile.core.designsystem.choice.NrChoiceRow
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmDialog
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmEvents
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmation
+import com.novelrealm.mobile.core.designsystem.dialog.NrDialog
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.preference.checkbox.CheckboxChoice
 import com.novelrealm.mobile.core.preference.checkbox.asToggleableState
+
+private const val VISIBLE_CATEGORIES = 6
 
 /**
  * Mihon's dialog that moves a novel, or several, between categories: each row checked, unchecked or, for several
@@ -48,41 +55,37 @@ fun ChangeCategoryDialog(initialSelection: List<CheckboxChoice<CategoryOption>>,
         actions.onEditCategories()
     }
 
+    val title = stringResource(R.string.ui_shelf_choice_title)
+
     if (initialSelection.isEmpty()) {
-        AlertDialog(onDismissRequest = actions.onDismissRequest, modifier = modifier,
-            confirmButton = { TextButton(editCategories) { Text(stringResource(R.string.ui_category_edit_label)) } },
-            title = { Text(stringResource(R.string.ui_shelf_choice_title)) },
-            text = { Text(stringResource(R.string.ui_shelf_choice_empty)) })
+        NrDialog(title, actions.onDismissRequest, modifier) {
+            NrText(NrTextRole.Body, stringResource(R.string.ui_shelf_choice_empty))
+            NrButton(NrButtonSpec(stringResource(R.string.ui_category_edit_label)), editCategories,
+                Modifier.fillMaxWidth())
+        }
 
         return
     }
 
     var selection by remember(initialSelection) { mutableStateOf(initialSelection) }
+    val confirm = {
+        actions.onDismissRequest()
+        actions.onConfirm(selection.included(), selection.excluded())
+    }
 
-    AlertDialog(onDismissRequest = actions.onDismissRequest, modifier = modifier,
-        confirmButton = {
-            Row(Modifier.fillMaxWidth()) {
-                TextButton(editCategories) { Text(stringResource(R.string.common_edit)) }
-
-                Spacer(Modifier.weight(1f))
-
-                TextButton(actions.onDismissRequest) { Text(stringResource(R.string.common_cancel)) }
-                TextButton({
-                    actions.onDismissRequest()
-                    actions.onConfirm(selection.included(), selection.excluded())
-                }) { Text(stringResource(R.string.ui_shelf_confirm_label)) }
+    NrConfirmDialog(NrConfirmation(title, "", stringResource(R.string.ui_shelf_confirm_label)),
+        NrConfirmEvents(confirm, actions.onDismissRequest), modifier) {
+        LazyColumn(Modifier.heightIn(max = NrSize.row * VISIBLE_CATEGORIES)) {
+            itemsIndexed(selection, key = { _, choice -> choice.value.id }) { index, choice ->
+                NrCheckRow(NrChoiceRow(choice.value.name), choice.toggleableState(), onToggle = {
+                    selection = selection.toMutableList().also { it[index] = choice.next() }
+                })
             }
-        },
-        title = { Text(stringResource(R.string.ui_shelf_choice_title)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                selection.forEachIndexed { index, choice ->
-                    NrCheckRow(NrChoiceRow(choice.value.name), choice.toggleableState(), onToggle = {
-                        selection = selection.toMutableList().also { it[index] = choice.next() }
-                    })
-                }
-            }
-        })
+        }
+
+        NrButton(NrButtonSpec(stringResource(R.string.common_edit), NrButtonKind.Text), editCategories,
+            Modifier.fillMaxWidth())
+    }
 }
 
 /** A category as the dialog shows it. */

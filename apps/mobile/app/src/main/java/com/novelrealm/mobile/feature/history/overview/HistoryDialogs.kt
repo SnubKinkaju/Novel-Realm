@@ -13,38 +13,19 @@
 // dialog yet, a duplicate opening its own page instead.
 package com.novelrealm.mobile.feature.history.overview
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.paneTitle
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.window.Dialog
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.designsystem.button.NrButton
-import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
-import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.choice.NrCheckRow
 import com.novelrealm.mobile.core.designsystem.choice.NrChoiceRow
 import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmDialog
 import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmEvents
 import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmation
-import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
-import com.novelrealm.mobile.core.designsystem.shape.NrShape
-import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.core.designsystem.surface.NrSurface
-import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceRole
-import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
-import com.novelrealm.mobile.core.designsystem.text.NrText
-import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.feature.history.favorite.HistoryFavoriteLinks
 import com.novelrealm.mobile.feature.history.favorite.HistoryFavoritePanel
 
@@ -68,26 +49,16 @@ internal fun HistoryDialogs(dialog: HistoryDialog?, onAction: (HistoryAction) ->
 /** Mihon's removal of a reading, with its box to reset every chapter of the novel instead. */
 @Composable
 internal fun HistoryDeleteDialog(onDismissRequest: () -> Unit, onDelete: (Boolean) -> Unit) {
-    var removeEverything by remember { mutableStateOf(false) }
+    var removeEverything by rememberSaveable { mutableStateOf(false) }
     val title = stringResource(R.string.history_remove_title)
+    val prompt = NrConfirmation(title, stringResource(R.string.history_remove_message), title, destructive = true)
 
-    Dialog(onDismissRequest = onDismissRequest) {
-        NrSurface(NrSurfaceSpec(NrSurfaceRole.Raised, NrShape.hero, NrElevation.modal),
-            Modifier.semantics { paneTitle = title }) {
-            Column(Modifier.padding(NrSpace.xl), verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
-                NrText(NrTextRole.Title, title)
-                NrText(NrTextRole.Body, stringResource(R.string.history_remove_message))
-                NrCheckRow(NrChoiceRow(stringResource(R.string.history_clear_novel_description)),
-                    ToggleableState(removeEverything), { removeEverything = !removeEverything })
-                NrButton(NrButtonSpec(title, NrButtonKind.Destructive), {
-                    onDelete(removeEverything)
-                    onDismissRequest()
-                }, Modifier.fillMaxWidth())
-
-                NrButton(NrButtonSpec(stringResource(R.string.common_cancel), NrButtonKind.Text), onDismissRequest,
-                    Modifier.fillMaxWidth())
-            }
-        }
+    NrConfirmDialog(prompt, NrConfirmEvents({
+        onDelete(removeEverything)
+        onDismissRequest()
+    }, onDismissRequest)) {
+        NrCheckRow(NrChoiceRow(stringResource(R.string.history_clear_novel_description)),
+            ToggleableState(removeEverything), { removeEverything = !removeEverything })
     }
 }
 

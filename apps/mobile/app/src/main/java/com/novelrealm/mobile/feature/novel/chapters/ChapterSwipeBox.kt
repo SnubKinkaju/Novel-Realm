@@ -25,18 +25,19 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FileDownloadOff
 import androidx.compose.material.icons.outlined.RemoveDone
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeCommand
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeRow
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeSpec
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
+import com.novelrealm.mobile.core.designsystem.spacing.NrNovelGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences.ChapterSwipe
 import com.novelrealm.mobile.core.ui.download.ChapterDownloadTap
@@ -64,7 +65,7 @@ internal fun ChapterSwipeBox(row: ChapterRowUiState, actions: ChapterRowActions,
         return
     }
 
-    val spec = NrSwipeSpec(row.chapter.id, toEnd, toStart, activationDistance = 56.dp,
+    val spec = NrSwipeSpec(row.chapter.id, toEnd, toStart, activationDistance = NrNovelGeometry.chapterSwipeThreshold,
         background = { swipe, offset, threshold -> SwipeBackground(swipe, offset, threshold) })
 
     NrSwipeRow(spec, modifier) { ChapterLine(row, onDownload) }
@@ -117,6 +118,6 @@ private fun BoxScope.SwipeBackground(spec: NrSwipeSpec, offset: Float, threshold
 
     Box(Modifier.matchParentSize().background(color).padding(horizontal = NrSpace.lg),
         contentAlignment = if (towardEnd) Alignment.CenterStart else Alignment.CenterEnd) {
-        command?.let { Icon(it.icon, null, tint = colors.onPrimaryContainer) }
+        command?.let { NrIcon(NrIconSpec(it.icon, null), tint = colors.onPrimaryContainer) }
     }
 }

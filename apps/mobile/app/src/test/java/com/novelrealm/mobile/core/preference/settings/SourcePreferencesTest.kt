@@ -1,9 +1,14 @@
 package com.novelrealm.mobile.core.preference.settings
 
 import com.novelrealm.mobile.core.data.migration.settings.MigrationFlag
+import com.novelrealm.mobile.core.data.session.AccountKey
+import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.preference.library.LibraryDisplayMode
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
 import com.novelrealm.mobile.core.preference.store.Preference
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -29,6 +34,31 @@ class SourcePreferencesTest {
 
         assertEquals(ExtensionStub("lumiere", "Lumière", "fr"), preferences.extensionStub("lumiere"))
         assertEquals(setOf(Preference.appStateKey("extension_stub_lumiere")), store.getAll().keys)
+    }
+
+    @Test
+    fun theContentFilterFollowsTheAccountUntilTheAccountIsDeleted() = runTest {
+        val account = AccountKey("7")
+        val hidden = setOf(ContentRating.ADULT, ContentRating.MIXED)
+        val shown = mutableListOf<Set<ContentRating>>()
+
+        backgroundScope.launch { preferences.hiddenRatingChanges.collect { shown += it } }
+        runCurrent()
+        preferences.onSessionStarted(account)
+        preferences.hiddenRatings.set(hidden)
+        runCurrent()
+        preferences.onSessionEnded()
+        runCurrent()
+        preferences.onSessionStarted(account)
+        runCurrent()
+
+        assertEquals(listOf(emptySet(), hidden, emptySet(), hidden), shown)
+
+        preferences.onSessionEnded()
+        preferences.onAccountDeleted(account)
+        preferences.onSessionStarted(account)
+
+        assertEquals(emptySet<ContentRating>(), preferences.hiddenRatings.get())
     }
 
     @Test

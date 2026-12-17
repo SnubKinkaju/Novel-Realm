@@ -11,14 +11,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -30,22 +28,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.ui.activity.PostBookCard
-import com.novelrealm.mobile.core.ui.activity.bookCard
 import com.novelrealm.mobile.core.ui.activity.PostVeil
 import com.novelrealm.mobile.core.ui.activity.SpoilerStatus
+import com.novelrealm.mobile.core.ui.activity.bookCard
 import com.novelrealm.mobile.core.ui.date.relativeTimeLabel
 
 private const val COLLAPSED_LINES = 6
@@ -88,9 +89,9 @@ internal fun ActivityTimelineItem(post: SocialPostResponse, place: TimelinePlace
 private fun ExpandableBody(body: String) {
     var expanded by rememberSaveable(body) { mutableStateOf(false) }
 
-    Text(body, Modifier.animateContentSize().clickable { expanded = !expanded },
-        style = MaterialTheme.typography.bodyLarge, maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_LINES,
-        overflow = TextOverflow.Ellipsis)
+    NrText(NrTextRole.Body, body, Modifier.animateContentSize().clickable { expanded = !expanded },
+        NrTextOptions(maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_LINES,
+            overflow = TextOverflow.Ellipsis))
 }
 
 /** The hearts and the replies the publication received; nothing when it received none. */
@@ -115,7 +116,7 @@ private fun Counter(icon: ImageVector, count: Long, @androidx.annotation.Plurals
     val description = pluralStringResource(label, count.toInt(), count.toInt())
     Row(Modifier.semantics(mergeDescendants = true) { contentDescription = description },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NrSpace.xs)) {
-        Icon(icon, description, Modifier.size(NrSize.iconMeta))
+        NrIcon(NrIconSpec(icon, description), Modifier.size(NrSize.iconMeta))
         NrText(NrTextRole.Meta, count.toString())
     }
 }

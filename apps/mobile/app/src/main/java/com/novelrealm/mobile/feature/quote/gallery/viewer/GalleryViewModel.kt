@@ -110,16 +110,15 @@ internal class GalleryViewModel(handle: SavedStateHandle, media: CardMediaReposi
                 export.save(item, document)
             }
 
-            state.update { it.copy(busy = null, notice = notice(command, done), notices = it.notices + 1) }
+            state.update {
+                if (done) it.copy(busy = null)
+                else it.copy(busy = null, notice = failure(command), notices = it.notices + 1)
+            }
         }
     }
 
-    /** A download says it is done, or why not; a share says only that it failed, the share sheet speaking for it. */
-    private fun notice(command: GalleryCommand, done: Boolean): GalleryNotice? = when {
-        command == GalleryCommand.SAVE -> if (done) GalleryNotice.SAVED else GalleryNotice.SAVE_FAILED
-        done -> null
-        else -> GalleryNotice.SHARE_FAILED
-    }
+    private fun failure(command: GalleryCommand): GalleryNotice =
+        if (command == GalleryCommand.SAVE) GalleryNotice.SAVE_FAILED else GalleryNotice.SHARE_FAILED
 
     companion object {
         val Factory = viewModelFactory {

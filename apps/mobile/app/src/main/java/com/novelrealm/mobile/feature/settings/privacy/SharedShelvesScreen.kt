@@ -11,12 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialogDefaults
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,12 +18,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import com.novelrealm.mobile.R
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.SocialPreferencesRequest
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.button.NrButton
+import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
+import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
+import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
+import com.novelrealm.mobile.core.designsystem.placeholder.NrProgress
 import com.novelrealm.mobile.core.designsystem.preference.CheckboxPreferenceWidget
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.surface.NrSurface
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceRole
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
 
@@ -52,20 +57,25 @@ internal fun SharedShelvesScreen(route: SharedShelvesRoute, navigation: SharedSh
             shareLibrary = true.takeIf { route.enableSharing }, sharedShelfIds = selected.sorted())))
     }
 
-    Surface(modifier, shape = AlertDialogDefaults.shape, color = AlertDialogDefaults.containerColor) {
-        Column(Modifier.padding(24.dp)) {
-            Text(stringResource(R.string.settings_shared_shelves_title), style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(16.dp))
+    NrSurface(NrSurfaceSpec(NrSurfaceRole.Raised, NrShape.hero), modifier) {
+        Column(Modifier.padding(NrSpace.xxl)) {
+            NrText(NrTextRole.Subhead, stringResource(R.string.settings_shared_shelves_title))
+            Spacer(Modifier.height(NrSpace.lg))
             ShelfCheckboxes(shelves, selected, ready) { id ->
                 draft = selected.toggleShelf(id)
             }
 
-            if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (state.busy) NrProgress(null, Modifier.fillMaxWidth())
 
-            if (state.error != null) TextButton(onClick = reload) { Text(stringResource(R.string.common_retry)) }
+            if (state.error != null) {
+                NrButton(NrButtonSpec(stringResource(R.string.common_retry), NrButtonKind.Text), reload)
+            }
+
+            val status = if (canApply) NrButtonStatus.Ready else NrButtonStatus.Disabled
+
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = navigation.onBack) { Text(stringResource(R.string.common_cancel)) }
-                TextButton(enabled = canApply, onClick = apply) { Text(stringResource(R.string.common_apply)) }
+                NrButton(NrButtonSpec(stringResource(R.string.common_cancel), NrButtonKind.Text), navigation.onBack)
+                NrButton(NrButtonSpec(stringResource(R.string.common_apply), NrButtonKind.Text, status), apply)
             }
         }
     }

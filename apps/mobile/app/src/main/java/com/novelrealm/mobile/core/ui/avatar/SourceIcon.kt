@@ -20,26 +20,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.novelrealm.mobile.core.designsystem.avatar.NrAvatar
 import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSpec
+import com.novelrealm.mobile.core.designsystem.color.NrPigment
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 
 /** Mihon's grey behind an extension icon while it loads. */
-private val ICON_PLACEHOLDER = Color(0x1F888888)
+private val ICON_PLACEHOLDER = NrPigment.artworkPlaceholder
 
 /** Mihon's sizes of a source icon, and the height of a row it leads. */
 object SourceIconSize {
     /** In the lists of sources, extensions and migration. */
-    val list: Dp = 48.dp
+    val list: Dp = NrSize.touch
 
     /** In the configuration of a migration, Mihon's default. */
-    val compact: Dp = 40.dp
+    val compact: Dp = NrSocialGeometry.sourceIcon
 
     /** Mihon's `BaseBrowseItem`: a list icon with the vertical padding of the row above and below it. */
     val row: Dp = list + NrSpace.sm * 2

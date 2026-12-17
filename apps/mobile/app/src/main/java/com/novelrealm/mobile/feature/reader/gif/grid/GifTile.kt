@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,13 +18,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.lift.NrLiftState
 import com.novelrealm.mobile.core.designsystem.lift.NrLiftTarget
 import com.novelrealm.mobile.core.designsystem.lift.nrLift
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.ui.gif.AnimatedGif
 import com.novelrealm.mobile.core.ui.gif.GifHeartBadge
@@ -36,7 +35,7 @@ import com.novelrealm.mobile.core.ui.gif.shownGifRatio
 import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerAction
 
 /** The corners of a tile, those of the approved mockup, which the kit has no token for. */
-private val TileShape = RoundedCornerShape(10.dp)
+private val TileShape = NrShape.medium
 private const val DEFAULT_RATIO = 4f / 3f
 
 internal data class GifTile(val gif: GifResponse, val favorite: Boolean, val position: Int)

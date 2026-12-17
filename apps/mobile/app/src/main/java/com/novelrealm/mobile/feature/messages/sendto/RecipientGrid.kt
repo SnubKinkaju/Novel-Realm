@@ -18,9 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
@@ -30,21 +28,26 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSize
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyContent
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreenCommand
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Opacity
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
@@ -115,14 +118,15 @@ private fun RecipientCell(person: Recipient, mark: Mark, onToggle: () -> Unit) {
         Box(Modifier.clearAndSetSemantics {}) {
             UserAvatar(AvatarIdentity(person.id, person.pseudo, person.avatarUrl), NrAvatarSize.card)
             markIcon(mark)?.let { (icon, tint) ->
-                Icon(icon, null, Modifier.align(Alignment.BottomEnd).size(NrSize.iconInline)
-                    .background(colors.surfaceContainerHigh, NrShape.circle), tint)
+                NrIcon(NrIconSpec(icon, null), Modifier.align(Alignment.BottomEnd).size(NrSize.iconInline)
+                    .background(colors.surfaceContainerHigh, NrShape.circle), tint = tint)
             }
         }
 
-        Text(person.pseudo, Modifier.clearAndSetSemantics {}, color = if (mark == Mark.Failed) colors.error
-            else colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.labelMedium)
+        NrText(NrTextRole.Meta, person.pseudo, Modifier.clearAndSetSemantics {},
+            NrTextOptions(color = if (mark == Mark.Failed) colors.error
+            else colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center))
     }
 }
 

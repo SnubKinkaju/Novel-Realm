@@ -2,6 +2,7 @@ package com.novelrealm.mobile.core.ui.person
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -15,12 +16,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -33,16 +31,21 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSize
 import com.novelrealm.mobile.core.designsystem.gesture.NrPressActions
 import com.novelrealm.mobile.core.designsystem.gesture.compactTouchTarget
 import com.novelrealm.mobile.core.designsystem.gesture.nrPress
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import com.novelrealm.mobile.core.ui.profilecard.FollowPill
@@ -53,10 +56,10 @@ import com.novelrealm.mobile.core.ui.profilecard.FollowRelation
  * The width of a suggestion card and its least height: the 12 dp padding twice, the 64 dp avatar, the name, two lines
  * of reason, 4 dp and the 32 dp pill, 8 dp apart. A larger font makes every card taller alike.
  */
-internal val PersonCardWidth = 148.dp
-internal val PersonCardHeight = 208.dp
-private val DismissTarget = 32.dp
-private val DismissReach = 4.dp
+internal val PersonCardWidth = NrSocialGeometry.cardWidth
+internal val PersonCardHeight = NrSocialGeometry.cardHeight
+private val DismissTarget = NrSpace.section
+private val DismissReach = NrSpace.xs
 
 data class PersonCardEvents(val row: PersonRowEvents, val dismiss: () -> Unit)
 
@@ -79,11 +82,12 @@ fun PersonCard(spec: PersonRowSpec, events: PersonCardEvents, modifier: Modifier
             .padding(NrSpace.md), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
             UserAvatar(AvatarIdentity(person.id, person.pseudo, person.avatarUrl), NrAvatarSize.card)
-            Text(person.pseudo, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(line ?: AnnotatedString(""), style = MaterialTheme.typography.labelMedium,
-                color = colors.onSurfaceVariant, textAlign = TextAlign.Center, minLines = 2, maxLines = 2,
-                overflow = TextOverflow.Ellipsis)
+            NrText(NrTextRole.Item, person.pseudo,
+                options = NrTextOptions(fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis))
+            NrText(NrTextRole.Meta, line ?: AnnotatedString(""),
+                options = NrTextOptions(color = colors.onSurfaceVariant, textAlign = TextAlign.Center, minLines = 2,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis))
             Spacer(Modifier.height(NrSpace.xs))
 
             (spec.trailing as? PersonTrailing.Follow)?.let { FollowPill(it.state.short(), events.row.follow) }
@@ -94,9 +98,8 @@ fun PersonCard(spec: PersonRowSpec, events: PersonCardEvents, modifier: Modifier
             .clickable(role = Role.Button, onClickLabel = stringResource(R.string.ui_person_hide_description),
                 onClick = events.dismiss),
             contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.Close, stringResource(R.string.ui_person_hide_description),
-                Modifier.size(NrSize.iconMeta),
-                tint = colors.onSurfaceVariant)
+            NrIcon(NrIconSpec(Icons.Outlined.Close, stringResource(R.string.ui_person_hide_description)),
+                Modifier.size(NrSize.iconMeta), tint = colors.onSurfaceVariant)
         }
     }
 }

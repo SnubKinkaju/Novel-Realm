@@ -14,8 +14,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -31,13 +29,14 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.button.NrIconButton
+import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.keyboard.FocusWhenResumed
 import com.novelrealm.mobile.core.designsystem.theme.ContentAlpha
+import com.novelrealm.mobile.core.designsystem.theme.searchInput
 
 @OptIn(ExperimentalMaterial3Api::class)
 data class SearchToolbarOptions(val titleContent: @Composable () -> Unit = {}, val navigateUp: (() -> Unit)? = null,
@@ -63,12 +62,14 @@ fun SearchToolbar(searchQuery: String?, onChangeSearchQuery: (String?) -> Unit, 
     }, modifier = modifier, options = AppBarOptions(navigateUp = if (
         searchQuery == null) options.navigateUp else onClickCloseSearch, actions = {
         if (options.searchEnabled && searchQuery == null) {
-            IconButton(
-                { onChangeSearchQuery("") }) { Icon(Icons.Rounded.Search, stringResource(R.string.common_search)) }
+            NrIconButton(NrIconButtonSpec(stringResource(R.string.common_search), Icons.Rounded.Search),
+                { onChangeSearchQuery("") })
         } else if (options.searchEnabled && !searchQuery.isNullOrEmpty()) {
-            IconButton(
-                { onChangeSearchQuery(""); focus.requestFocus() }) { Icon(Icons.Rounded.Close,
-                    stringResource(R.string.kit_search_clear_description)) }
+            NrIconButton(NrIconButtonSpec(stringResource(R.string.kit_search_clear_description), Icons.Rounded.Close),
+                {
+                    onChangeSearchQuery("")
+                    focus.requestFocus()
+                })
         }
 
         options.actions(this)
@@ -83,8 +84,7 @@ private fun SearchInput(searchQuery: String, onChangeSearchQuery: (String?) -> U
     actions: SearchFieldActions) {
     val keyboard = LocalSoftwareKeyboardController.current
     val manager = LocalFocusManager.current
-    val style = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onBackground,
-        fontWeight = FontWeight.Normal, fontSize = 18.sp)
+    val style = MaterialTheme.typography.searchInput.copy(color = MaterialTheme.colorScheme.onBackground)
     BasicTextField(searchQuery, { onChangeSearchQuery(it) },
         Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = actions.placeholder },
         textStyle = style, singleLine = true, cursorBrush = SolidColor(MaterialTheme.colorScheme.onBackground),

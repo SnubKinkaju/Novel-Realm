@@ -12,11 +12,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.designsystem.haptics.NrHaptics
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
+import com.novelrealm.mobile.core.designsystem.spacing.NrReadingGeometry
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionCount
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionTarget
 import com.novelrealm.mobile.core.ui.emoji.reaction.ReactionAnchor
@@ -33,7 +33,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 private const val HIGHLIGHT_FADE_MILLIS = 600
 
 /** Half a line of text: the quick bar opened by a double tap leaves the touched line readable. */
-private val TouchedLineHalfHeight = 14.dp
+private val TouchedLineHalfHeight = NrReadingGeometry.touchedLineHalfHeight
 
 /**
  * The paragraphs of the chapter, with the reactions and comments of their passages, for the list of the page to lay

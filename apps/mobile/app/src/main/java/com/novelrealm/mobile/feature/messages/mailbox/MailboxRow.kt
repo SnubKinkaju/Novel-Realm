@@ -25,9 +25,7 @@ import androidx.compose.material.icons.outlined.OutlinedFlag
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Unarchive
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,7 +40,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.messages.Mailbox
@@ -56,10 +53,16 @@ import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeCommand
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeRow
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeSpec
 import com.novelrealm.mobile.core.designsystem.gesture.nrPress
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import com.novelrealm.mobile.core.ui.date.LocalDay
@@ -73,7 +76,7 @@ import com.novelrealm.mobile.feature.messages.preview.rowDescription
 import com.novelrealm.mobile.feature.messages.preview.sharedTitle
 
 private const val MAX_COUNT = 99
-private val RowHeight = 76.dp
+private val RowHeight = NrSocialGeometry.conversationHeight
 
 internal data class MailboxRowSpec(val chat: DirectConversationResponse, val folder: Mailbox, val day: LocalDay,
     val typing: Boolean = false, val answering: Boolean = false)
@@ -148,11 +151,12 @@ private fun RowScope.PinnedName(chat: DirectConversationResponse) {
 
     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(NrSpace.xs),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(chat.member.pseudo, Modifier.weight(1f, fill = false), colors.onSurface, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge,
-            fontWeight = if (chat.unreadCount > 0) FontWeight.Bold else FontWeight.Medium)
+        NrText(NrTextRole.Body, chat.member.pseudo, Modifier.weight(1f, fill = false),
+            NrTextOptions(color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontWeight = if (chat.unreadCount > 0) FontWeight.Bold else FontWeight.Medium))
 
-        if (chat.pinned) Icon(Icons.Outlined.PushPin, null, Modifier.size(NrSize.iconMeta), colors.onSurfaceVariant)
+        if (chat.pinned) NrIcon(NrIconSpec(Icons.Outlined.PushPin, null), Modifier.size(NrSize.iconMeta),
+            tint = colors.onSurfaceVariant)
     }
 }
 
@@ -160,8 +164,9 @@ private fun RowScope.PinnedName(chat: DirectConversationResponse) {
 private fun RowTime(time: String, loud: Boolean) {
     val colors = MaterialTheme.colorScheme
 
-    Text(time, color = if (loud) colors.primary else colors.onSurfaceVariant, maxLines = 1,
-        style = MaterialTheme.typography.labelMedium, fontWeight = if (loud) FontWeight.Medium else FontWeight.Normal)
+    NrText(NrTextRole.Meta, time,
+        options = NrTextOptions(color = if (loud) colors.primary else colors.onSurfaceVariant, maxLines = 1,
+            fontWeight = if (loud) FontWeight.Medium else FontWeight.Normal))
 }
 
 /** The last message, or what a shared novel is called after a book; the unread count or the muted bell at the end. */
@@ -181,7 +186,8 @@ private fun PreviewLine(row: MailboxRowSpec) {
                 shared != null -> {
                     chat.ownPrefix()?.resolve()?.let { PreviewText(it, ink, weighted = false) }
 
-                    Icon(Icons.AutoMirrored.Outlined.MenuBook, null, Modifier.size(NrSize.iconMeta), ink)
+                    NrIcon(NrIconSpec(Icons.AutoMirrored.Outlined.MenuBook, null), Modifier.size(NrSize.iconMeta),
+                        tint = ink)
                     PreviewText(shared, ink)
                 }
                 else -> PreviewText(chat.previewLine().resolveText().messageExcerpt(), ink)
@@ -194,8 +200,8 @@ private fun PreviewLine(row: MailboxRowSpec) {
 
 @Composable
 private fun RowScope.PreviewText(text: String, ink: Color, weighted: Boolean = true) {
-    Text(text, if (weighted) Modifier.weight(1f, fill = false) else Modifier, ink, maxLines = 1,
-        overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+    NrText(NrTextRole.Secondary, text, if (weighted) Modifier.weight(1f, fill = false) else Modifier,
+        NrTextOptions(color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis))
 }
 
 /** A request shows a dot; a conversation its count, in the accent or grey with a crossed bell when muted. */
@@ -204,7 +210,8 @@ private fun UnreadMark(row: MailboxRowSpec) {
     val chat = row.chat
     val colors = MaterialTheme.colorScheme
 
-    if (chat.muted) Icon(Icons.Outlined.NotificationsOff, null, Modifier.size(NrSize.iconMeta), colors.onSurfaceVariant)
+    if (chat.muted) NrIcon(NrIconSpec(Icons.Outlined.NotificationsOff, null), Modifier.size(NrSize.iconMeta),
+        tint = colors.onSurfaceVariant)
 
     when {
         chat.unreadCount <= 0 -> Unit
@@ -220,9 +227,9 @@ private fun CountPill(count: Long, muted: Boolean) {
     Box(Modifier.sizeIn(minWidth = NrSize.iconInline, minHeight = NrSize.iconInline).clip(NrShape.pill)
         .background(if (muted) colors.outlineVariant else colors.primary)
         .padding(horizontal = NrSpace.sm - NrSpace.hair), contentAlignment = Alignment.Center) {
-        Text(if (count > MAX_COUNT) "$MAX_COUNT+" else count.toString(), color = if (muted) colors.onSurface
-            else colors.onPrimary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
-            maxLines = 1)
+        NrText(NrTextRole.Meta, if (count > MAX_COUNT) "$MAX_COUNT+" else count.toString(),
+            options = NrTextOptions(color = if (muted) colors.onSurface
+            else colors.onPrimary, fontWeight = FontWeight.Bold, maxLines = 1))
     }
 }
 

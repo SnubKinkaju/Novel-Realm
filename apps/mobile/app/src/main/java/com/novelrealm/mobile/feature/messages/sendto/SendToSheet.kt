@@ -13,21 +13,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.res.stringResource
 import coil3.compose.AsyncImage
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.mobile.core.designsystem.button.NrButton
@@ -39,13 +37,18 @@ import com.novelrealm.mobile.core.designsystem.field.NrSearchEvents
 import com.novelrealm.mobile.core.designsystem.field.NrSearchField
 import com.novelrealm.mobile.core.designsystem.field.NrTextField
 import com.novelrealm.mobile.core.designsystem.field.rememberDraftFieldState
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
-import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheet
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheetSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.network.resolveImageUrl
 import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.feature.messages.bubble.PostShareCard
@@ -90,7 +93,8 @@ private fun SharePreview(card: MessageShareResponse, modifier: Modifier = Modifi
     Row(modifier.fillMaxWidth(), Arrangement.spacedBy(NrSpace.md), Alignment.CenterVertically) {
         Box(Modifier.width(NrSize.iconState + NrSpace.sm).aspectRatio(NrLayout.coverRatio).clip(NrShape.small)
             .background(colors.surfaceVariant), contentAlignment = Alignment.Center) {
-            Icon(Icons.AutoMirrored.Outlined.MenuBook, null, Modifier.size(NrSize.iconInline), colors.onSurfaceVariant)
+            NrIcon(NrIconSpec(Icons.AutoMirrored.Outlined.MenuBook, null), Modifier.size(NrSize.iconInline),
+                tint = colors.onSurfaceVariant)
             card.coverUrl?.let {
                 AsyncImage(resolveImageUrl(it), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
             }
@@ -99,11 +103,12 @@ private fun SharePreview(card: MessageShareResponse, modifier: Modifier = Modifi
     val quotePreview = if (quote == null) null else stringResource(
         com.novelrealm.mobile.R.string.messages_send_quote_preview, quote)
         Column(Modifier.weight(1f)) {
-            Text(quotePreview ?: card.novelTitle, color = colors.onSurface, maxLines = 2,
-                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall,
-                fontStyle = if (quote != null) FontStyle.Italic else null)
-            Text(detail, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodyMedium)
+            NrText(NrTextRole.Item, quotePreview ?: card.novelTitle,
+                options = NrTextOptions(color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    fontStyle = if (quote != null) FontStyle.Italic else null))
+            NrText(NrTextRole.Secondary, detail,
+                options = NrTextOptions(color = colors.onSurfaceVariant, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis))
         }
     }
 }
@@ -137,11 +142,11 @@ private fun SendFooter(state: SendToUiState, onAction: (SendToAction) -> Unit) {
             note.edit(edited)?.let { onAction(SendToAction.Note(it)) }
         }))
 
-        lines.forEach { Text(it, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+        lines.forEach { NrText(NrTextRole.Detail, it, options = NrTextOptions(color = colors.onSurfaceVariant)) }
 
         if (failureLine != null) {
-            Text(failureLine, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.error,
-                style = MaterialTheme.typography.bodySmall)
+            NrText(NrTextRole.Detail, failureLine, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                NrTextOptions(color = colors.error))
         }
 
         NrButton(NrButtonSpec(state.buttonLabel().resolve(), state = status), { onAction(SendToAction.Send) },

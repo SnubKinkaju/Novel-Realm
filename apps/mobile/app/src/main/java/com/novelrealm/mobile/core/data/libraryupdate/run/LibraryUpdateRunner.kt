@@ -13,6 +13,7 @@
 package com.novelrealm.mobile.core.data.libraryupdate.run
 
 import com.novelrealm.mobile.core.data.chapter.Chapter
+import com.novelrealm.mobile.core.data.libraryupdate.progress.ProgressTracker
 import com.novelrealm.mobile.core.data.novel.LibraryNovel
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novelchange.RemoteFetch
@@ -21,7 +22,6 @@ import com.novelrealm.mobile.core.data.novelsource.NovelSite
 import com.novelrealm.mobile.core.data.source.catalogue.NoChaptersException
 import com.novelrealm.mobile.core.data.source.catalogue.Source
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -73,14 +73,15 @@ class LibraryUpdateRunner(private val parts: RunnerParts) {
                 .awaitAll()
         }
 
-        return UpdateReport(loop.updated.toList(), loop.failures.toList())
+        return loop.report()
     }
 
-    private inner class Loop(private val total: Int, private val input: RunnerInput) {
-        val updated = CopyOnWriteArrayList<UpdatedNovel>()
-        val failures = CopyOnWriteArrayList<UpdateFailure>()
-        private val updating = CopyOnWriteArrayList<String>()
-        private val done = AtomicInteger(0)
+    private inner class Loop(total: Int, private val input: RunnerInput) {
+        private val updated = CopyOnWriteArrayList<UpdatedNovel>()
+        private val failures = CopyOnWriteArrayList<UpdateFailure>()
+        private val tracker = ProgressTracker(total, input.progress)
+
+        fun report() = UpdateReport(updated.toList(), failures.toList(), tracker.completed - failures.size)
 
         suspend fun check(queued: Novel) = coroutineScope {
             ensureActive()
@@ -90,12 +91,10 @@ class LibraryUpdateRunner(private val parts: RunnerParts) {
             // Don't continue to update if the novel left the library meanwhile
             val novel = parts.getNovel(queued.id)?.takeIf { it.favorite } ?: return@coroutineScope
 
-            updating.add(novel.title)
-            input.progress.show(updating.toList(), done.get(), total)
+            tracker.start(novel.id, novel.title)
             update(novel)
             ensureActive()
-            updating.remove(novel.title)
-            input.progress.show(updating.toList(), done.incrementAndGet(), total)
+            tracker.finish(novel.id)
         }
 
         private suspend fun update(novel: Novel) {

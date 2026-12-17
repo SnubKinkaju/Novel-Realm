@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -35,6 +34,8 @@ import com.novelrealm.mobile.core.designsystem.editor.NrThumbEvents
 import com.novelrealm.mobile.core.designsystem.editor.NrThumbItem
 import com.novelrealm.mobile.core.designsystem.haptics.NrHaptics
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -110,7 +111,7 @@ private fun AddLook(context: StageContext, haptics: NrHaptics) {
         .semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
         Box(Modifier.size(ADD).alpha(if (full) FAINT else 1f).background(colors.surfaceRaised, NrShape.circle),
             contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.Add, null, tint = colors.ink)
+            NrIcon(NrIconSpec(Icons.Outlined.Add, null), tint = colors.ink)
         }
     }
 }

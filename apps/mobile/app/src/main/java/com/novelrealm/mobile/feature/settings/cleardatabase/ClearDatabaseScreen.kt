@@ -46,8 +46,8 @@ import com.novelrealm.mobile.core.designsystem.frame.NrPhase
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
-import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
-import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.notice.NrToast
+import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 
 @Composable
 internal fun ClearDatabaseScreen(navigation: ClearDatabaseNavigation, modifier: Modifier = Modifier,
@@ -71,9 +71,8 @@ internal fun ClearDatabaseContent(state: ClearDatabaseUiState, onAction: (ClearD
         if (state.items.isNotEmpty()) DeleteButton(state) { onAction(ClearDatabaseAction.ShowConfirmation) }
     })
 
-    val notices = NrNoticeQueue(state.notices) { id, _ -> onAction(ClearDatabaseAction.NoticeShown(id)) }
-
-    NrScreen(frame, NrScreenFeedback(phaseOf(state), notices = notices), modifier) { padding ->
+    NrToast(state.notices) { onAction(ClearDatabaseAction.NoticeShown(it)) }
+    NrScreen(frame, NrScreenFeedback(phaseOf(state)), modifier) { padding ->
         SourceList(state, onAction, padding, Modifier.fillMaxSize())
     }
 
@@ -120,7 +119,7 @@ private fun DeleteButton(state: ClearDatabaseUiState, onDelete: () -> Unit) {
     val status = if (state.selection.isEmpty()) NrButtonStatus.Disabled else NrButtonStatus.Ready
 
     NrButton(NrButtonSpec(stringResource(R.string.common_delete), NrButtonKind.Destructive, status), onDelete,
-        Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg, vertical = NrSpace.sm))
+        Modifier.fillMaxWidth().padding(NrLayout.rowPadding))
 }
 
 // Mihon's visual name: two languages of one site read apart

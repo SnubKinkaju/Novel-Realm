@@ -3,7 +3,6 @@ package com.novelrealm.mobile.feature.messages.reaction
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.novelrealm.client.model.DirectMemberResponse
@@ -12,6 +11,9 @@ import com.novelrealm.client.model.ReactorResponse
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.surface.NrSurface
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceRole
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionCount
 import com.novelrealm.mobile.core.ui.emoji.reaction.ReactionStackPill
 import com.novelrealm.mobile.core.ui.emoji.reaction.StackStyle
@@ -39,8 +41,8 @@ internal fun MessageReactionPill(counts: List<ReactionCount>, onOpen: () -> Unit
     val colors = MaterialTheme.colorScheme
     val total = counts.sumOf { it.count }
 
-    Surface(modifier, NrShape.pill, colors.surfaceContainerHigh,
-        border = BorderStroke(NrLayout.focusStroke, colors.background)) {
+    NrSurface(NrSurfaceSpec(NrSurfaceRole.Raised, NrShape.pill,
+        border = BorderStroke(NrLayout.focusStroke, colors.background)), modifier) {
         ReactionStackPill(counts, StackStyle(colors.onSurface, colors.surfaceContainerHigh,
             showCount = total > topReactions(counts).size), { onOpen() }, Modifier.height(NrSpace.xxl))
     }

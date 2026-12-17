@@ -23,12 +23,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.field.NrPillSearchField
 import com.novelrealm.mobile.core.designsystem.field.NrPillSearchSpec
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.sheet.PartialSheet
+import com.novelrealm.mobile.core.designsystem.spacing.NrEmojiGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
@@ -38,11 +38,11 @@ import com.novelrealm.mobile.core.ui.emoji.palette.ReactionTarget
 import kotlinx.coroutines.launch
 
 private const val HANDLE_ALPHA = 0.4f
-private val HandleWidth = 32.dp
-private val HandleHeight = 4.dp
+private val HandleWidth = NrSpace.section
+private val HandleHeight = NrSpace.xs
 
 /** On a tablet the sheet is a dialog, which would otherwise take the whole height of the screen. */
-private val PickerMaxHeight = 720.dp
+private val PickerMaxHeight = NrEmojiGeometry.pickerHeight
 
 /**
  * The full emoji picker, the same for the paragraphs, the comments and the messages: a sheet that opens at half the

@@ -37,10 +37,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
+import com.novelrealm.mobile.core.designsystem.menu.MenuGeometry
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuPanel
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuRow
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
@@ -61,10 +61,6 @@ private const val COVER_WAIT_MILLIS = 250L
 
 /** The menu unfolds from the middle of its edge nearest the element. */
 private const val MENU_PIVOT_X = 0.5f
-
-/** The widths of the menu, those of the comment's long-press menu. */
-private val MenuMinWidth = 192.dp
-private val MenuMaxWidth = 288.dp
 
 internal data class LiftSceneSpec(
     val state: NrLiftState,
@@ -208,7 +204,8 @@ private fun NrAppearance.LiftActions(spec: LiftSceneSpec, below: Boolean) {
     }
 
     NrMenuPanel(origin = TransformOrigin(MENU_PIVOT_X, if (below) 0f else 1f)) {
-        Column(Modifier.widthIn(MenuMinWidth, MenuMaxWidth).semantics { paneTitle = spec.menu.title }
+        Column(Modifier.widthIn(MenuGeometry.previewMinWidth, MenuGeometry.previewMaxWidth)
+            .semantics { paneTitle = spec.menu.title }
             .padding(vertical = NrSpace.xs)) {
             actions.forEachIndexed { index, action ->
                 NrMenuRow(action, state::pick, Modifier.onGloballyPositioned { rows[index] = it.boundsInWindow() },

@@ -29,23 +29,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
-import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
-import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
-import com.novelrealm.mobile.core.designsystem.refresh.PullRefresh
-import com.novelrealm.mobile.core.designsystem.refresh.PullRefreshSpec
 import com.novelrealm.mobile.core.designsystem.hidingheader.NrHidingBarState
 import com.novelrealm.mobile.core.designsystem.hidingheader.NrHidingHeaderState
 import com.novelrealm.mobile.core.designsystem.hidingheader.nrHidingHeader
 import com.novelrealm.mobile.core.designsystem.hidingheader.rememberNrHidingHeaderState
+import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
+import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
+import com.novelrealm.mobile.core.designsystem.refresh.PullRefresh
+import com.novelrealm.mobile.core.designsystem.refresh.PullRefreshSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
 import com.novelrealm.mobile.feature.socialfeed.chrome.Arrivals
@@ -60,10 +59,10 @@ import com.novelrealm.mobile.feature.socialfeed.menu.PostMenuSheet
 import com.novelrealm.mobile.feature.socialfeed.menu.ReportSheet
 import com.novelrealm.mobile.feature.socialfeed.menu.rememberPostSharing
 import com.novelrealm.mobile.feature.socialfeed.states.FeedElsewhere
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 private const val REFRESH_INTERVAL_MS = 30_000L
 
@@ -170,7 +169,7 @@ private fun FeedFrame(tabs: FeedTabs, navigation: FeedNavigation, merge: (Int) -
     val model = tabs.models[page]
     val density = LocalDensity.current
     var notice by remember { mutableIntStateOf(0) }
-    val rise by animateDpAsState(with(density) { if (notice > 0) notice.toDp() + NrSpace.sm else 0.dp },
+    val rise by animateDpAsState(with(density) { if (notice > 0) notice.toDp() + NrSpace.sm else NrSpace.none },
         tween(Duration.normal), label = "publish rise")
     val shown = { with(density) { FeedHeaderHeight + header.offset.toDp() } }
     val pill = Modifier.offset { IntOffset(0, (shown() + NrSpace.md).roundToPx()) }

@@ -8,7 +8,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.GifBox
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
@@ -24,6 +23,7 @@ import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
@@ -39,8 +39,8 @@ fun ComposerContextBar(content: ComposerContextContent, onCancel: () -> Unit, mo
         Column(Modifier.weight(1f).padding(horizontal = NrSpace.sm)) {
             NrText(NrTextRole.Label, content.title)
             content.snippet?.takeIf(String::isNotBlank)?.let {
-                Text(it, color = owner.colors.inkMuted, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis)
+                NrText(NrTextRole.Inherit, it, options = NrTextOptions(color = owner.colors.inkMuted, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis))
             }
         }
 

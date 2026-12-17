@@ -1,7 +1,6 @@
 package com.novelrealm.mobile.core.ui.person
 
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -10,12 +9,13 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSize
 import com.novelrealm.mobile.core.designsystem.avatar.NrOverlapSpec
 import com.novelrealm.mobile.core.designsystem.avatar.NrOverlapStack
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.text.styledStringResource
@@ -34,12 +34,12 @@ sealed interface PersonReason {
 }
 
 private const val SHOWN = 3
-private val CoverSize = DpSize(12.dp, 17.dp)
-private val CoverOverlap = 4.dp
-private val CoverCorner = RoundedCornerShape(2.dp)
-private val MiniFace = 16.dp
-private val MiniFaceOverlap = 6.dp
-private val FaceOverlap = 8.dp
+private val CoverSize = DpSize(NrSpace.md, NrSocialGeometry.coverHeight)
+private val CoverOverlap = NrSpace.xs
+private val CoverCorner = NrShape.fine
+private val MiniFace = NrSpace.lg
+private val MiniFaceOverlap = NrSocialGeometry.lineGap
+private val FaceOverlap = NrSpace.sm
 
 internal fun PersonReason.text(): UiText = when (this) {
     is PersonReason.SharedNovels -> {

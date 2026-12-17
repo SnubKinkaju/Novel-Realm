@@ -9,17 +9,17 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryViewModel.kt
 // (markReadSelection, removeMangas, setMangaCategories, getCategoryIds and openChangeCategoryDialog).
-// Modified for Novel Realm: manga renamed novel; a removal keeps when each novel entered the library, so that Undo
-// puts it back as it was, with no dialog first; the downloads deleted only when the member answers the notice that
-// follows, in place of the dialog's box.
+// Modified for Novel Realm to share chapter selection with the novel page.
 package com.novelrealm.mobile.feature.library.selection
 
 import com.novelrealm.mobile.core.data.category.Category
 import com.novelrealm.mobile.core.data.cover.removeCovers
+import com.novelrealm.mobile.core.data.download.listing.targets
 import com.novelrealm.mobile.core.data.library.shelf.LibraryShelfRepository
 import com.novelrealm.mobile.core.preference.checkbox.CheckboxChoice
+import com.novelrealm.mobile.core.ui.download.DownloadAmount
 import com.novelrealm.mobile.feature.library.pipeline.LibraryItem
-import kotlin.time.Instant
+import kotlinx.coroutines.withContext
 
 /** What a selection of the library changes, each through the interactor Mihon calls. */
 class LibraryBatchEdits(private val repository: LibraryShelfRepository) {
@@ -28,28 +28,25 @@ class LibraryBatchEdits(private val repository: LibraryShelfRepository) {
         repository.setRead(novelIds, read)
     }
 
-    /**
-     * Takes [items] out of the library and deletes the covers kept of them, as Mihon's removeMangas does, and returns
-     * when each had entered it, for Undo to give back.
-     */
-    suspend fun remove(items: List<LibraryItem>): Map<Long, Instant?> {
-        val dates = items.associate { it.id to it.libraryNovel.novel.favoriteAt }
+    suspend fun download(items: List<LibraryItem>, amount: DownloadAmount) = withContext(repository.computation) {
+        val downloads = repository.downloads
 
-        repository.setFavoriteDates(dates.mapValues { null })
-        items.forEach { it.libraryNovel.novel.removeCovers(repository.coverCache) }
+        items.forEach { item ->
+            val novel = item.libraryNovel.novel
+            val chapters = repository.chaptersInReadingOrder(novel.id)
+            val targets = amount.targets(chapters, downloads.statesOf(novel, chapters).keys)
 
-        return dates
+            if (targets.isNotEmpty()) downloads.download(novel, targets)
+        }
     }
 
-    /** Whether one of [items] has chapters downloaded, which the member may delete once it left the library. */
-    fun hasDownloads(items: List<LibraryItem>): Boolean = items.any { it.downloadCount > 0 }
+    suspend fun remove(items: List<LibraryItem>) {
+        repository.setFavoriteDates(items.associate { it.id to null })
+        items.forEach { it.libraryNovel.novel.removeCovers(repository.coverCache) }
+    }
 
     suspend fun deleteDownloads(items: List<LibraryItem>) {
         items.forEach { repository.downloads.deleteNovel(it.libraryNovel.novel) }
-    }
-
-    suspend fun restore(dates: Map<Long, Instant?>) {
-        repository.setFavoriteDates(dates)
     }
 
     /** Adds the novels to [addCategories] and takes them out of [removeCategories], their other categories kept. */

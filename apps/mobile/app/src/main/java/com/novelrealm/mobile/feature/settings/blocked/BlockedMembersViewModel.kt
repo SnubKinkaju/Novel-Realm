@@ -6,7 +6,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.MemberSummaryResponse
 import com.novelrealm.mobile.core.data.account.MemberCommand
-import com.novelrealm.mobile.core.data.account.MemberNotice
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.ui.noticequeue.MemberFeedback
@@ -18,14 +17,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/**
- * The list of the blocked members. « Débloquer » takes the row away at once, without a confirmation, and its
- * « Annuler » blocks the member again; the changes reach the server one after the other, in the order of the taps.
- */
+/** Unblocks members in tap order and restores a row if its request fails. */
 class BlockedMembersViewModel(private val relationships: RelationshipRepository) : ViewModel() {
     private val state = MutableStateFlow(BlockedMembersUiState())
     val uiState: StateFlow<BlockedMembersUiState> = state.asStateFlow()
-    private val unblocked = mutableMapOf<String, Unblocked>()
     private var changes: Job? = null
 
     fun onAction(action: BlockedMembersAction) {
@@ -33,7 +28,9 @@ class BlockedMembersViewModel(private val relationships: RelationshipRepository)
             BlockedMembersAction.More -> state.value.cursor?.takeUnless { state.value.loading }?.let(::load)
             BlockedMembersAction.Load -> load(null)
             is BlockedMembersAction.Unblock -> unblock(action.member)
-            is BlockedMembersAction.NoticeHandled -> resolve(action)
+            is BlockedMembersAction.NoticeHandled -> state.update { current ->
+                current.copy(notices = current.notices.filterNot { it.id == action.id })
+            }
         }
     }
 
@@ -56,53 +53,27 @@ class BlockedMembersViewModel(private val relationships: RelationshipRepository)
 
         if (index < 0) return
 
-        val notice = MemberNotice(MemberFeedback.Unblocked(member.pseudo), member.id, MemberCommand.Block)
-        unblocked[notice.id] = Unblocked(member, index)
-        state.update { it.copy(members = it.members - member, notices = it.notices + notice) }
-        send(member.id, MemberCommand.Unblock) {
-            restore(notice.id)
-            unblocked.remove(notice.id)
-            state.update { it.copy(notices = it.notices - notice) }
-        }
-    }
+        state.update { it.copy(members = it.members - member) }
 
-    private fun resolve(action: BlockedMembersAction.NoticeHandled) {
-        val notice = state.value.notices.firstOrNull { it.id == action.id } ?: return
-        state.update { it.copy(notices = it.notices - notice) }
-
-        if (action.undo && unblocked.containsKey(notice.id)) {
-            restore(notice.id)
-            send(unblocked.getValue(notice.id).member.id, MemberCommand.Block) {}
-        }
-
-        unblocked.remove(notice.id)
-    }
-
-    private fun restore(noticeId: String) {
-        val (member, index) = unblocked[noticeId] ?: return
-
-        state.update { current ->
-            val members = current.members.filterNot { it.id == member.id }.toMutableList()
-            members.add(index.coerceAtMost(members.size), member)
-            current.copy(members = members)
-        }
-    }
-
-    private fun send(memberId: Long, command: MemberCommand, undone: () -> Unit) {
         val previous = changes
         changes = viewModelScope.launch {
             previous?.join()
 
-            val result = relationships.change(memberId, command)
+            val result = relationships.change(member.id, MemberCommand.Unblock)
 
-            if (result is ApiResult.Error) {
-                undone()
-                state.update { it.copy(notices = it.notices + MemberNotice(MemberFeedback.Failure(result))) }
-            }
+            if (result is ApiResult.Error) restore(member, index, result)
         }
     }
 
-    private data class Unblocked(val member: MemberSummaryResponse, val index: Int)
+    private fun restore(member: MemberSummaryResponse, index: Int, error: ApiResult.Error) {
+        val notice = MemberFeedback(error)
+
+        state.update { current ->
+            val members = current.members.filterNot { it.id == member.id }.toMutableList()
+            members.add(index.coerceAtMost(members.size), member)
+            current.copy(members = members, notices = current.notices + notice)
+        }
+    }
 
     companion object {
         val Factory = viewModelFactory {

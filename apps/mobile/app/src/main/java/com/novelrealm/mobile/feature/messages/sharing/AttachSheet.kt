@@ -6,13 +6,14 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.outlined.GifBox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.MessageKind
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.row.NrListRow
 import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheet
@@ -39,6 +40,7 @@ internal fun AttachSheet(gifs: Boolean, onPick: (MessageKind?) -> Unit, onDismis
 @Composable
 private fun AttachRow(title: String, icon: ImageVector, onClick: () -> Unit) {
     NrListRow(NrRowSpec(title, onClick = onClick), leading = {
-        Icon(icon, null, Modifier.size(NrSize.iconAction), MaterialTheme.colorScheme.onSurfaceVariant)
+        NrIcon(NrIconSpec(icon, null), Modifier.size(NrSize.iconAction),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant)
     })
 }

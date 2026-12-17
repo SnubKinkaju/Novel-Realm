@@ -7,6 +7,4 @@ internal sealed interface WebViewAction {
     data class PageChecked(val challenge: Boolean) : WebViewAction
 
     data object ClearCookies : WebViewAction
-
-    data class NoticeShown(val id: String) : WebViewAction
 }

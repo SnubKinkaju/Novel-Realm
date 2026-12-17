@@ -13,14 +13,10 @@
 // of the rich text editor, which the app does not have.
 package com.novelrealm.mobile.feature.novel.notes
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -34,19 +30,21 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
+import com.novelrealm.mobile.core.designsystem.field.NrInlineField
+import com.novelrealm.mobile.core.designsystem.field.NrInlineFieldSpec
+import com.novelrealm.mobile.core.designsystem.field.NrInlineKind
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
-import kotlin.time.Duration.Companion.milliseconds
 
 private val TYPING_PAUSE = 250.milliseconds
 
@@ -74,8 +72,6 @@ private fun NotesField(initial: String, onUpdate: (String) -> Unit, modifier: Mo
     var text by rememberSaveable { mutableStateOf(initial) }
     val latest by rememberUpdatedState(onUpdate)
     val focus = remember { FocusRequester() }
-    val colors = MaterialTheme.colorScheme
-    val style = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface)
 
     LaunchedEffect(Unit) {
         focus.requestFocus()
@@ -84,13 +80,8 @@ private fun NotesField(initial: String, onUpdate: (String) -> Unit, modifier: Mo
 
     DisposableEffect(Unit) { onDispose { latest(text) } }
 
-    BasicTextField(text, { text = it }, modifier.fillMaxSize().padding(NrSpace.lg).focusRequester(focus),
-        textStyle = style, cursorBrush = SolidColor(colors.primary),
-        decorationBox = { inner ->
-            Box {
-                if (text.isEmpty()) Text(stringResource(R.string.novel_notes_placeholder), style = style,
-                    color = colors.outline)
-                inner()
-            }
-        })
+    val hint = stringResource(R.string.novel_notes_placeholder)
+
+    NrInlineField(text, { text = it }, NrInlineFieldSpec(hint, NrInlineKind.Notes),
+        modifier.fillMaxSize().padding(NrSpace.lg).focusRequester(focus))
 }

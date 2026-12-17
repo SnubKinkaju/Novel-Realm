@@ -20,31 +20,23 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.novelrealm.mobile.core.preference.reader.ReaderSettings
-import com.novelrealm.mobile.core.preference.reader.ReaderFont
-import com.novelrealm.mobile.core.preference.reader.ReaderTheme
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.color.NrPaper
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
+import com.novelrealm.mobile.core.designsystem.spacing.NrReadingGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.AccentPalette
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.core.preference.reader.ReaderFont
+import com.novelrealm.mobile.core.preference.reader.ReaderSettings
+import com.novelrealm.mobile.core.preference.reader.ReaderTheme
 import com.novelrealm.mobile.core.ui.readertext.readerTextStyle
-
-private val LightBackground = Color(0xFFFDFDFD)
-private val LightText = Color(0xFF1A1A1E)
-private val SepiaBackground = Color(0xFFF4ECD8)
-private val SepiaText = Color(0xFF433422)
-private val DarkBackground = Color(0xFF17171B)
-private val DarkText = Color(0xFFD6D6DB)
-private val OledBackground = Color(0xFF000000)
-private val OledText = Color(0xFFBFBFC6)
 
 private val PreviewShape = NrShape.large
 private const val PREVIEW_CHAPTER_NUMBER = 12
@@ -65,10 +57,10 @@ data class ReaderStyle(
 
 /** The page and text colours of a reading theme, whatever the theme of the app. */
 fun readerColors(theme: ReaderTheme): Pair<Color, Color> = when (theme) {
-    ReaderTheme.LIGHT -> LightBackground to LightText
-    ReaderTheme.SEPIA -> SepiaBackground to SepiaText
-    ReaderTheme.DARK -> DarkBackground to DarkText
-    ReaderTheme.OLED -> OledBackground to OledText
+    ReaderTheme.LIGHT -> NrPaper.Light.background to NrPaper.Light.ink
+    ReaderTheme.SEPIA -> NrPaper.Sepia.background to NrPaper.Sepia.ink
+    ReaderTheme.DARK -> NrPaper.Dark.background to NrPaper.Dark.ink
+    ReaderTheme.OLED -> NrPaper.Oled.background to NrPaper.Oled.ink
 }
 
 @StringRes
@@ -103,7 +95,7 @@ fun rememberReaderStyle(prefs: ReaderSettings, appearance: NrAppearance = materi
         foreground = foreground,
         textStyle = readerTextStyle(MaterialTheme.typography.bodyLarge, prefs.type),
         paragraphSpacing = paragraphSpacing,
-        horizontalPadding = prefs.margin.dp,
+        horizontalPadding = NrReadingGeometry.pageMargin(prefs.margin),
     )
 }
 

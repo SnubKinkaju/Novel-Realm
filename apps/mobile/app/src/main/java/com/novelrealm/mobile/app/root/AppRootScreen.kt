@@ -6,8 +6,6 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
@@ -34,6 +32,10 @@ import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.motion.systemMotion
 import com.novelrealm.mobile.core.designsystem.seedtheme.knowImageSeed
 import com.novelrealm.mobile.core.designsystem.seedtheme.rememberImageSeed
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.surface.NrSurface
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceRole
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
 import com.novelrealm.mobile.core.designsystem.theme.AccentPalette
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
@@ -77,7 +79,7 @@ fun AppRootScreen(
         palette.copy(seed = seed))
 
     NovelRealmTheme(appearance) {
-        Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        NrSurface(NrSurfaceSpec(NrSurfaceRole.Canvas, NrShape.none), modifier.fillMaxSize()) {
             SessionNavigation(uiState.isSignedIn, uiState.accountId, signedOut = {
                 AppStatePanel(immersive = false) {
                     NrScreen(NrFrame.Detail()) { padding -> AuthScreen(Modifier.padding(padding)) }

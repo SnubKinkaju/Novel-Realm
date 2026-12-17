@@ -6,8 +6,6 @@ import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,7 +17,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.UserResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.ImageKind
@@ -31,6 +28,9 @@ import com.novelrealm.mobile.core.designsystem.menu.NrMenu
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.network.resolveImageUrl
 import com.novelrealm.mobile.core.ui.imagecrop.CROPPED_IMAGE_TYPE
 import com.novelrealm.mobile.core.ui.imagecrop.CropTarget
@@ -70,8 +70,8 @@ internal fun ProfileImageHeader(user: UserResponse, state: EditProfileUiState, a
     val pseudo = state.draft.pseudo.trim().ifBlank { user.pseudo }
     val pictures = ProfileHeader(pseudo, state.shownImage(ImageKind.BANNER), state.shownImage(ImageKind.AVATAR))
     ProfileHero(pictures, style) {
-        Text(pseudo, Modifier.padding(horizontal = NrSpace.lg), style = MaterialTheme.typography.headlineMedium,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        NrText(NrTextRole.Headline, pseudo, Modifier.padding(horizontal = NrSpace.lg),
+            NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis))
     }
 }
 
@@ -113,7 +113,7 @@ private fun cropTarget(kind: ImageKind): CropTarget = when (kind) {
     ImageKind.AVATAR -> CropTarget(1f, circle = true, outputWidth = AVATAR_OUTPUT_SIDE)
     ImageKind.BANNER -> {
         val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-        CropTarget(width / profileBannerHeight(0.dp), circle = false, outputWidth = BANNER_OUTPUT_WIDTH)
+        CropTarget(width / profileBannerHeight(NrSpace.none), circle = false, outputWidth = BANNER_OUTPUT_WIDTH)
     }
 }
 

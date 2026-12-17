@@ -20,23 +20,26 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Checkbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.state.ToggleableState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
-import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
+import com.novelrealm.mobile.core.designsystem.choice.NrCheckRow
+import com.novelrealm.mobile.core.designsystem.choice.NrChoiceRow
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
+import com.novelrealm.mobile.core.designsystem.preference.CheckboxPreferenceWidget
+import com.novelrealm.mobile.core.designsystem.preference.InfoWidget
+import com.novelrealm.mobile.core.designsystem.preference.PreferenceGroupHeader
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preference.SwitchPreferenceWidget
 import com.novelrealm.mobile.core.designsystem.preference.TogglePreference
-import com.novelrealm.mobile.core.designsystem.row.NrListRow
-import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.core.designsystem.scroll.VerticalFastScroller
@@ -53,12 +56,8 @@ fun LanguageFilterScreen(navigation: LanguageFilterNavigation, modifier: Modifie
     Scaffold(modifier, bars = ScaffoldBars(topBar = { scroll ->
         AppBar(title, options = AppBarOptions(navigateUp = navigation.onBack, scrollBehavior = scroll))
     })) { padding ->
-        when {
-            state.isLoading -> LoadingScreen(Modifier.padding(padding))
-            state.isEmpty -> EmptyScreen(stringResource(if (state.sources) R.string.explore_sources_empty
-                else R.string.explore_extensions_empty), Modifier.padding(padding))
-            else -> LanguageList(state, padding, viewModel::onAction)
-        }
+        if (state.isLoading) LoadingScreen(Modifier.padding(padding))
+        else LanguageList(state, padding, viewModel::onAction)
     }
 }
 
@@ -69,6 +68,12 @@ private fun LanguageList(state: LanguageFilterUiState, padding: PaddingValues,
     val list = rememberLazyListState()
     val content = @Composable {
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = padding) {
+            browseOptions(state, onAction)
+
+            if (state.groups.isNotEmpty()) {
+                item { PreferenceGroupHeader(stringResource(R.string.explore_languages_description)) }
+            }
+
             state.groups.forEach { languageGroup(it, onAction) }
         }
     }
@@ -80,6 +85,31 @@ private fun LanguageList(state: LanguageFilterUiState, padding: PaddingValues,
     }
 }
 
+private fun LazyListScope.browseOptions(state: LanguageFilterUiState, onAction: (LanguageFilterAction) -> Unit) {
+    if (state.sources) {
+        item {
+            SwitchPreferenceWidget(TogglePreference(stringResource(R.string.explore_hide_library_label),
+                state.hideInLibraryItems, PreferenceOptions(stringResource(R.string.explore_hide_library_summary))),
+                { onAction(LanguageFilterAction.ToggleHideInLibrary) })
+        }
+    }
+
+    item { PreferenceGroupHeader(stringResource(R.string.explore_content_header)) }
+
+    items(ContentRating.entries, key = { "rating-$it" }) { rating ->
+        val label = when (rating) {
+            ContentRating.SAFE -> R.string.explore_safe_label
+            ContentRating.MIXED -> R.string.explore_mixed_label
+            ContentRating.ADULT -> R.string.explore_adult_label
+        }
+
+        CheckboxPreferenceWidget(stringResource(label), rating !in state.hiddenRatings,
+            onCheckedChange = { onAction(LanguageFilterAction.ToggleRating(rating)) })
+    }
+
+    item { InfoWidget(stringResource(R.string.explore_content_summary)) }
+}
+
 private fun LazyListScope.languageGroup(group: LanguageGroup, onAction: (LanguageFilterAction) -> Unit) {
     item(key = group.language, contentType = "language") {
         SwitchPreferenceWidget(TogglePreference(sourceLanguageName(group.language), group.enabled, PreferenceOptions()),
@@ -89,11 +119,8 @@ private fun LazyListScope.languageGroup(group: LanguageGroup, onAction: (Languag
     items(group.sources, key = { "source-${it.source.id}" }, contentType = { "source" }) { row ->
         val source = row.source
 
-        NrListRow(NrRowSpec(source.name, onClick = { onAction(LanguageFilterAction.ToggleSource(source.id)) }),
-            Modifier.animateItem(),
-            leading = { SourceIcon(source.name, source.icon) },
-        ) {
-            Checkbox(checked = row.shown, onCheckedChange = null)
-        }
+        NrCheckRow(NrChoiceRow(source.name, leading = { SourceIcon(source.name, source.icon) }),
+            ToggleableState(row.shown), { onAction(LanguageFilterAction.ToggleSource(source.id)) },
+            Modifier.animateItem())
     }
 }

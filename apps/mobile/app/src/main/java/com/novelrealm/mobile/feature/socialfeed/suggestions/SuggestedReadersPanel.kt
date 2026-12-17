@@ -13,9 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PersonSearch
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -28,12 +26,16 @@ import com.novelrealm.mobile.core.data.readersearch.SuggestedReaders
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.core.ui.noticequeue.memberNotice
-import com.novelrealm.mobile.core.ui.noticequeue.memberNotices
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.ui.noticequeue.memberErrors
 import com.novelrealm.mobile.core.ui.person.PersonCarousel
 import com.novelrealm.mobile.core.ui.person.SuggestionEvents
 import com.novelrealm.mobile.core.ui.person.SuggestionsSection
@@ -60,7 +62,6 @@ internal fun FollowingFeedPanel(links: SuggestionLinks, community: () -> Unit, m
         factory = SuggestedReadersViewModel.factory(SECTION))) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val send = viewModel::onAction
-    val notices = state.notices.map { memberNotice(it.id, it.message, it.row != null) }
 
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = NrSpace.section)) {
@@ -72,7 +73,7 @@ internal fun FollowingFeedPanel(links: SuggestionLinks, community: () -> Unit, m
             }
         }
 
-        NrSnackbarHost(memberNotices(notices) { id, undo -> send(SuggestedReadersAction.NoticeHandled(id, undo)) },
+        NrSnackbarHost(memberErrors(state.notices) { id -> send(SuggestedReadersAction.NoticeHandled(id)) },
             Modifier.align(Alignment.BottomCenter))
     }
 }
@@ -83,10 +84,11 @@ private fun FollowingIntro(community: () -> Unit) {
 
     Column(Modifier.fillMaxWidth().padding(horizontal = NrSpace.xxl),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(NrSpace.xs)) {
-        Icon(Icons.Outlined.PersonSearch, null, Modifier.size(NrSize.iconState), tint = colors.onSurfaceVariant)
-        Text(stringResource(com.novelrealm.mobile.R.string.feed_following_empty_message),
+        NrIcon(NrIconSpec(Icons.Outlined.PersonSearch, null), Modifier.size(NrSize.iconState),
+            tint = colors.onSurfaceVariant)
+        NrText(NrTextRole.Secondary, stringResource(com.novelrealm.mobile.R.string.feed_following_empty_message),
             Modifier.padding(top = NrSpace.sm),
-            style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+            NrTextOptions(color = colors.onSurfaceVariant, textAlign = TextAlign.Center))
         NrButton(NrButtonSpec(
             stringResource(com.novelrealm.mobile.R.string.feed_view_community_label), NrButtonKind.Text,
         ), community)

@@ -14,9 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BrokenImage
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,16 +32,21 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.CardRatio
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonBlock
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.designsystem.theme.post
 import com.novelrealm.mobile.core.designsystem.theme.postFocus
@@ -77,15 +80,16 @@ private fun PostText(text: String, focused: Boolean, modifier: Modifier = Modifi
     val colors = materialAppearance().colors
 
     Column(modifier) {
-        Text(text, color = colors.ink, style = if (focused) type.postFocus else type.post,
-            maxLines = if (expanded) Int.MAX_VALUE else MAX_LINES, overflow = TextOverflow.Ellipsis,
-            onTextLayout = { overflows = it.hasVisualOverflow })
+        NrText(NrTextRole.Inherit, text,
+            options = NrTextOptions(color = colors.ink, style = if (focused) type.postFocus else type.post,
+                maxLines = if (expanded) Int.MAX_VALUE else MAX_LINES, overflow = TextOverflow.Ellipsis,
+                onTextLayout = { overflows = it.hasVisualOverflow }))
 
         if (overflows && !expanded) {
-            Text(stringResource(R.string.ui_post_show_more_label),
+            NrText(NrTextRole.Post, stringResource(R.string.ui_post_show_more_label),
                 Modifier.padding(top = NrSpace.hair).clip(NrShape.small)
                     .clickable(onClickLabel = stringResource(R.string.ui_post_expand_description)) { expanded = true },
-                colors.accentInk, style = type.post)
+                NrTextOptions(color = colors.accentInk))
         }
     }
 }
@@ -117,7 +121,8 @@ private fun PostCard(post: SocialPostResponse, events: ArticleEvents, focused: B
         when (val print = printed) {
             CardPrint.Printing -> NrSkeletonBlock(box)
             CardPrint.Failed -> Box(box.background(colors.surfaceSubtle), Alignment.Center) {
-                Icon(Icons.Outlined.BrokenImage, stringResource(R.string.ui_card_unavailable_description),
+                NrIcon(NrIconSpec(Icons.Outlined.BrokenImage,
+                        stringResource(R.string.ui_card_unavailable_description)),
                     Modifier.size(NrSize.iconAction))
             }
             is CardPrint.Printed -> Image(print.image, "« $quoted »", box, contentScale = ContentScale.Crop)
@@ -140,8 +145,8 @@ fun cardRatio(ratio: CardRatio?): Float = when (ratio) {
 
 private const val MAX_LINES = 8
 private const val MAX_CARD_PX = 1080
-private val MAX_CARD: Dp = 340.dp
-private val MAX_FOCUSED_CARD: Dp = 560.dp
+private val MAX_CARD: Dp = NrSocialGeometry.previewWidth
+private val MAX_FOCUSED_CARD: Dp = NrSocialGeometry.focusedWidth
 
 /** The ratio of La Forge's default card, 4:5. */
 internal const val CARD_RATIO = 4f / 5f

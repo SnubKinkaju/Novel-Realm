@@ -14,9 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,21 +32,26 @@ import androidx.compose.ui.unit.Dp
 import com.novelrealm.client.model.MemberAction
 import com.novelrealm.client.model.MemberAudience
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.account.MemberCommand
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Curve
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
+import com.novelrealm.mobile.core.ui.profilecard.ProfileHeader as HeroPictures
 import com.novelrealm.mobile.core.ui.profilecard.ProfileHero
 import com.novelrealm.mobile.core.ui.profilecard.ProfileHeroStyle
 import com.novelrealm.mobile.core.ui.profilecard.ProfilePhotoViewer
+import com.novelrealm.mobile.feature.profile.overview.ProfileAction
 import com.novelrealm.mobile.feature.profile.overview.ProfileNavigation
 import com.novelrealm.mobile.feature.profile.overview.ProfileUiState
 import com.novelrealm.mobile.feature.profile.overview.memberSinceLabel
 import com.novelrealm.mobile.feature.profile.similar.ProfileSimilarArgs
 import com.novelrealm.mobile.feature.profile.similar.ProfileSimilarPanel
 import java.time.ZoneId
-import com.novelrealm.mobile.core.ui.profilecard.ProfileHeader as HeroPictures
 
 private const val BIO_ALPHA = 0.78f
 private const val BIO_LINES = 3
@@ -56,9 +59,8 @@ private const val BIO_LINES = 3
 /** What the header's controls do: [onPublications] shows the tab of the member's publications. */
 internal data class ProfileHeaderActions(
     val navigation: ProfileNavigation,
-    val change: (MemberCommand) -> Unit,
     val onPublications: () -> Unit,
-    val closeSimilar: () -> Unit = {},
+    val onAction: (ProfileAction) -> Unit,
 )
 
 /** [topInset] is the status bar the banner grows under; [scrolled] how far the header has scrolled away. */
@@ -79,9 +81,8 @@ internal fun ProfileHeader(state: ProfileUiState, actions: ProfileHeaderActions,
         avatarBadge = badge, actions = { ProfileButtons(state, actions, tinted) })
 
     ProfileHero(HeroPictures(member.pseudo, profile.bannerUrl, member.avatarUrl), style) {
-        Text(member.pseudo, Modifier.padding(horizontal = NrSpace.lg).semantics { heading() },
-            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1,
-            overflow = TextOverflow.Ellipsis)
+        NrText(NrTextRole.Subhead, member.pseudo, Modifier.padding(horizontal = NrSpace.lg).semantics { heading() },
+            NrTextOptions(fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis))
         member.bio?.takeIf { it.isNotBlank() && readable }?.let { ProfileBio(it) }
         memberSinceLabel(profile.memberSince, ZoneId.systemDefault(), LocalConfiguration.current.locales[0])?.let {
             MemberSince(it)
@@ -96,7 +97,7 @@ internal fun ProfileHeader(state: ProfileUiState, actions: ProfileHeaderActions,
         AnimatedVisibility(state.similar && !state.owner && !state.preview,
             enter = expandVertically(tween(Duration.enter, easing = Curve.standard)),
             exit = shrinkVertically(tween(Duration.exit, easing = Curve.standard))) {
-            ProfileSimilarPanel(ProfileSimilarArgs(member.id, actions.navigation, actions.closeSimilar))
+            ProfileSimilarPanel(ProfileSimilarArgs(member.id, actions.navigation, actions.onAction))
         }
 
         Spacer(Modifier.height(NrSpace.lg))
@@ -111,12 +112,11 @@ internal fun ProfileHeader(state: ProfileUiState, actions: ProfileHeaderActions,
 private fun ProfileBio(bio: String) {
     var expanded by rememberSaveable(bio) { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
-    Text(bio, Modifier.padding(start = NrSpace.lg, top = NrSpace.md, end = NrSpace.lg)
+    NrText(NrTextRole.Secondary, bio, Modifier.padding(start = NrSpace.lg, top = NrSpace.md, end = NrSpace.lg)
         .clickable(onClickLabel = stringResource(if (expanded) R.string.profile_collapse_bio_label
             else R.string.profile_expand_bio_label)) { expanded = !expanded },
-        color = colors.onBackground.copy(alpha = BIO_ALPHA),
-        overflow = TextOverflow.Ellipsis, maxLines = if (expanded) Int.MAX_VALUE else BIO_LINES,
-        style = MaterialTheme.typography.bodyMedium)
+        NrTextOptions(color = colors.onBackground.copy(alpha = BIO_ALPHA),
+            overflow = TextOverflow.Ellipsis, maxLines = if (expanded) Int.MAX_VALUE else BIO_LINES))
 }
 
 /** The join date as X writes it: one quiet line with a calendar, above the counters. */
@@ -126,9 +126,9 @@ private fun MemberSince(month: String) {
 
     Row(Modifier.padding(start = NrSpace.lg, top = NrSpace.sm, end = NrSpace.lg),
         horizontalArrangement = Arrangement.spacedBy(NrSpace.xs), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Outlined.CalendarMonth, null, Modifier.size(NrSize.iconMeta), tint = colors.onSurfaceVariant)
-        Text(stringResource(R.string.profile_member_since_message, month), style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurfaceVariant,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        NrIcon(NrIconSpec(Icons.Outlined.CalendarMonth, null), Modifier.size(NrSize.iconMeta),
+            tint = colors.onSurfaceVariant)
+        NrText(NrTextRole.Secondary, stringResource(R.string.profile_member_since_message, month),
+            options = NrTextOptions(color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis))
     }
 }

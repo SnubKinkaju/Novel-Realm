@@ -33,18 +33,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,17 +46,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.novel.Novel
+import com.novelrealm.mobile.core.designsystem.button.NrButton
+import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
+import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
+import com.novelrealm.mobile.core.designsystem.chip.NrSuggestionChip
+import com.novelrealm.mobile.core.designsystem.color.NrPigment
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
+import com.novelrealm.mobile.core.designsystem.menu.NrMenu
+import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
+import com.novelrealm.mobile.core.designsystem.menu.NrMenuSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.spacing.WrappingRow
+import com.novelrealm.mobile.core.designsystem.surface.NrDivider
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.ContentAlpha
 import com.novelrealm.mobile.core.ui.markdown.MarkdownRender
 import kotlinx.coroutines.launch
@@ -88,7 +91,7 @@ internal fun NovelDescription(novel: Novel, initiallyExpanded: Boolean, actions:
     Column(Modifier.fillMaxWidth()) {
         if (noted) NotesSection(novel.notes, expanded, actions.onEditNotes)
 
-        DescriptionText(novel.description.orEmpty(), expanded, top = if (noted) 0.dp else NrSpace.sm) {
+        DescriptionText(novel.description.orEmpty(), expanded, top = if (noted) NrSpace.none else NrSpace.sm) {
             expanded = !expanded
         }
 
@@ -100,12 +103,11 @@ internal fun NovelDescription(novel: Novel, initiallyExpanded: Boolean, actions:
 private fun DescriptionText(description: String, expanded: Boolean, top: Dp, onClick: () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(start = NrSpace.lg, end = NrSpace.lg, top = top)
         .animateContentSize().clipToBounds().clickable(onClick = onClick)) {
-        Text(description.ifBlank { stringResource(R.string.novel_description_empty) },
-            Modifier.padding(bottom = if (expanded) 24.dp else 0.dp),
-            color = LocalContentColor.current.copy(alpha = ContentAlpha.SECONDARY),
-            style = MaterialTheme.typography.bodyMedium,
-            minLines = if (expanded) 1 else COLLAPSED_LINES,
-            maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_LINES)
+        NrText(NrTextRole.Secondary, description.ifBlank { stringResource(R.string.novel_description_empty) },
+            Modifier.padding(bottom = if (expanded) NrSpace.xxl else NrSpace.none),
+            NrTextOptions(color = LocalContentColor.current.copy(alpha = ContentAlpha.SECONDARY),
+                minLines = if (expanded) 1 else COLLAPSED_LINES,
+                maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_LINES))
         DescriptionChevron(expanded, Modifier.align(Alignment.BottomCenter))
     }
 }
@@ -114,13 +116,13 @@ private fun DescriptionText(description: String, expanded: Boolean, top: Dp, onC
 private fun DescriptionChevron(expanded: Boolean, modifier: Modifier = Modifier) {
     val background = MaterialTheme.colorScheme.background
 
-    Box(modifier.fillMaxWidth().height(24.dp)
-        .background(Brush.verticalGradient(listOf(Color.Transparent, background))),
+    Box(modifier.fillMaxWidth().height(NrSpace.xxl)
+        .background(Brush.verticalGradient(listOf(NrPigment.transparent, background))),
         contentAlignment = Alignment.Center) {
-        Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-            stringResource(if (expanded) R.string.novel_description_collapse_description
-                else R.string.novel_description_expand_description),
-            Modifier.background(Brush.radialGradient(listOf(background, Color.Transparent))))
+        NrIcon(NrIconSpec(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                stringResource(if (expanded) R.string.novel_description_collapse_description
+                else R.string.novel_description_expand_description)),
+            Modifier.background(Brush.radialGradient(listOf(background, NrPigment.transparent))))
     }
 }
 
@@ -139,20 +141,18 @@ private fun NotesSection(notes: String, expanded: Boolean, onEditNotes: () -> Un
         }
 
         if (expanded) {
-            TextButton(onEditNotes) {
-                Icon(Icons.Outlined.EditNote, null)
-                Text(stringResource(R.string.novel_edit_notes_label), Modifier.padding(start = NrSpace.xs))
-            }
+            NrButton(NrButtonSpec(stringResource(R.string.novel_edit_notes_label), NrButtonKind.Text,
+                icon = Icons.Outlined.EditNote), onEditNotes)
         }
 
-        HorizontalDivider(Modifier.padding(top = if (expanded) 0.dp else NrSpace.md,
+        NrDivider(Modifier.padding(top = if (expanded) NrSpace.none else NrSpace.md,
             bottom = if (expanded) NrSpace.lg else NrSpace.md))
     }
 }
 
 @Composable
 private fun GenreChips(genres: List<String>, expanded: Boolean, search: (String) -> Unit) {
-    val modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = NrSpace.md).animateContentSize()
+    val modifier = Modifier.fillMaxWidth().padding(top = NrSpace.xl, bottom = NrSpace.md).animateContentSize()
 
     if (expanded) {
         WrappingRow(NrSpace.xs, modifier.padding(horizontal = NrSpace.lg)) { genres.forEach { GenreChip(it, search) } }
@@ -171,22 +171,14 @@ private fun GenreChip(genre: String, search: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val genreLabel = stringResource(R.string.novel_genre_label)
 
-    Box {
-        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-            SuggestionChip(onClick = { open = true }, modifier = Modifier.padding(vertical = NrSpace.xs),
-                label = { Text(genre, style = MaterialTheme.typography.bodySmall) })
-        }
+    val items = listOf(
+        NrMenuItemSpec(stringResource(R.string.common_search), { search(genre) }),
+        NrMenuItemSpec(stringResource(R.string.novel_copy_genre_label), {
+            scope.launch { clipboard.setClipEntry(ClipData.newPlainText(genreLabel, genre).toClipEntry()) }
+        }),
+    )
 
-        DropdownMenu(open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.common_search)) }, onClick = {
-                open = false
-                search(genre)
-            })
-
-            DropdownMenuItem(text = { Text(stringResource(R.string.novel_copy_genre_label)) }, onClick = {
-                open = false
-                scope.launch { clipboard.setClipEntry(ClipData.newPlainText(genreLabel, genre).toClipEntry()) }
-            })
-        }
+    NrMenu(NrMenuSpec(open, items), { open = false }) {
+        NrSuggestionChip(genre, { open = true })
     }
 }

@@ -20,40 +20,40 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.category.Category
+import com.novelrealm.mobile.core.designsystem.button.NrIconButton
+import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.reorder.NrReorderState
 import com.novelrealm.mobile.core.designsystem.reorder.reorderHandle
-
-private val SMALL_PADDING = 8.dp
-private val MEDIUM_PADDING = 16.dp
-
-/** What the buttons of a category's row do. */
-internal data class CategoryListItemActions(val onRename: () -> Unit, val onDelete: () -> Unit)
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.surface.NrSurface
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceRole
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 
 @Composable
 internal fun CategoryListItem(category: Category, reorder: NrReorderState<*>, actions: CategoryListItemActions,
     modifier: Modifier = Modifier) {
-    ElevatedCard(modifier) {
-        Row(Modifier.fillMaxWidth().clickable(onClick = actions.onRename).padding(vertical = SMALL_PADDING)
-            .padding(start = SMALL_PADDING, end = MEDIUM_PADDING), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.DragHandle, stringResource(R.string.library_shelf_reorder_description),
-                Modifier.padding(MEDIUM_PADDING).reorderHandle(reorder, category.id))
-            Text(category.name, Modifier.weight(1f))
-            IconButton(actions.onRename) {
-                Icon(Icons.Rounded.Edit, stringResource(R.string.library_shelf_rename_description))
-            }
-
-            IconButton(actions.onDelete) { Icon(Icons.Rounded.Delete, stringResource(R.string.common_delete)) }
+    NrSurface(NrSurfaceSpec(NrSurfaceRole.Raised, NrShape.medium, NrElevation.raised), modifier) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = actions.onRename).padding(vertical = NrSpace.sm)
+            .padding(start = NrSpace.sm, end = NrSpace.lg), verticalAlignment = Alignment.CenterVertically) {
+            NrIcon(NrIconSpec(Icons.Rounded.DragHandle, stringResource(R.string.library_shelf_reorder_description)),
+                Modifier.padding(NrSpace.lg).reorderHandle(reorder, category.id))
+            NrText(NrTextRole.Inherit, category.name, Modifier.weight(1f))
+            NrIconButton(NrIconButtonSpec(stringResource(R.string.library_shelf_rename_description),
+                Icons.Rounded.Edit), actions.onRename)
+            NrIconButton(NrIconButtonSpec(stringResource(R.string.common_delete), Icons.Rounded.Delete),
+                actions.onDelete)
         }
     }
 }

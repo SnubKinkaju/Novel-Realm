@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.designsystem.seedtheme
 
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -20,6 +21,5 @@ fun SeedTheme(seed: Int?, content: @Composable () -> Unit) {
         seed?.let { seedColorScheme(it, dark) }?.let { if (black) it.pureBlack(dynamic = false) else it }
     }
 
-    MaterialTheme(colorScheme = scheme ?: MaterialTheme.colorScheme, shapes = MaterialTheme.shapes,
-        typography = MaterialTheme.typography, content = content)
+    MaterialExpressiveTheme(colorScheme = scheme ?: MaterialTheme.colorScheme, content = content)
 }

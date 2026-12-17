@@ -7,7 +7,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 
-enum class NrFieldKind { Text, Email, Password, Multiline }
+enum class NrFieldKind { Text, Email, Password, Multiline, Number }
 
 data class NrFieldModel(
     val value: TextFieldValue,
@@ -30,6 +30,7 @@ data class NrFieldModel(
 
     internal val keyboardOptions get() = KeyboardOptions(
         keyboardType = when (kind) {
+            NrFieldKind.Number -> KeyboardType.Number
             NrFieldKind.Email -> KeyboardType.Email
             NrFieldKind.Password -> KeyboardType.Password
             else -> KeyboardType.Text
@@ -57,6 +58,3 @@ data class NrSearchEvents(
     val onSearch: (() -> Unit)? = null,
     val onClose: (() -> Unit)? = null,
 )
-
-@Deprecated("Use NrSearchOptions", ReplaceWith("NrSearchOptions"))
-typealias NrSearchState = NrSearchOptions

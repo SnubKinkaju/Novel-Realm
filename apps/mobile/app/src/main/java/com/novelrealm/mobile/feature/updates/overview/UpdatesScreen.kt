@@ -10,7 +10,7 @@
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/presentation/updates/UpdatesScreen.kt and
 // app/src/main/java/eu/kanade/tachiyomi/ui/updates/UpdatesTab.kt.
 // Modified for Novel Realm: the filter, the library update and the selection in the bar « Récents » shares with
-// History, as main's Updates placed them; the library update started and announced by the shell; no calendar until
+// History, as main's Updates placed them; no calendar until
 // the upcoming screen is ported; the count of new chapters reset when the page of the pager shows and when it is left,
 // as the tab's composition does.
 package com.novelrealm.mobile.feature.updates.overview
@@ -26,29 +26,26 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
+import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
 import com.novelrealm.mobile.core.designsystem.appbar.SelectionAppBar
 import com.novelrealm.mobile.core.designsystem.appbar.SelectionBarOptions
 import com.novelrealm.mobile.core.designsystem.appbar.SelectionScopeActions
+import com.novelrealm.mobile.core.designsystem.button.NrIconButton
+import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.pager.NrPageBar
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
@@ -58,6 +55,7 @@ import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldOptions
 import com.novelrealm.mobile.core.designsystem.scroll.VerticalFastScroller
+import com.novelrealm.mobile.core.ui.noticequeue.RefreshNoticeEffect
 import com.novelrealm.mobile.core.ui.date.rememberLocalDay
 import com.novelrealm.mobile.core.ui.selection.TabSelectionEffect
 import com.novelrealm.mobile.feature.updates.filter.UpdatesFilterPanel
@@ -66,10 +64,7 @@ import com.novelrealm.mobile.feature.updates.rows.UpdatesRowTap
 import com.novelrealm.mobile.feature.updates.rows.updatesLastUpdatedItem
 import com.novelrealm.mobile.feature.updates.rows.updatesUiItems
 import com.novelrealm.mobile.feature.updates.selection.UpdatesSelectionPanel
-import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.dropWhile
-import kotlinx.coroutines.launch
 
 private val NoInsets = WindowInsets(0, 0, 0, 0)
 
@@ -83,12 +78,13 @@ fun UpdatesScreen(
     val list = rememberLazyListState()
     val selecting = state.selectionMode
     val filterLabel = stringResource(R.string.common_filter_label)
-    val updateLabel = stringResource(R.string.updates_refresh_label)
-    val bar = remember(selecting, state.hasActiveFilters, filterLabel, updateLabel, navigation.onUpdateLibrary) {
-        updatesBar(UpdatesBarSpec(selecting, state.hasActiveFilters, filterLabel,
-            UpdatesBarUpdate(updateLabel, navigation.onUpdateLibrary)), { state.selected.size }, viewModel::onAction)
+    val updateLabel = stringResource(R.string.library_refresh_label)
+    val bar = remember(selecting, state.hasActiveFilters, filterLabel, updateLabel, viewModel) {
+        updatesBar(UpdatesBarSpec(selecting, state.hasActiveFilters, filterLabel, updateLabel),
+            { state.selected.size }, viewModel::onAction)
     }
 
+    RefreshNoticeEffect(state.refresh) { viewModel.onAction(UpdatesAction.RefreshShown(it)) }
     TabSelectionEffect(navigation.selection, { selecting }) { viewModel.onAction(UpdatesAction.SelectAll(false)) }
     SideEffect(bar, navigation.onBar) { navigation.onBar(bar) }
     LaunchedEffect(list, navigation.scrollToTop) { navigation.scrollToTop.collect { list.scrollToItem(0) } }
@@ -102,9 +98,9 @@ fun UpdatesScreen(
             is UpdatesAction.OpenNovel -> navigation.onOpenNovel(action.novelId)
             else -> viewModel.onAction(action)
         }
-    }, modifier, UpdatesChrome(list, {
+    }, modifier, UpdatesChrome(list) {
         UpdatesSelectionPanel(state.selected, { viewModel.onAction(UpdatesAction.SelectAll(false)) })
-    }, navigation.onUpdateLibrary))
+    })
 
     if (state.filterOpen) UpdatesFilterPanel({ viewModel.onAction(UpdatesAction.DismissFilter) })
 }
@@ -122,31 +118,20 @@ private fun UpdatesSeenEffect(shown: () -> Boolean, onReset: () -> Unit) {
     DisposableEffect(Unit) { onDispose { if (isShown()) seen() } }
 }
 
-/**
- * The list's scroll, the bar under a selection, which acts with a view model of its own, and the start of the update
- * of the whole library its pull asks for, none hiding the pull.
- */
-internal data class UpdatesChrome(val list: LazyListState, val bottomBar: @Composable () -> Unit = {},
-    val onUpdateLibrary: (() -> Unit)? = null)
+internal data class UpdatesChrome(val list: LazyListState, val bottomBar: @Composable () -> Unit = {})
 
 /** Mihon's pull to refresh updates the whole library; the indicator shows a second, then the notification follows. */
 @Composable
 internal fun UpdatesContent(state: UpdatesUiState, onAction: (UpdatesAction) -> Unit, modifier: Modifier = Modifier,
     chrome: UpdatesChrome = UpdatesChrome(rememberLazyListState())) {
-    val scope = rememberCoroutineScope()
-    var refreshing by remember { mutableStateOf(false) }
-    val update = chrome.onUpdateLibrary
+    val notices = NrNoticeQueue(listOfNotNull(state.refresh.notice)) { id, _ ->
+        onAction(UpdatesAction.RefreshShown(id))
+    }
 
-    Scaffold(modifier, bars = ScaffoldBars(bottomBar = chrome.bottomBar),
+    Scaffold(modifier, bars = ScaffoldBars(bottomBar = chrome.bottomBar, snackbarHost = { NrSnackbarHost(notices) }),
         options = ScaffoldOptions(contentWindowInsets = NoInsets)) { padding ->
-        PullRefresh(PullRefreshSpec(refreshing, enabled = update != null && !state.selectionMode, onRefresh = {
-            update?.invoke()
-
-            scope.launch {
-                refreshing = true
-                delay(1.seconds)
-                refreshing = false
-            }
+        PullRefresh(PullRefreshSpec(state.refresh.pulling, enabled = !state.selectionMode, onRefresh = {
+            onAction(UpdatesAction.Refresh(fromPull = true))
         }), Modifier.padding(padding)) {
             UpdatesBody(state, chrome.list, onAction)
         }
@@ -159,7 +144,7 @@ private fun UpdatesBody(state: UpdatesUiState, list: LazyListState, onAction: (U
     when {
         state.isLoading -> LoadingScreen(modifier)
         state.items.isEmpty() -> Column(modifier.fillMaxSize()) {
-            UpdatesLastUpdatedHeader(state.lastUpdated)
+            UpdatesLastUpdatedHeader(state.lastUpdated, report = state.manualReport)
 
             val message = if (state.hasActiveFilters) R.string.updates_no_match_empty else R.string.updates_empty
             EmptyScreen(stringResource(message), Modifier.weight(1f))
@@ -176,7 +161,7 @@ private fun UpdatesList(state: UpdatesUiState, list: LazyListState, onAction: (U
 
     VerticalFastScroller(list, modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), state = list) {
-            updatesLastUpdatedItem(state.lastUpdated)
+            updatesLastUpdatedItem(state.lastUpdated, state.manualReport)
             updatesUiItems(state.uiModels, state.selectionMode, localDay, tap)
         }
     }
@@ -194,10 +179,7 @@ private fun UpdatesRowTap.toAction(): UpdatesAction = when (this) {
  * start of the library update.
  */
 private data class UpdatesBarSpec(val selecting: Boolean, val filtered: Boolean, val filterLabel: String,
-    val update: UpdatesBarUpdate)
-
-/** Mihon's action that updates the whole library, and its label; no action is shown without [start]. */
-private data class UpdatesBarUpdate(val label: String, val start: (() -> Unit)?)
+    val updateLabel: String)
 
 /**
  * The part of Updates in the bar it shares: Mihon's filter, tinted while one holds, and its update of the library, or
@@ -206,14 +188,11 @@ private data class UpdatesBarUpdate(val label: String, val start: (() -> Unit)?)
  */
 private fun updatesBar(spec: UpdatesBarSpec, count: () -> Int, onAction: (UpdatesAction) -> Unit) = NrPageBar(
     actions = {
-        IconButton({ onAction(UpdatesAction.ShowFilter) }) {
-            Icon(Icons.Rounded.FilterList, spec.filterLabel,
-                tint = if (spec.filtered) MaterialTheme.colorScheme.primary else LocalContentColor.current)
-        }
+        NrIconButton(NrIconButtonSpec(spec.filterLabel, Icons.Rounded.FilterList, highlighted = spec.filtered),
+            { onAction(UpdatesAction.ShowFilter) })
 
-        spec.update.start?.let { start ->
-            IconButton(start) { Icon(Icons.Rounded.Refresh, spec.update.label) }
-        }
+        NrIconButton(NrIconButtonSpec(spec.updateLabel, Icons.Rounded.Refresh),
+            { onAction(UpdatesAction.Refresh(fromPull = false)) })
     },
     mode = if (spec.selecting) {
         {

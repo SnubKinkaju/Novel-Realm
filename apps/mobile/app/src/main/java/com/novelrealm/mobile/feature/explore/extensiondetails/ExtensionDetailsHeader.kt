@@ -20,29 +20,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionItem
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
+import com.novelrealm.mobile.core.designsystem.spacing.NrNovelGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrDivider
+import com.novelrealm.mobile.core.designsystem.surface.NrVerticalDivider
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.avatar.SourceIcon
 import com.novelrealm.mobile.feature.explore.languages.sourceLanguageName
-
-/** Mihon's icon of an extension in its details. */
-private val HEADER_ICON = 112.dp
-
-/** Mihon's height of the dividers between the facts of an extension. */
-private val INFO_DIVIDER = 24.dp
 
 /** The extension by its icon, name and address, its version, language and warning, and its removal. */
 @Composable
@@ -50,7 +44,7 @@ internal fun ExtensionDetailsHeader(extension: ExtensionItem, onRemove: () -> Un
     Column {
         Column(Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg).padding(top = NrSpace.lg, bottom = NrSpace.sm),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            SourceIcon(extension.name, extension.icon, size = HEADER_ICON)
+            SourceIcon(extension.name, extension.icon, size = NrNovelGeometry.extensionIcon)
             NrText(NrTextRole.Title, extension.name)
             NrText(NrTextRole.Secondary, extension.baseUrl?.let(::siteAddress) ?: extension.key)
         }
@@ -79,7 +73,7 @@ private fun ExtensionFacts(extension: ExtensionItem) {
     Row(Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg, vertical = NrSpace.sm),
         horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
         facts.forEachIndexed { index, (value, label) ->
-            if (index > 0) VerticalDivider(Modifier.padding(horizontal = NrSpace.sm).height(INFO_DIVIDER))
+            if (index > 0) NrVerticalDivider(Modifier.padding(horizontal = NrSpace.sm).height(NrSpace.xxl))
 
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 NrText(NrTextRole.Item, value)

@@ -13,9 +13,6 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,13 +27,18 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.gesture.compactTouchTarget
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.motion.rememberPopScale
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Opacity
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
@@ -92,7 +94,7 @@ fun PostActionRow(post: SocialPostResponse, events: ArticleEvents, modifier: Mod
  */
 enum class PostActionScale(val row: Dp, val icon: Dp) {
     Timeline(NrSize.iconState, NrSize.iconCompact),
-    Focused(40.dp, NrSize.iconInline),
+    Focused(NrSocialGeometry.action, NrSize.iconInline),
     ;
 
     val bleed: Dp get() = (row - icon) / 2
@@ -117,7 +119,7 @@ private fun PostAction(look: ActionLook, count: Long, scale: PostActionScale, on
         ActionGlyph(look, scale, onClick)
 
         if (count > 0) {
-            Text(count.toString(), color = look.tint, style = MaterialTheme.typography.labelMedium)
+            NrText(NrTextRole.Meta, count.toString(), options = NrTextOptions(color = look.tint))
         }
     }
 }
@@ -128,7 +130,7 @@ private fun ActionGlyph(look: ActionLook, scale: PostActionScale, onClick: (() -
         .clickable(onClick != null, role = Role.Button) { onClick?.invoke() }
         .semantics { contentDescription = look.label },
         contentAlignment = Alignment.Center) {
-        Icon(look.icon, null, Modifier.size(scale.icon).scale(look.scale), tint = look.tint)
+        NrIcon(NrIconSpec(look.icon, null), Modifier.size(scale.icon).scale(look.scale), tint = look.tint)
     }
 }
 

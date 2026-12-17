@@ -148,14 +148,14 @@ class PostViewModelTest {
     private fun removalNotice() = model.uiState.value.removingReplies.single().notice.id
 
     @Test
-    fun aReportedReplyLeavesThePageAndTheCountWithANotice() {
+    fun aReportedReplyLeavesThePageAndTheCountSilently() {
         showTheStoredReply()
 
         model.onAction(PostAction.ReportReply(post.id, reply, ReportReason.SPAM))
 
         assertEquals(listOf(reply.id to ReportReason.SPAM), reportedReplies)
         assertEquals(emptyList<SocialReplyResponse>(), model.uiState.value.replies)
-        assertEquals(UiText.Resource(R.string.feed_reply_reported_message), model.uiState.value.notice)
+        assertEquals(null, model.uiState.value.notice)
         assertEquals(0L, model.uiState.value.post?.replyCount)
     }
 

@@ -12,14 +12,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import coil3.compose.AsyncImage
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.composer.PostDraft
@@ -28,6 +26,9 @@ import com.novelrealm.mobile.core.data.outbox.OutboxPost
 import com.novelrealm.mobile.core.data.outbox.PostFailure
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
+import com.novelrealm.mobile.core.designsystem.placeholder.NrProgress
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -35,8 +36,8 @@ import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
-import com.novelrealm.mobile.core.ui.error.catalogueText
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.core.ui.error.catalogueText
 import java.io.File
 import java.net.HttpURLConnection.HTTP_CONFLICT
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
@@ -55,8 +56,8 @@ fun OutboxRow(post: OutboxPost, commands: OutboxCommands, modifier: Modifier = M
         is OutboxPhase.Sending -> Column(modifier.fillMaxWidth()) {
             val progress = phase.progress
 
-            if (progress == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-            else LinearProgressIndicator({ progress }, Modifier.fillMaxWidth())
+            if (progress == null) NrProgress(null, Modifier.fillMaxWidth())
+            else NrProgress({ progress }, Modifier.fillMaxWidth())
 
             val label = progress?.let {
                 stringResource(com.novelrealm.mobile.R.string.feed_outbox_sending_state, (it * PERCENT).toInt())
@@ -99,7 +100,7 @@ private fun OutboxLine(draft: PostDraft, label: String, modifier: Modifier = Mod
             AsyncImage(File(image.path), null, Modifier.size(NrSize.iconState).clip(NrShape.small),
                 contentScale = ContentScale.Crop)
         } else {
-            Icon(Icons.AutoMirrored.Outlined.Send, null, Modifier.size(NrSize.iconMeta),
+            NrIcon(NrIconSpec(Icons.AutoMirrored.Outlined.Send, null), Modifier.size(NrSize.iconMeta),
                 tint = materialAppearance().colors.inkMuted)
         }
 

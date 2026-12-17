@@ -1,5 +1,8 @@
 package com.novelrealm.mobile.feature.library.overview
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.libraryupdate.work.StartLibraryUpdate
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.data.category.NewCategory
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
 import com.novelrealm.mobile.core.data.download.TEST_SOURCE_ID
@@ -11,9 +14,11 @@ import com.novelrealm.mobile.core.database.chapters
 import com.novelrealm.mobile.core.database.networkNovel
 import com.novelrealm.mobile.core.database.novel
 import com.novelrealm.mobile.core.preference.checkbox.CheckboxChoice
+import com.novelrealm.mobile.core.ui.download.DownloadAmount
 import com.novelrealm.mobile.feature.library.notice.LibraryNotice
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -41,13 +46,33 @@ class LibraryViewModelTest {
         LibraryTestbed(DatabaseFixture.open(), folder.root, mainDispatcherRule.dispatcher, backgroundScope)
 
     private fun LibraryTestbed.viewModel() =
-        LibraryViewModel(component.shelfRepository, libraryPreferences, basePreferences)
+        LibraryViewModel(component.shelfRepository, libraryPreferences, basePreferences,
+            StartLibraryUpdate { true })
 
     private fun TestScope.shown(viewModel: LibraryViewModel): Job =
         backgroundScope.launch { viewModel.uiState.collect {} }.also { runCurrent() }
 
     private fun LibraryUiState.titles(page: String) =
         getItemsForCategory(displayedCategories.first { it.name == page }).map { it.libraryNovel.novel.title }
+
+    @Test
+    fun theCategoryAcknowledgementEndsWithoutASecondNotice() = runTest {
+        val viewModel = testbed().viewModel()
+
+        shown(viewModel)
+        viewModel.onAction(LibraryAction.Refresh(2L, fromPull = false))
+        runCurrent()
+
+        val notice = requireNotNull(viewModel.uiState.value.refresh.notice)
+
+        assertEquals(UiText.Resource(R.string.library_updating_category_message), notice.message)
+        assertTrue(viewModel.uiState.value.notices.isEmpty())
+
+        viewModel.onAction(LibraryAction.RefreshShown(notice.id))
+        runCurrent()
+
+        assertNull(viewModel.uiState.value.refresh.notice)
+    }
 
     @Test
     fun theLibraryShowsEachCategoryWithItsNovelsAndTheirUnreadCounts() = runTest {
@@ -101,7 +126,7 @@ class LibraryViewModelTest {
     }
 
     @Test
-    fun aRemovalTakesTheNovelsOutAtOnceAndUndoPutsThemBackAsTheyWere() = runTest {
+    fun aRemovalWaitsForConfirmationAndCancelKeepsTheSelection() = runTest {
         val testbed = testbed()
         val river = testbed.fixture.novel("River")
         val viewModel = testbed.viewModel()
@@ -111,15 +136,14 @@ class LibraryViewModelTest {
         viewModel.onAction(LibraryAction.RemoveSelection)
         runCurrent()
 
-        val removed = viewModel.uiState.value.notices.single() as LibraryNotice.Removed
+        assertFalse((viewModel.uiState.value.dialog as LibraryDialog.Remove).hasDownloads)
+        assertFalse(viewModel.uiState.value.isLibraryEmpty)
 
-        assertEquals(1, removed.count)
-        assertTrue(viewModel.uiState.value.isLibraryEmpty)
-        assertTrue(viewModel.uiState.value.selection.isEmpty())
-
-        viewModel.onAction(LibraryAction.NoticeEnded(removed.id, performed = true))
+        viewModel.onAction(LibraryAction.CloseDialog)
+        viewModel.onAction(LibraryAction.ConfirmRemoval(removeFromLibrary = true, deleteDownloads = false))
         runCurrent()
 
+        assertEquals(setOf(river.id), viewModel.uiState.value.selection)
         assertEquals(FAVORITE_TIME, testbed.novelRepository.getNovelById(river.id).favoriteAt)
         assertEquals(listOf(river.id), viewModel.uiState.value.libraryData.favorites.map { it.id })
         assertEquals(emptyList<LibraryNotice>(), viewModel.uiState.value.notices)
@@ -278,15 +302,62 @@ class LibraryViewModelTest {
         viewModel.onAction(LibraryAction.RemoveSelection)
         runCurrent()
 
-        val question = viewModel.uiState.value.notices.filterIsInstance<LibraryNotice.DeleteDownloads>().single()
-
-        assertFalse(cover.exists())
+        assertTrue((viewModel.uiState.value.dialog as LibraryDialog.Remove).hasDownloads)
+        assertTrue(cover.exists())
         assertTrue(file.exists())
 
-        viewModel.onAction(LibraryAction.NoticeEnded(question.id, performed = true))
+        viewModel.onAction(LibraryAction.ConfirmRemoval(removeFromLibrary = true, deleteDownloads = true))
+        runCurrent()
+
+        assertFalse(cover.exists())
+        assertFalse(file.exists())
+        assertTrue(viewModel.uiState.value.isLibraryEmpty)
+        assertTrue(viewModel.uiState.value.selection.isEmpty())
+        assertTrue(viewModel.uiState.value.notices.isEmpty())
+    }
+
+    @Test
+    fun deletingOnlyDownloadsKeepsTheNovelInTheLibrary() = runTest {
+        val testbed = testbed()
+        val novel = testbed.fixture.novel("River", TEST_SOURCE_ID)
+        val file = testbed.downloads.writeOnDisk(novel, testbed.fixture.chapters(novel.id, 1).single())
+        val viewModel = testbed.viewModel()
+
+        shown(viewModel)
+        viewModel.onAction(LibraryAction.ToggleSelection(0, novel.id))
+        viewModel.onAction(LibraryAction.RemoveSelection)
+        viewModel.onAction(LibraryAction.ConfirmRemoval(removeFromLibrary = false, deleteDownloads = true))
         runCurrent()
 
         assertFalse(file.exists())
+        assertEquals(novel.id, viewModel.uiState.value.libraryData.favorites.single().id)
+        assertTrue(viewModel.uiState.value.selection.isEmpty())
+    }
+
+    @Test
+    fun downloadNextCountsUnreadChaptersSeparatelyForEachSelectedNovel() = runTest {
+        val testbed = testbed()
+        val river = testbed.fixture.novel("River", TEST_SOURCE_ID)
+        val sea = testbed.fixture.novel("Sea", TEST_SOURCE_ID)
+        val first = testbed.fixture.chapters(river.id, 3).sortedByDescending { it.sourceOrder }
+        val second = testbed.fixture.chapters(sea.id, 4).sortedByDescending { it.sourceOrder }
+
+        testbed.downloads.source.answer = { awaitCancellation() }
+        ChapterRepository(testbed.fixture.handler).setRead(listOf(first.first().id), read = true)
+        testbed.downloads.writeOnDisk(sea, second.first())
+
+        val viewModel = testbed.viewModel()
+
+        shown(viewModel)
+        viewModel.onAction(LibraryAction.ToggleSelection(0, river.id))
+        viewModel.onAction(LibraryAction.ToggleSelection(0, sea.id))
+        viewModel.onAction(LibraryAction.DownloadSelection(DownloadAmount.NEXT_1))
+        runCurrent()
+
+        val queue = testbed.downloads.manager.queueState.value
+
+        assertEquals(setOf(first[1].id, second[1].id), queue.map { it.chapter.id }.toSet())
+        assertTrue(viewModel.uiState.value.selection.isEmpty())
     }
 
     @Test

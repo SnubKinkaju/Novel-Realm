@@ -3,14 +3,12 @@ package com.novelrealm.mobile.core.ui.composer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -18,12 +16,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.novelrealm.mobile.core.designsystem.field.DraftFieldState
+import com.novelrealm.mobile.core.designsystem.field.NrInlineField
+import com.novelrealm.mobile.core.designsystem.field.NrInlineFieldSpec
+import com.novelrealm.mobile.core.designsystem.field.NrInlineKind
 import com.novelrealm.mobile.core.designsystem.field.rememberDraftFieldState
 import com.novelrealm.mobile.core.designsystem.keyboard.rememberKeyboardOpening
 import com.novelrealm.mobile.core.designsystem.keyboard.revealedBy
@@ -136,18 +136,10 @@ private fun ColumnScope.DraftCounter(content: ComposerBarContent) {
 private fun DraftField(content: ComposerBarContent, field: DraftFieldState, edit: (TextFieldValue) -> Unit,
     modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    BasicTextField(
-        value = field.value, onValueChange = edit, maxLines = content.maxLines, enabled = !content.sending,
-        textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface),
-        cursorBrush = SolidColor(colors.primary),
-        modifier = modifier.semantics { contentDescription = content.placeholder }
+    val kind = NrInlineKind.Message(content.maxLines, enabled = !content.sending)
+
+    NrInlineField(field.value, edit, NrInlineFieldSpec(content.placeholder, kind),
+        modifier.semantics { contentDescription = content.placeholder }
             .background(colors.surface, NrShape.large).border(NrLayout.hairline, colors.outline, NrShape.large)
-            .heightIn(min = NrSize.touch).padding(horizontal = NrSpace.md, vertical = NrSpace.sm),
-        decorationBox = { input ->
-            Box(contentAlignment = Alignment.CenterStart) {
-                if (field.value.text.isEmpty()) NrText(NrTextRole.Secondary, content.placeholder)
-                input()
-            }
-        },
-    )
+            .heightIn(min = NrSize.touch).padding(horizontal = NrSpace.md, vertical = NrSpace.sm))
 }

@@ -22,8 +22,6 @@ internal data class RecentsLinks(
     val open: (Any) -> Unit,
     val selection: TabSelection = TabSelection(),
     val bell: () -> NotificationBellSpec? = { null },
-    /** Starts the update of the library, of a category or of the whole library for null. */
-    val update: ((Long?) -> Unit)? = null,
 )
 
 /** The page [tab] of « Récents »: Updates or History, each opening a chapter in the reader and a novel on its page. */
@@ -52,7 +50,6 @@ internal fun RecentsLinks.updates(page: RecentsPage) = UpdatesNavigation(
     selection = selection,
     onBar = page.onBar,
     shown = page.shown,
-    onUpdateLibrary = update?.let { start -> { start(null) } },
 )
 
 internal fun RecentsLinks.history(page: RecentsPage) = HistoryNavigation(

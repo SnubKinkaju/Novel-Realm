@@ -29,7 +29,7 @@ enum class OlderPage { Idle, Loading, Failed }
 /**
  * A tab of the Fil: its posts, the arrivals waiting above them, the page after, and what the member did to it on this
  * device: the runs of hidden posts they opened, the posts they revealed, the posts they removed or hid, the members
- * they silenced, the notices that let them undo it, the deletions [deleting] still waiting for their « Annuler », the
+ * they silenced, the errors and retries, the deletions [deleting] still waiting for their « Annuler », the
  * post they report or whose author they block, the posts on their way or failed, and [sentId], the post the member
  * sent last. [pulling] while a pull to refresh waits for its page; [older] while the page after loads or once it
  * failed; [remembered] is the tab the Fil last showed.
