@@ -27,11 +27,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -47,14 +43,24 @@ import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.menu.NrMenu
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuSpec
+import com.novelrealm.mobile.core.designsystem.placeholder.NrProgress
 import com.novelrealm.mobile.core.designsystem.reorder.NrReorderState
 import com.novelrealm.mobile.core.designsystem.reorder.rememberNrReorderState
 import com.novelrealm.mobile.core.designsystem.reorder.reorderHandle
 import com.novelrealm.mobile.core.designsystem.reorder.reorderableItem
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.padding
+import com.novelrealm.mobile.core.designsystem.surface.NrSurface
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceRole
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -97,19 +103,19 @@ internal fun DownloadQueueList(rows: List<QueueRow>, list: LazyListState, onActi
 @Composable
 private fun DownloadQueueItem(row: QueueRow, place: QueueRowPlace, onAction: (DownloadQueueAction) -> Unit,
     modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
+    val spec = if (place.dragged) NrSurfaceSpec(NrSurfaceRole.Raised, NrShape.none, NrElevation.modal)
+    else NrSurfaceSpec(NrSurfaceRole.Canvas, NrShape.none)
 
-    Surface(modifier, color = if (place.dragged) colors.surfaceContainerHigh else colors.background,
-        shadowElevation = if (place.dragged) NrElevation.modal else NrElevation.flat) {
+    NrSurface(spec, modifier) {
         Row(Modifier.padding(start = MaterialTheme.padding.small, end = MaterialTheme.padding.extraSmall),
             verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.DragHandle, stringResource(R.string.download_queue_move_description),
+            NrIcon(NrIconSpec(Icons.Rounded.DragHandle, stringResource(R.string.download_queue_move_description)),
                 place.handle.padding(MaterialTheme.padding.small))
             Column(Modifier.weight(1f).padding(vertical = MaterialTheme.padding.small),
                 verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall)) {
                 QueueItemTitle(row)
-                Text(row.chapterName, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall)
+                NrText(NrTextRole.Detail, row.chapterName,
+                    options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis))
                 SitePauseLine(row)
                 QueueItemProgress(row)
             }
@@ -122,12 +128,12 @@ private fun DownloadQueueItem(row: QueueRow, place: QueueRowPlace, onAction: (Do
 @Composable
 private fun QueueItemTitle(row: QueueRow) {
     Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small)) {
-        Text(row.novelTitle, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium)
+        NrText(NrTextRole.Secondary, row.novelTitle, Modifier.weight(1f),
+            NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis))
 
         if (row.state == Download.State.ERROR) {
-            Text(stringResource(R.string.download_queue_error_label), color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall)
+            NrText(NrTextRole.Detail, stringResource(R.string.download_queue_error_label),
+                options = NrTextOptions(color = MaterialTheme.colorScheme.error))
         }
     }
 }
@@ -142,9 +148,9 @@ private fun SitePauseLine(row: QueueRow) {
             .format(Instant.ofEpochMilli(row.waitsUntil).atZone(ZoneId.systemDefault()))
     }
 
-    Text(stringResource(R.string.download_queue_site_wait_message, time), maxLines = 1,
-        overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
+    NrText(NrTextRole.Detail, stringResource(R.string.download_queue_site_wait_message, time),
+        options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = MaterialTheme.colorScheme.onSurfaceVariant))
 }
 
 @Composable
@@ -152,9 +158,9 @@ private fun QueueItemProgress(row: QueueRow) {
     val bar = Modifier.fillMaxWidth().padding(top = MaterialTheme.padding.extraSmall)
 
     when (row.state) {
-        Download.State.DOWNLOADING -> LinearProgressIndicator(bar)
-        Download.State.DOWNLOADED -> LinearProgressIndicator({ 1f }, bar)
-        else -> LinearProgressIndicator({ 0f }, bar)
+        Download.State.DOWNLOADING -> NrProgress(null, bar)
+        Download.State.DOWNLOADED -> NrProgress({ 1f }, bar)
+        else -> NrProgress({ 0f }, bar)
     }
 }
 

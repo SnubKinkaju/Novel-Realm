@@ -17,21 +17,27 @@ import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.download.listing.ChapterDownloads
 import com.novelrealm.mobile.core.data.download.listing.hasDownloads
 import com.novelrealm.mobile.core.data.download.listing.onTap
+import com.novelrealm.mobile.core.data.download.listing.targets
 import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.ui.download.ChapterDownloadTap
+import com.novelrealm.mobile.core.ui.download.DownloadAmount
 import com.novelrealm.mobile.feature.novel.chapters.NovelChapterList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The downloads the novel page asks for: a row's indicator or swipe, the menu of the bar, the selection, a removal. */
-internal class NovelDownloadActions(private val downloads: () -> ChapterDownloads, private val scope: CoroutineScope) {
+internal class NovelDownloadActions(private val downloads: () -> ChapterDownloads, private val scope: CoroutineScope,
+    private val onQueued: () -> Unit) {
 
     /** A tap on the indicator of [chapter], which stands at [state] in the downloads. */
-    fun tap(chapter: Chapter, tap: ChapterDownloadTap, state: Download.State?) = start {
-        downloads().onTap(tap, chapter.id, state)
+    fun tap(chapter: Chapter, tap: ChapterDownloadTap, state: Download.State?) {
+        start(queued = tap == ChapterDownloadTap.START || tap == ChapterDownloadTap.START_NOW) {
+            downloads().onTap(tap, chapter.id, state)
+        }
     }
 
     /** Mihon's download swipe: started, cancelled or deleted as the chapter stands. */
@@ -42,18 +48,20 @@ internal class NovelDownloadActions(private val downloads: () -> ChapterDownload
     }, state)
 
     /** Queues the [selected] chapters of [novel] that are not on the device, as Mihon's selection does. */
-    fun download(novel: Novel, selected: List<Chapter>, list: NovelChapterList) = start {
+    fun download(novel: Novel, selected: List<Chapter>, list: NovelChapterList) {
         val states = list.downloadStates
         val missing = selected.filter { states[it.id] != Download.State.DOWNLOADED }
 
-        downloads().download(novel, missing, retry = missing.any { states[it.id] == Download.State.ERROR })
+        if (missing.isNotEmpty()) start(queued = true) {
+            downloads().download(novel, missing, retry = missing.any { states[it.id] == Download.State.ERROR })
+        }
     }
 
     /** The choice [amount] of the menu of the bar, [custom] the number typed for the custom one. */
-    fun downloadNext(novel: Novel, list: NovelChapterList, amount: DownloadAmount, custom: Int) = start {
+    fun downloadNext(novel: Novel, list: NovelChapterList, amount: DownloadAmount, custom: Int) {
         val targets = list.downloadTargets(amount, custom, novel.sortDescending())
 
-        if (targets.isNotEmpty()) downloads().download(novel, targets)
+        if (targets.isNotEmpty()) start(queued = true) { downloads().download(novel, targets) }
     }
 
     /** Deletes the downloads of the [selected] chapters of [novel]. */
@@ -64,7 +72,15 @@ internal class NovelDownloadActions(private val downloads: () -> ChapterDownload
     /** Every download of [novel], as Mihon deletes them once it left the library and the member asked. */
     fun deleteAll(novel: Novel) = start { downloads().deleteNovel(novel) }
 
-    private fun start(block: suspend () -> Unit) {
-        scope.launch { withContext(NonCancellable) { block() } }
+    private fun start(queued: Boolean = false, block: suspend () -> Unit) {
+        scope.launch {
+            withContext(NonCancellable) { block() }
+
+            if (queued && isActive) onQueued()
+        }
     }
 }
+
+/** The novel page applies its filters before choosing chapters in reading order. */
+internal fun NovelChapterList.downloadTargets(amount: DownloadAmount, custom: Int, descending: Boolean): List<Chapter> =
+    amount.targets(if (descending) chapters.asReversed() else chapters, downloadStates.keys, custom)

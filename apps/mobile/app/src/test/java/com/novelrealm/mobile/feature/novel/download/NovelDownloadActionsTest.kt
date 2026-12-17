@@ -3,6 +3,7 @@ package com.novelrealm.mobile.feature.novel.download
 import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.database.networkChapter
+import com.novelrealm.mobile.core.ui.download.DownloadAmount
 import com.novelrealm.mobile.feature.novel.chapters.NovelChapterList
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -10,7 +11,7 @@ import org.junit.Test
 private const val CHAPTERS = 30
 private const val MOST_CHAPTERS = 25
 
-class DownloadAmountTest {
+class NovelDownloadActionsTest {
 
     @Test
     fun theNext25TakeTheFirst25UnreadChaptersInReadingOrder() {

@@ -29,9 +29,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.WifiOff
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +50,8 @@ import com.novelrealm.mobile.core.designsystem.button.FloatingButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.ScrollFloatingActionButton
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.menu.NrMenu
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuSpec
@@ -59,6 +59,9 @@ import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.core.designsystem.spacing.padding
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 
 @Composable
 fun DownloadQueueScreen(navigation: DownloadQueueNavigation, modifier: Modifier = Modifier,
@@ -97,8 +100,8 @@ private fun DownloadQueueContent(state: DownloadQueueUiState, navigation: Downlo
 @Composable
 private fun QueueTitle(count: Int) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.download_queue_title), Modifier.weight(1f, fill = false), maxLines = 1,
-            overflow = TextOverflow.Ellipsis)
+        NrText(NrTextRole.Inherit, stringResource(R.string.download_queue_title), Modifier.weight(1f, fill = false),
+            NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis))
 
         if (count > 0) Pill("$count", style = MaterialTheme.typography.titleSmall)
     }
@@ -173,8 +176,9 @@ private fun WaitingNotice(reason: DownloadWarning, onSettings: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(enabled = reason == DownloadWarning.NO_WIFI, onClick = onSettings)
         .padding(horizontal = MaterialTheme.padding.medium, vertical = MaterialTheme.padding.small),
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Rounded.WifiOff, null, Modifier.padding(end = MaterialTheme.padding.medium),
+        NrIcon(NrIconSpec(Icons.Rounded.WifiOff, null), Modifier.padding(end = MaterialTheme.padding.medium),
             tint = MaterialTheme.colorScheme.error)
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        NrText(NrTextRole.Secondary, text,
+            options = NrTextOptions(color = MaterialTheme.colorScheme.onSurfaceVariant))
     }
 }
