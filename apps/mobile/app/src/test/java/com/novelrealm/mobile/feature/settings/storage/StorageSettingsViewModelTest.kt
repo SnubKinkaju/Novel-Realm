@@ -1,10 +1,10 @@
 package com.novelrealm.mobile.feature.settings.storage
 
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.data.download.DownloadTestbed
 import com.novelrealm.mobile.core.data.download.files.DownloadSpaceCheck
 import com.novelrealm.mobile.core.data.download.storage.StorageRepository
-import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
 import com.novelrealm.mobile.testing.MainDispatcherRule
@@ -71,6 +71,7 @@ class StorageSettingsViewModelTest {
         val (novel, chapters) = screen.bed.novelWithChapters(3)
 
         chapters.forEach { screen.bed.writeOnDisk(novel, it) }
+        assertTrue(screen.bed.root.listFiles().orEmpty().isNotEmpty())
         screen.bed.source.answer = { awaitCancellation() }
         screen.bed.manager.downloadChapters(novel, chapters.take(1), autoStart = false)
         screen.viewModel.onAction(StorageSettingsAction.DeleteAllDownloads)
@@ -79,25 +80,30 @@ class StorageSettingsViewModelTest {
         assertTrue(screen.bed.root.listFiles().orEmpty().isEmpty())
         assertEquals(0, screen.state.usage?.downloadCount)
         assertTrue(screen.bed.manager.queueState.value.isEmpty())
-        assertEquals(UiText.Resource(R.string.settings_downloads_deleted_message),
-            screen.state.notices.single().message)
+        assertEquals(0L, screen.state.usage?.downloads?.used)
+        assertTrue(screen.state.notices.isEmpty())
     }
 
     @Test
-    fun clearingTheChapterCacheTellsHowManyTextsWent() = runTest {
+    fun clearingTheChapterCacheUpdatesTheMeasuredSize() = runTest {
         val screen = screen()
 
         File(chapterCache, "a").writeText("1")
         File(chapterCache, "b").writeText("2")
+        screen.viewModel.onAction(StorageSettingsAction.Refresh)
+        runCurrent()
+        assertEquals(2L, screen.state.usage?.chapterCacheBytes)
+
         screen.viewModel.onAction(StorageSettingsAction.ClearChapterCache)
         runCurrent()
 
-        assertEquals(UiText.Plural(R.plurals.settings_chapter_cache_cleared_message, 2),
-            screen.state.notices.single().message)
         assertEquals(0L, screen.state.usage?.chapterCacheBytes)
+        assertTrue(chapterCache.listFiles().orEmpty().isEmpty())
 
-        screen.viewModel.onAction(StorageSettingsAction.NoticeShown(screen.state.notices.single().id))
+        val notice = screen.state.notices.single()
 
+        assertEquals(UiText.Plural(R.plurals.settings_chapter_cache_cleared_message, 2), notice.message)
+        screen.viewModel.onAction(StorageSettingsAction.NoticeShown(notice.id))
         assertTrue(screen.state.notices.isEmpty())
     }
 

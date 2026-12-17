@@ -1,13 +1,7 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.feature.appearance.theme
 
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -15,9 +9,12 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.preferences.AccentId
 import com.novelrealm.mobile.core.data.preferences.AppTheme
 import com.novelrealm.mobile.core.data.preferences.ThemeMode
+import com.novelrealm.mobile.core.designsystem.choice.NrChoice
+import com.novelrealm.mobile.core.designsystem.choice.NrChoiceGroup
+import com.novelrealm.mobile.core.designsystem.choice.NrSegments
 import com.novelrealm.mobile.core.designsystem.colorscheme.system.PaletteOptions
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
-import com.novelrealm.mobile.core.designsystem.spacing.padding
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.AccentPalette
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.themepicker.AppThemePicker
@@ -45,13 +42,10 @@ internal fun themePreferences(state: AppearanceUiState, change: (AppearanceActio
 
 @Composable
 private fun ThemeModeSelector(mode: ThemeMode, change: (AppearanceAction) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(MaterialTheme.padding.medium)) {
-        ThemeMode.entries.forEachIndexed { index, entry ->
-            SegmentedButton(selected = entry == mode, onClick = { change(AppearanceAction.SelectThemeMode(entry)) },
-                shape = SegmentedButtonDefaults.itemShape(index,
-                    ThemeMode.entries.size)) { Text(stringResource(entry.label)) }
-        }
-    }
+    val choices = ThemeMode.entries.map { NrChoice(it, stringResource(it.label)) }
+
+    NrSegments(NrChoiceGroup(choices, mode), { change(AppearanceAction.SelectThemeMode(it)) },
+        Modifier.padding(NrSpace.lg))
 }
 
 @Composable

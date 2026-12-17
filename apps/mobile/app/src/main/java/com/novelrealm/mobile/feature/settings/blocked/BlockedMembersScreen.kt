@@ -23,8 +23,7 @@ import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
-import com.novelrealm.mobile.core.ui.noticequeue.memberNotice
-import com.novelrealm.mobile.core.ui.noticequeue.memberNotices
+import com.novelrealm.mobile.core.ui.noticequeue.memberErrors
 import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
 import com.novelrealm.mobile.core.ui.person.PersonRow
 import com.novelrealm.mobile.core.ui.person.PersonRowEvents
@@ -39,8 +38,7 @@ internal fun BlockedMembersScreen(navigation: BlockedMembersNavigation, modifier
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val send = viewModel::onAction
     val list = rememberLazyListState()
-    val notices = state.notices.map { memberNotice(it.id, it.message, it.undo != null) }
-    val queue = memberNotices(notices) { id, undo -> send(BlockedMembersAction.NoticeHandled(id, undo)) }
+    val queue = memberErrors(state.notices) { id -> send(BlockedMembersAction.NoticeHandled(id)) }
     ReloadEffect { send(BlockedMembersAction.Load) }
 
     if (state.cursor != null && !state.loading) LoadMoreEffect(list) { send(BlockedMembersAction.More) }

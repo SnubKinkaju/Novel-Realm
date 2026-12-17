@@ -4,18 +4,18 @@ package com.novelrealm.mobile.feature.settings.about
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.navigation3.runtime.NavKey
-import com.novelrealm.mobile.R
 import com.novelrealm.mobile.BuildConfig
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
+import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
+import com.novelrealm.mobile.core.designsystem.surface.NrDivider
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmWordmark
 import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
 import kotlinx.serialization.Serializable
@@ -44,7 +44,7 @@ internal fun AboutScreen(navigation: AboutNavigation, updateStatus: String?, mod
 @Composable
 internal fun aboutSearchScreen(): List<Preference> = aboutPreferences({}, null) {}
 
-private val LogoPadding = 56.dp
+private val LogoPadding = NrLayout.logoPadding
 
 /** Mihon's About: the logo centred over a divider, the version, then the licences of what the app is built with. */
 @Composable
@@ -62,6 +62,6 @@ internal fun aboutPreferences(onLicenses: () -> Unit, updateStatus: String?, onC
 private fun LogoHeader() {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         NovelRealmWordmark(Modifier.padding(vertical = LogoPadding))
-        HorizontalDivider()
+        NrDivider()
     }
 }

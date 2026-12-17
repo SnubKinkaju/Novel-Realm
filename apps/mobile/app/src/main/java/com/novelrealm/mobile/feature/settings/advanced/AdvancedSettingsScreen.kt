@@ -21,9 +21,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
-import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
+import com.novelrealm.mobile.core.designsystem.notice.NrToast
+import com.novelrealm.mobile.core.designsystem.notice.showNrToast
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
 import com.novelrealm.mobile.core.sitenetwork.dns.DohProvider
@@ -42,11 +42,11 @@ internal data class BackgroundActivity(val optimized: Boolean, val onBattery: ()
 internal fun AdvancedSettingsScreen(onBack: (() -> Unit)?, onClearDatabase: () -> Unit, modifier: Modifier = Modifier,
     viewModel: AdvancedSettingsViewModel = viewModel(factory = AdvancedSettingsViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val notices = NrNoticeQueue(state.notices) { id, _ -> viewModel.onAction(AdvancedSettingsAction.NoticeShown(id)) }
+
+    NrToast(state.notices) { viewModel.onAction(AdvancedSettingsAction.NoticeShown(it)) }
 
     PreferenceScaffold(NrTopBarSpec(stringResource(R.string.settings_advanced_title), onBack),
-        advancedPreferences(backgroundActivity(onClearDatabase), state, viewModel::onAction), modifier,
-        NrScreenFeedback(notices = notices))
+        advancedPreferences(backgroundActivity(onClearDatabase), state, viewModel::onAction), modifier)
 }
 
 @Composable
@@ -108,8 +108,11 @@ private fun backgroundActivity(onClearDatabase: () -> Unit): BackgroundActivity 
     var optimized by remember { mutableStateOf(context.batteryOptimized()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { optimized = context.batteryOptimized() }
 
-    return BackgroundActivity(optimized, { context.openBatterySettings() }, { uri.openUri(DONT_KILL_MY_APP) },
-        onClearDatabase)
+    val disabled = stringResource(R.string.settings_battery_optimization_disabled_state)
+
+    return BackgroundActivity(optimized, {
+        if (optimized) context.openBatterySettings() else context.showNrToast(disabled)
+    }, { uri.openUri(DONT_KILL_MY_APP) }, onClearDatabase)
 }
 
 private fun Context.batteryOptimized(): Boolean =

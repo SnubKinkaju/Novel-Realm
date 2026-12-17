@@ -13,6 +13,8 @@ import com.novelrealm.mobile.core.sitenetwork.sites.SiteUserAgent
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import java.io.File
+import okhttp3.Cookie
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -108,10 +110,15 @@ class AdvancedSettingsViewModelTest {
     }
 
     @Test
-    fun clearingSaysWhatWasClearedUntilTheNoticeIsShown() {
+    fun clearingCookiesAndWebViewDataReportsEachResultOnce() {
+        val site = "https://novels.example/".toHttpUrl()
+        network.cookieJar.saveFromResponse(site, listOfNotNull(Cookie.parse(site, "a=b")))
+        assertEquals(listOf("b"), network.cookieJar.get(site).map { it.value })
+
         viewModel.onAction(AdvancedSettingsAction.ClearCookies)
         viewModel.onAction(AdvancedSettingsAction.ClearWebViewData)
 
+        assertTrue(network.cookieJar.get(site).all { it.value.isBlank() })
         assertEquals(listOf(UiText.Resource(R.string.settings_cookies_cleared_message),
             UiText.Resource(R.string.settings_webview_data_cleared_message)), notices())
 

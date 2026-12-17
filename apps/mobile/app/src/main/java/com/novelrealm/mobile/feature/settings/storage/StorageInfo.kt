@@ -18,23 +18,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.download.storage.StorageUsage
+import com.novelrealm.mobile.core.designsystem.placeholder.NrProgress
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.spacing.padding
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.ContentAlpha
-import com.novelrealm.mobile.core.designsystem.theme.header
 
-private val BarHeight = 12.dp
+private val BarHeight = NrSpace.md
 
 /** Mihon's gauge of the storage: how full the storage holding the downloads is, and what it has left. */
 @Composable
@@ -45,12 +45,13 @@ internal fun StorageInfo(usage: StorageUsage?, format: (Long) -> String, modifie
 
     Column(modifier.fillMaxWidth().padding(MaterialTheme.padding.medium),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall)) {
-        Text(stringResource(R.string.settings_storage_internal_label), style = MaterialTheme.typography.header)
-        LinearProgressIndicator({ if (total > 0) 1 - available / total.toFloat() else 0f },
+        NrText(NrTextRole.Header, stringResource(R.string.settings_storage_internal_label))
+        NrProgress({ if (total > 0) 1 - available / total.toFloat() else 0f },
             Modifier.clip(MaterialTheme.shapes.small).fillMaxWidth().height(BarHeight))
-        Text(stringResource(R.string.settings_storage_available_total_message, format(available), format(total)),
-            Modifier.alpha(ContentAlpha.SECONDARY), style = MaterialTheme.typography.bodySmall)
-        Text(pluralStringResource(R.plurals.settings_downloaded_chapters_count, count, count),
-            Modifier.alpha(ContentAlpha.SECONDARY), style = MaterialTheme.typography.bodySmall)
+        NrText(NrTextRole.Detail,
+            stringResource(R.string.settings_storage_available_total_message, format(available), format(total)),
+            Modifier.alpha(ContentAlpha.SECONDARY))
+        NrText(NrTextRole.Detail, pluralStringResource(R.plurals.settings_downloaded_chapters_count, count, count),
+            Modifier.alpha(ContentAlpha.SECONDARY))
     }
 }

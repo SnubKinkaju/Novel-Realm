@@ -24,6 +24,7 @@ import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences
 import com.novelrealm.mobile.di.appContainer
+import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -58,18 +59,29 @@ class StorageSettingsViewModel(
             StorageSettingsAction.Refresh -> measure()
             StorageSettingsAction.DeleteAllDownloads -> viewModelScope.launch {
                 storageRepository.deleteAllDownloads()
-                notify(UiText.Resource(R.string.settings_downloads_deleted_message))
                 usage.value = storageRepository.usage()
             }
             StorageSettingsAction.ClearChapterCache -> viewModelScope.launch {
-                val deleted = storageRepository.clearChapterCache()
-
-                notify(UiText.Plural(R.plurals.settings_chapter_cache_cleared_message, deleted))
-                usage.value = storageRepository.usage()
+                clearChapterCache()
             }
             is StorageSettingsAction.SetAutoClearChapterCache -> libraryPreferences.autoClearChapterCache.set(action.on)
             is StorageSettingsAction.NoticeShown -> notices.update { shown -> shown.filterNot { it.id == action.id } }
         }
+    }
+
+    private suspend fun clearChapterCache() {
+        val message = try {
+            val deleted = storageRepository.clearChapterCache()
+
+            usage.value = storageRepository.usage()
+            UiText.Plural(R.plurals.settings_chapter_cache_cleared_message, deleted)
+        } catch (_: IOException) {
+            UiText.Resource(R.string.settings_clear_failed_message)
+        } catch (_: SecurityException) {
+            UiText.Resource(R.string.settings_clear_failed_message)
+        }
+
+        notify(message)
     }
 
     private fun measure() {
