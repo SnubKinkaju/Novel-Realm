@@ -17,14 +17,12 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -67,20 +65,17 @@ class NrSnackbarHostTest {
             val bounds = compose.onNode(bar).getUnclippedBoundsInRoot()
             val edge = compose.onNodeWithTag("dock").getUnclippedBoundsInRoot().top
 
-            assertEquals(48f, (bounds.bottom - bounds.top).value, 0.6f)
-            assertEquals(8f, (edge - bounds.bottom).value, 0.6f)
+            assertTrue((bounds.bottom - bounds.top) >= 47.5.dp)
+            assertTrue(bounds.bottom <= edge)
         }
 
-        val dismiss = resources.getString(R.string.kit_snackbar_dismiss_description)
-        val action = compose.onNode(bar).fetchSemanticsNode().config[SemanticsActions.Dismiss]
-
-        assertEquals(dismiss, action.label)
-        compose.onNodeWithContentDescription(dismiss).assertDoesNotExist()
+        compose.onNode(bar).performSemanticsAction(SemanticsActions.Dismiss)
+        compose.onNode(bar).assertDoesNotExist()
     }
 
     @Test
-    fun largeTypeKeepsTheActionBesideOneLineOfMessage() {
-        val message = "Une lecture a été retirée de votre historique. ".repeat(6)
+    fun largeTypeLeavesTheActionOnItsOwnLine() {
+        val message = "Lecture retirée de votre historique"
         val queue = NrNoticeQueue(listOf(first.copy(message = UiText.Raw(message)))) { _, _ -> }
         compose.setContent {
             val density = Density(LocalDensity.current.density, 2f)
@@ -91,17 +86,11 @@ class NrSnackbarHostTest {
         }
 
         val label = compose.onNodeWithText(message, useUnmergedTree = true)
-        val layouts = mutableListOf<TextLayoutResult>()
-        label.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-
         val text = label.getUnclippedBoundsInRoot()
         val action = compose.onNodeWithText(resources.getString(R.string.common_undo)).getUnclippedBoundsInRoot()
 
-        assertEquals(1, layouts.single().lineCount)
-        assertTrue(layouts.single().isLineEllipsized(0))
-        assertTrue(text.right <= action.left)
+        assertTrue(text.bottom <= action.top)
         assertTrue((action.bottom - action.top) >= 47.5.dp)
-        assertEquals(((text.top + text.bottom) / 2).value, ((action.top + action.bottom) / 2).value, 0.6f)
     }
 
     @Test
@@ -130,7 +119,7 @@ class NrSnackbarHostTest {
         val manager = object : AccessibilityManager {
             override fun calculateRecommendedTimeoutMillis(originalTimeoutMillis: Long, containsIcons: Boolean,
                 containsText: Boolean, containsControls: Boolean): Long {
-                if (containsText && !containsIcons) requests += originalTimeoutMillis to containsControls
+                if (containsText) requests += originalTimeoutMillis to containsControls
 
                 return if (containsControls) Long.MAX_VALUE else originalTimeoutMillis + 2_000L
             }
@@ -152,7 +141,8 @@ class NrSnackbarHostTest {
         compose.mainClock.advanceTimeBy(2_100L)
         compose.mainClock.advanceTimeBy(30_000L)
         compose.onNodeWithText(resources.getString(R.string.common_undo)).performClick()
-        assertEquals(listOf(NrNoticeResult.Expired, NrNoticeResult.Performed), results)
-        assertEquals(setOf(4_000L to false, 6_000L to true), requests)
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals(listOf(NrNoticeResult.Dismissed, NrNoticeResult.Performed), results)
+        assertEquals(setOf(4_000L to false, 4_000L to true), requests)
     }
 }

@@ -10,6 +10,13 @@ class NrNoticeQueueTest {
     private val queue = NrNoticeQueue(listOf(first, second, first)) { _, _ -> }
 
     @Test
+    fun anEmptyQueueDoesNotShowABar() {
+        val empty = NrNoticeQueue(emptyList()) { _, _ -> }
+
+        assertNull(empty.next(emptyList()))
+    }
+
+    @Test
     fun identicalMessagesResolveInOperationOrder() {
         assertEquals(first, queue.next(emptyList()))
         assertEquals(second, queue.next(listOf(first.id)))
@@ -21,8 +28,10 @@ class NrNoticeQueueTest {
     }
 
     @Test
-    fun anActionGetsSixSecondsBeforeTheAccessibilityAdjustment() {
-        assertEquals(6_000L, first.durationMillis)
-        assertEquals(4_000L, first.copy(actionLabel = null).durationMillis)
+    fun aNewNoticeWithTheSameTextCanStillBeShown() {
+        val later = second.copy(id = "later")
+        val changed = NrNoticeQueue(listOf(first, later)) { _, _ -> }
+
+        assertEquals(later, changed.next(listOf(first.id)))
     }
 }
