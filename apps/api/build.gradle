@@ -21,7 +21,11 @@ java {
 	}
 }
 
+// Google's mirror of Maven Central first: the runners of GitHub Actions share their addresses, and Maven Central
+// answers 429 once one of them has downloaded too much, which failed whole builds. Maven Central stays the fallback
+// for an artifact the mirror does not hold yet.
 repositories {
+	maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
 	mavenCentral()
 }
 
