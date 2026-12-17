@@ -1,39 +1,39 @@
-package com.novelrealm.mobile.feature.reader.quote.motion
+package com.novelrealm.mobile.core.designsystem.motion
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class MotionLevelTest {
+class NrMotionScaleTest {
 
     @Test
     fun removedAnimationsShowEveryStateAtOnce() {
-        val level = MotionLevel.forAnimatorScale(0f)
+        val level = NrMotion.fromScale(0f)
 
-        assertEquals(MotionLevel.NONE, level)
+        assertEquals(NrMotion.Instant, level)
         assertFalse(level.animated)
         assertFalse(level.decorated)
     }
 
     @Test
     fun aShortenedScaleKeepsTheFadesAndDropsTheDecoration() {
-        val level = MotionLevel.forAnimatorScale(0.5f)
+        val level = NrMotion.fromScale(0.5f)
 
-        assertEquals(MotionLevel.REDUCED, level)
+        assertEquals(NrMotion.Reduced, level)
         assertTrue(level.animated)
         assertFalse(level.decorated)
     }
 
     @Test
     fun theDefaultOrASlowerScalePlaysEverything() {
-        assertEquals(MotionLevel.FULL, MotionLevel.forAnimatorScale(1f))
-        assertEquals(MotionLevel.FULL, MotionLevel.forAnimatorScale(5f))
-        assertTrue(MotionLevel.FULL.decorated)
+        assertEquals(NrMotion.Full, NrMotion.fromScale(1f))
+        assertEquals(NrMotion.Full, NrMotion.fromScale(5f))
+        assertTrue(NrMotion.Full.decorated)
     }
 
     @Test
     fun anUnreadableScaleFallsBackToFullMotion() {
-        assertEquals(MotionLevel.FULL, MotionLevel.forAnimatorScale(Float.NaN))
+        assertEquals(NrMotion.Full, NrMotion.fromScale(Float.NaN))
     }
 }

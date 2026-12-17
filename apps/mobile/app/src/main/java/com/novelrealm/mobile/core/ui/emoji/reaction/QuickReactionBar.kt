@@ -2,7 +2,6 @@ package com.novelrealm.mobile.core.ui.emoji.reaction
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,10 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,14 +33,25 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.color.NrPigment
+import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
 import com.novelrealm.mobile.core.designsystem.haptics.NrHaptics
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
-import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
+import com.novelrealm.mobile.core.designsystem.motion.platformMotion
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrEmojiGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
+import com.novelrealm.mobile.core.designsystem.surface.NrSurface
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceRole
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
+import com.novelrealm.mobile.core.designsystem.text.NrEmojiType
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.emoji.palette.QUICK_REACTION_COUNT
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionTarget
@@ -53,18 +60,14 @@ import kotlinx.coroutines.delay
 private const val PRESSED_SCALE = 1.3f
 private const val ENTRANCE_SCALE = 0.3f
 private const val ENTRANCE_STAGGER_MILLIS = 25L
-private const val POP_DAMPING = 0.6f
-private const val POP_STIFFNESS = 500f
 private const val BORDER_ALPHA = 0.4f
 
-private val BarMinHeight = 52.dp
-private val BarPadding = 6.dp
-private val SlotSize = 44.dp
-private val MoreSize = 34.dp
-private val BadgePadding = 5.dp
-private val BarShadow = 8.dp
-private val BarBorder = 0.5.dp
-private val QuickGlyphStyle = TextStyle(fontSize = 30.sp, lineHeight = 30.sp)
+private val BarMinHeight = NrEmojiGeometry.barHeight
+private val BarPadding = NrSocialGeometry.lineGap
+private val SlotSize = NrEmojiGeometry.cell
+private val MoreSize = NrEmojiGeometry.more
+private val BadgePadding = NrEmojiGeometry.mark
+private val BarBorder = NrEmojiGeometry.border
 
 /** One slot of the quick bar: an emoji, its count in tally mode, and whether the reader put it. */
 @Immutable
@@ -101,13 +104,9 @@ fun QuickReactionStrip(palette: ReactionPalette, target: ReactionTarget, onMore:
     val haptics = rememberNrHaptics()
     val colors = MaterialTheme.colorScheme
 
-    Surface(
-        shape = CircleShape,
-        color = colors.surfaceContainerHighest,
-        shadowElevation = BarShadow,
-        border = BorderStroke(BarBorder, colors.outlineVariant.copy(alpha = BORDER_ALPHA)),
-        modifier = modifier,
-    ) {
+    val border = BorderStroke(BarBorder, colors.outlineVariant.copy(alpha = BORDER_ALPHA))
+
+    NrSurface(NrSurfaceSpec(NrSurfaceRole.Overlay, NrShape.circle, NrElevation.modal, border = border), modifier) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.heightIn(min = BarMinHeight).padding(horizontal = BarPadding),
@@ -160,7 +159,7 @@ private fun QuickSlotButton(slot: QuickSlot, index: Int, onClick: () -> Unit) {
                 }
                 .background(slotFill(slot.mine), CircleShape),
         ) {
-            Text(slot.emoji, style = QuickGlyphStyle)
+            NrText(NrTextRole.Inherit, slot.emoji, options = NrTextOptions(style = NrEmojiType.quick))
         }
 
         slot.count?.let { count -> CountBadge(count, slot.mine, Modifier.align(Alignment.BottomEnd)) }
@@ -172,19 +171,16 @@ private fun QuickSlotButton(slot: QuickSlot, index: Int, onClick: () -> Unit) {
 private fun CountBadge(count: Long, mine: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
 
-    Text(
-        count.toString(),
-        style = MaterialTheme.typography.labelSmall,
-        color = if (mine) colors.onPrimary else colors.onSurface,
-        modifier = modifier
+    NrText(NrTextRole.Caption, count.toString(), modifier
             .background(if (mine) colors.primary else colors.surfaceContainerHigh, CircleShape)
             .padding(horizontal = BadgePadding),
-    )
+        NrTextOptions(color = if (mine) colors.onPrimary else colors.onSurface))
 }
 
 @Composable
 @ReadOnlyComposable
-private fun slotFill(mine: Boolean): Color = if (mine) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+private fun slotFill(mine: Boolean): Color =
+    if (mine) MaterialTheme.colorScheme.primaryContainer else NrPigment.transparent
 
 @Composable
 private fun MoreButton(index: Int, onMore: () -> Unit) {
@@ -203,9 +199,8 @@ private fun MoreButton(index: Int, onMore: () -> Unit) {
                 .background(colors.surfaceContainerHigh, CircleShape)
                 .clickable(role = Role.Button, onClick = onMore),
         ) {
-            Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.ui_reactions_more_description),
-                tint = colors.onSurfaceVariant,
-                modifier = Modifier.size(NrSize.iconInline))
+            NrIcon(NrIconSpec(Icons.Rounded.Add, stringResource(R.string.ui_reactions_more_description)),
+                Modifier.size(NrSize.iconInline), tint = colors.onSurfaceVariant)
         }
     }
 }
@@ -213,12 +208,19 @@ private fun MoreButton(index: Int, onMore: () -> Unit) {
 /** Each emoji pops in a little after the one before it, as the reaction bars of Messenger and Facebook. */
 @Composable
 private fun rememberStaggeredEntrance(index: Int): Float {
-    val reducedMotion = rememberReducedMotion()
+    val motion = platformMotion()
+    val reducedMotion = !motion.decorated
     val scale = remember { Animatable(if (reducedMotion) 1f else ENTRANCE_SCALE) }
 
-    LaunchedEffect(scale) {
+    LaunchedEffect(scale, motion) {
+        if (reducedMotion) {
+            scale.snapTo(1f)
+
+            return@LaunchedEffect
+        }
+
         delay(index * ENTRANCE_STAGGER_MILLIS)
-        scale.animateTo(1f, spring(dampingRatio = POP_DAMPING, stiffness = POP_STIFFNESS))
+        scale.animateTo(1f, motion.popSpring())
     }
 
     return scale.value

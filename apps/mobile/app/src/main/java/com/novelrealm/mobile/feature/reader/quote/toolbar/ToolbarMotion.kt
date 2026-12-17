@@ -2,19 +2,18 @@ package com.novelrealm.mobile.feature.reader.quote.toolbar
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import com.novelrealm.mobile.core.designsystem.motion.NrMotion
+import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 
 private const val APPEAR_DELAY_MILLIS = 90L
-private const val HIDE_MILLIS = 110
 
 /**
  * Store toolbar placement in chapter coordinates so scrolling follows the text without starting a placement animation.
@@ -28,26 +27,26 @@ internal class ToolbarMotion {
     var above by mutableStateOf(true)
         private set
 
-    suspend fun show(visible: Boolean, animated: Boolean) {
+    suspend fun show(visible: Boolean, policy: NrMotion) {
         when {
-            !animated -> appearance.snapTo(if (visible) 1f else 0f)
+            !policy.decorated -> appearance.snapTo(if (visible) 1f else 0f)
             visible -> {
                 delay(APPEAR_DELAY_MILLIS)
-                appearance.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 520f))
+                appearance.animateTo(1f, policy.popSpring())
             }
-            else -> appearance.animateTo(0f, tween(HIDE_MILLIS))
+            else -> appearance.animateTo(0f, policy.effect(Duration.fast))
         }
     }
 
-    suspend fun follow(placements: Flow<ToolbarPlacement>, scroll: () -> Float, animated: Boolean) {
+    suspend fun follow(placements: Flow<ToolbarPlacement>, scroll: () -> Float, policy: NrMotion) {
         placements.collectLatest { placement ->
             val target = placement.offset + Offset(0f, scroll())
             above = placement.above
 
-            if (appearance.value == 0f || !animated) {
+            if (appearance.value == 0f || !policy.decorated) {
                 position.snapTo(target)
             } else {
-                position.animateTo(target, spring(dampingRatio = 0.86f, stiffness = 520f))
+                position.animateTo(target, policy.followSpring())
             }
         }
     }

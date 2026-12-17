@@ -11,8 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
-import com.novelrealm.mobile.core.designsystem.haptics.NrHaptics
-import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
@@ -34,11 +32,6 @@ fun loopsAnimations(owner: NrAppearance = materialAppearance()): Boolean {
 
 fun <T> responsiveSpring(reducedMotion: Boolean): AnimationSpec<T> =
     (if (reducedMotion) NrMotion.Instant else NrMotion.Full).controlSpring()
-
-typealias DiscussionHaptics = NrHaptics
-
-@Composable
-fun rememberDiscussionHaptics(): DiscussionHaptics = rememberNrHaptics()
 
 @Composable
 fun rememberPopScale(lit: Boolean, owner: NrAppearance = materialAppearance()): Float {

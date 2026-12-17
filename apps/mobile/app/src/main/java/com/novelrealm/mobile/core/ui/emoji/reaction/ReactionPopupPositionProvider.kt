@@ -10,13 +10,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupPositionProvider
+import com.novelrealm.mobile.core.designsystem.spacing.NrEmojiGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import kotlin.math.roundToInt
 
 /** Below this distance from the top of the window, the popup would hide under the top bar: it goes below instead. */
-private val MinimumTop = 72.dp
+private val MinimumTop = NrEmojiGeometry.minimumTop
 
 /**
  * What a reaction popup points at, in pixels of the window: a point, and the half height of what is there, a line of

@@ -53,17 +53,17 @@ internal fun NrAppearance.QuoteToolbar(viewport: SelectionViewportState, showCom
     val text = remember(range, quote) { range.textIn(quote.blocks) }
     val length = text.trim(Character::isWhitespace).length
     val visible = quote.active && viewport.drag == null
-    val spatial = quote.motion.level.decorated
+    val policy = quote.motion.level
     val motion = remember { ToolbarMotion() }
     var size by remember { mutableStateOf(IntSize.Zero) }
     val spacing = with(LocalDensity.current) {
         ToolbarSpacing(ToolbarGap.toPx(), ClearanceBelowCaret.toPx(), ToolbarEdgeMargin.toPx())
     }
 
-    LaunchedEffect(visible, spatial) { motion.show(visible, spatial) }
-    LaunchedEffect(viewport, spacing, spatial) {
+    LaunchedEffect(visible, policy) { motion.show(visible, policy) }
+    LaunchedEffect(viewport, spacing, policy) {
         val placements = snapshotFlow { viewport.placement(size, spacing) }.filterNotNull()
-        motion.follow(placements, { viewport.shift }, spatial)
+        motion.follow(placements, { viewport.shift }, policy)
     }
 
     if (!visible) return

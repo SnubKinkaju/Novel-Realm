@@ -6,9 +6,12 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -21,17 +24,18 @@ import androidx.compose.ui.platform.LocalContext
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Curve
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
 
-private const val CONTROL_DAMPING = 0.90f
-private const val CONTROL_STIFFNESS = 700f
+private const val POP_DAMPING = 0.6f
 
-private const val SHEET_DAMPING = 1f
-private const val SHEET_STIFFNESS = 400f
+private const val FOLLOW_DAMPING = 0.86f
 
-private const val SELECTION_DAMPING = 0.85f
-private const val SELECTION_STIFFNESS = 500f
+private const val ANCHORED_STIFFNESS = 520f
 
 enum class NrMotion {
     Full, Reduced, Instant;
+
+    val animated: Boolean get() = this != Instant
+
+    val decorated: Boolean get() = this == Full
 
     fun <T> effect(duration: Int = Duration.normal): FiniteAnimationSpec<T> = when (this) {
         Full -> tween(duration, easing = Curve.standard)
@@ -39,14 +43,23 @@ enum class NrMotion {
         Instant -> snap()
     }
 
-    fun <T> controlSpring(): AnimationSpec<T> = spatial(CONTROL_DAMPING, CONTROL_STIFFNESS)
+    internal val scheme: MotionScheme by lazy { if (this == Full) MotionScheme.expressive() else QuietMotion(this) }
 
-    fun <T> sheetSpring(): AnimationSpec<T> = spatial(SHEET_DAMPING, SHEET_STIFFNESS)
+    fun <T> controlSpring(): AnimationSpec<T> = scheme.fastSpatialSpec()
 
-    fun <T> selectionSpring(): AnimationSpec<T> = spatial(SELECTION_DAMPING, SELECTION_STIFFNESS)
+    fun <T> sheetSpring(): AnimationSpec<T> = scheme.slowSpatialSpec()
 
-    private fun <T> spatial(damping: Float, stiffness: Float): AnimationSpec<T> =
-        if (this == Full) spring(dampingRatio = damping, stiffness = stiffness) else snap()
+    fun <T> selectionSpring(): AnimationSpec<T> = scheme.defaultSpatialSpec()
+
+    /** An element that springs into place beside an anchor, a selection or a caret, and overshoots once. */
+    fun <T> popSpring(): FiniteAnimationSpec<T> = if (this == Full) spring(POP_DAMPING, ANCHORED_STIFFNESS) else snap()
+
+    /** An element that keeps up with a moving anchor without bouncing. */
+    fun <T> followSpring(): AnimationSpec<T> = if (this == Full) spring(FOLLOW_DAMPING, ANCHORED_STIFFNESS) else snap()
+
+    /** Return a dragged surface to rest without crossing its origin. */
+    fun <T> returnSpring(): AnimationSpec<T> =
+        if (decorated) spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium) else snap()
 
     companion object {
         fun fromScale(scale: Float): NrMotion = when {
@@ -55,6 +68,21 @@ enum class NrMotion {
             else -> Full
         }
     }
+}
+
+/** Reduced motion permits a brief change of colour or opacity. Neither quiet mode moves controls. */
+private class QuietMotion(val policy: NrMotion) : MotionScheme {
+    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = snap()
+
+    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = snap()
+
+    override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = snap()
+
+    override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> = policy.effect()
+
+    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = policy.effect()
+
+    override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = policy.effect()
 }
 
 @Composable
@@ -83,7 +111,15 @@ internal fun systemMotion(): NrMotion {
 
 @Composable
 internal fun platformMotion(): NrMotion {
+    val theme = MaterialTheme.motionScheme
+
+    if (theme is QuietMotion) return theme.policy
+
     val scale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
 
     return NrMotion.fromScale(scale)
 }
+
+/** Settle a list row or header at its resting offset without bouncing past its neighbours. */
+internal fun <T> settleSpring(threshold: T? = null): FiniteAnimationSpec<T> =
+    spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow, threshold)

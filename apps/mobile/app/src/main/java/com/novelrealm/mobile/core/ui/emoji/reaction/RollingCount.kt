@@ -10,11 +10,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 
 /** A count whose digits roll up when it grows and down when it shrinks, as the counters of the social apps. */
 @Composable
@@ -27,7 +29,7 @@ fun RollingCount(count: Long, style: TextStyle, modifier: Modifier = Modifier) {
         label = "rollingCount",
         modifier = modifier,
     ) { value ->
-        Text(value.toString(), style = style)
+        NrText(NrTextRole.Inherit, value.toString(), options = NrTextOptions(style = style))
     }
 }
 

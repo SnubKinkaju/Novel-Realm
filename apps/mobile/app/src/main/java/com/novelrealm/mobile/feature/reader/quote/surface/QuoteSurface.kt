@@ -12,5 +12,6 @@ import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
 @Composable
 internal fun QuoteSurface(modifier: Modifier = Modifier, shape: Shape = NrShape.large,
     content: @Composable () -> Unit) {
-    NrSurface(NrSurfaceSpec(NrSurfaceRole.Raised, shape, NrElevation.menu, outlined = true), modifier, content)
+    NrSurface(NrSurfaceSpec(NrSurfaceRole.Raised, shape, NrElevation.menu, outlined = true), modifier,
+        content = content)
 }
