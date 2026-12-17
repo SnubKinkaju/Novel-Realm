@@ -31,7 +31,7 @@ The engine keeps the shape of Mihon's source API, and keiyoushi's `KeiSource` an
 - Bad, because a site that the themes and the named behaviours cannot describe needs Kotlin in the app, and waits for a release.
 - Bad, because the public repository lists the sites the app can read.
 - Bad, because GitHub serves every app: while it cannot be reached, the app and the API keep their last copies, and a new site waits.
-- Bad, because no validator of the folder runs as a check of the repository yet: `node extensions/build-index.mjs --check` and the test `ExtensionsFolderGateTest` are what holds it.
+- Bad, because no validator of the folder runs as a check of the repository yet: `node extensions/build-index.mjs --check` and the test `ExtensionsFolderGateTest` are what holds it. Since 2026-12-17 the CI of novel-realm/extensions runs the first on every change.
 
 ### Confirmation
 
@@ -39,4 +39,4 @@ The engine keeps the shape of Mihon's source API, and keiyoushi's `KeiSource` an
 
 ## More information
 
-The owner chose the JSON files and the repository on 2026-12-13, then on 2026-12-14 the raw files of `main` and the folder `extensions/` at the root. [Extensions](../features/extensions.md) explains the folder, the engine and the sources, [the README of the folder](../../extensions/README.md) how to change a file, and [Configuration](../operations/configuration.md) the settings of the index. Revisit when the folder moves to a repository of its own, or when a site needs a behaviour the closed list refuses.
+The owner chose the JSON files and the repository on 2026-12-13, then on 2026-12-14 the raw files of `main` and the folder `extensions/` at the root. [Extensions](../features/extensions.md) explains the folder, the engine and the sources, [the README of novel-realm/extensions](https://github.com/novel-realm/extensions#readme) how to change a file, and [Configuration](../operations/configuration.md) the settings of the index. On 2026-12-17 the owner moved the folder to the repository novel-realm/extensions, which checks it with `build-index.mjs --check` and which this one pins as the submodule `extensions/`, so that a fix of a site no longer touches the repository of the app. Revisit when a site needs a behaviour the closed list refuses.

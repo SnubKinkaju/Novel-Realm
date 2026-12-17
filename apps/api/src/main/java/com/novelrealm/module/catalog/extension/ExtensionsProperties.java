@@ -8,11 +8,11 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * docs/operations/configuration.md.
  *
  * @param indexUrl where {@code index.json} is read, as Spring resolves a resource: the raw file of the {@code main}
- *                 branch by default, which the app reads too, or a {@code file:} address of the repository's
+ *                 branch of novel-realm/extensions by default, which the app reads too, or a {@code file:} address of the repository's
  *                 {@code extensions/index.json} for a local stack. The site files are read relative to it.
  */
 @ConfigurationProperties(prefix = "novelrealm.extensions")
 record ExtensionsProperties(
-        @DefaultValue("https://raw.githubusercontent.com/novel-realm/Novel-Realm/main/extensions/index.json")
+        @DefaultValue("https://raw.githubusercontent.com/novel-realm/extensions/main/index.json")
         String indexUrl) {
 }

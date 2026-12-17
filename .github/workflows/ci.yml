@@ -79,11 +79,13 @@ jobs:
           filters: |
             api:
               - 'apps/api/**'
+              - 'extensions'
               - 'db/**'
               - '.github/actions/setup-gradle/**'
               - '.github/workflows/ci-api.yml'
             mobile:
               - 'apps/mobile/**'
+              - 'extensions'
               # The app generates its Retrofit client from the contract at build time.
               - 'apps/api/openapi.json'
               - 'tools/tasks/_lib/android.sh'

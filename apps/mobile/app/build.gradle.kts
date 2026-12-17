@@ -104,12 +104,12 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "BASE_URL", "\"$apiBaseUrl\"")
-        // The index of the extensions (site and theme files) the app downloads silently. One value, so the folder can
-        // move to a repository of its own without touching the code.
+        // The index of the extensions (site and theme files) the app downloads silently, from the repository
+        // novel-realm/extensions, which this one pins as the submodule extensions/.
         buildConfigField(
             "String",
             "EXTENSIONS_INDEX_URL",
-            "\"https://raw.githubusercontent.com/novel-realm/Novel-Realm/main/extensions/index.json\"",
+            "\"https://raw.githubusercontent.com/novel-realm/extensions/main/index.json\"",
         )
         firebaseValues.forEach { (field, value) -> buildConfigField("String", field, "\"$value\"") }
     }
@@ -278,7 +278,7 @@ val generateApiClient = tasks.register<GenerateTask>("generateApiClient") {
     importMappings = mapOf("JsonObject" to "kotlinx.serialization.json.JsonObject")
 }
 
-// Of the extensions/ folder of the repository, the app reads the index, themes/, sites/ and the logos of icons/, at the
+// Of the submodule extensions/, the pinned copy of novel-realm/extensions, the app reads the index, themes/, sites/ and the logos of icons/, at the
 // root of its assets: the files it falls back on offline, or before its first download. Its scripts, schemas and README
 // stay out of the APK.
 val extensionAssets = tasks.register<Sync>("extensionAssets") {
