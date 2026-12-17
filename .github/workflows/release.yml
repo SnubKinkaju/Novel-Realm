@@ -157,8 +157,8 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: |
-            ghcr.io/snubkinkaju/novel-realm-${{ matrix.image }}:${{ needs.version.outputs.version }}
-            ghcr.io/snubkinkaju/novel-realm-${{ matrix.image }}:latest
+            ghcr.io/novel-realm/novel-realm-${{ matrix.image }}:${{ needs.version.outputs.version }}
+            ghcr.io/novel-realm/novel-realm-${{ matrix.image }}:latest
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.version=${{ needs.version.outputs.version }}

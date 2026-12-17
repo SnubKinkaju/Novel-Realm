@@ -109,7 +109,7 @@ android {
         buildConfigField(
             "String",
             "EXTENSIONS_INDEX_URL",
-            "\"https://raw.githubusercontent.com/SnubKinkaju/Novel-Realm/main/extensions/index.json\"",
+            "\"https://raw.githubusercontent.com/novel-realm/Novel-Realm/main/extensions/index.json\"",
         )
         firebaseValues.forEach { (field, value) -> buildConfigField("String", field, "\"$value\"") }
     }

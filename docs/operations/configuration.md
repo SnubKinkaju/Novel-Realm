@@ -177,7 +177,7 @@ The block `novelrealm.extensions` of `application.yml` says where the API reads 
 
 | Property | Variable | Default | Role |
 |---|---|---|---|
-| `index-url` | `EXTENSIONS_INDEX_URL` | `https://raw.githubusercontent.com/SnubKinkaju/Novel-Realm/main/extensions/index.json` | The address of the index, read through the resource loader of Spring: an `https:` address, a `file:` path or a `classpath:` resource. Each site file is read relative to it, at the `path` the index gives. |
+| `index-url` | `EXTENSIONS_INDEX_URL` | `https://raw.githubusercontent.com/novel-realm/Novel-Realm/main/extensions/index.json` | The address of the index, read through the resource loader of Spring: an `https:` address, a `file:` path or a `classpath:` resource. Each site file is read relative to it, at the `path` the index gives. |
 
 The API reads the index at the first report, keeps it for an hour, and keeps its last good copy when a later reading fails, trying again five minutes later. A local stack that tests extensions not yet merged into `main` points the variable at the folder of the repository, such as `file:/extensions/index.json` with the folder `extensions` mounted read-only into the `api` container: Compose passes neither, so both are added to the `api` service of a local override. The tests read the fixtures of `apps/api/src/test/resources/extensions` and never the network.
 

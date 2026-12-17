@@ -9,7 +9,7 @@ services:
     restart: unless-stopped
 
   api:
-    image: ${NOVELREALM_IMAGES:-ghcr.io/snubkinkaju/novel-realm}-api:${NOVELREALM_VERSION:?the version to deploy, such as 1.3.0}
+    image: ${NOVELREALM_IMAGES:-ghcr.io/novel-realm/novel-realm}-api:${NOVELREALM_VERSION:?the version to deploy, such as 1.3.0}
     restart: unless-stopped
     # The server image and the published APK can come from different releases.
     environment:
@@ -17,5 +17,5 @@ services:
       NOVELREALM_APP_VERSION: ${NOVELREALM_APP_VERSION:-}
 
   web:
-    image: ${NOVELREALM_IMAGES:-ghcr.io/snubkinkaju/novel-realm}-web:${NOVELREALM_VERSION:?the version to deploy, such as 1.3.0}
+    image: ${NOVELREALM_IMAGES:-ghcr.io/novel-realm/novel-realm}-web:${NOVELREALM_VERSION:?the version to deploy, such as 1.3.0}
     restart: unless-stopped

@@ -139,8 +139,8 @@ EOF
 
   run -0 cat "$LOG"
   [[ $output == "backup
-pull ghcr.io/snubkinkaju/novel-realm-api:1.3.0
-pull ghcr.io/snubkinkaju/novel-realm-web:1.3.0
+pull ghcr.io/novel-realm/novel-realm-api:1.3.0
+pull ghcr.io/novel-realm/novel-realm-web:1.3.0
 checkout v1.3.0
 upgrade
 up 1.3.0 postgres
@@ -196,9 +196,9 @@ up 1.2.0 --no-build" ]]
 @test "deploy.sh leaves the clone where it is when an image of the release is missing" {
   touch "$DEPLOYMENT/.env"
 
-  MISSING_IMAGE=ghcr.io/snubkinkaju/novel-realm-web:1.3.0 run -1 deploy v1.3.0
+  MISSING_IMAGE=ghcr.io/novel-realm/novel-realm-web:1.3.0 run -1 deploy v1.3.0
 
-  [[ $output == *'No image ghcr.io/snubkinkaju/novel-realm-web:1.3.0'* ]]
+  [[ $output == *'No image ghcr.io/novel-realm/novel-realm-web:1.3.0'* ]]
   run -0 cat "$LOG"
   [[ $output != *checkout* ]]
 }

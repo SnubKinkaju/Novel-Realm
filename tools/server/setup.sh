@@ -7,7 +7,7 @@ set -euo pipefail
 HOME_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 readonly HOME_DIR
 readonly RUNNER_DIR=${RUNNER_DIR:-$HOME/actions-runner-novelrealm}
-readonly REPOSITORY_URL=${REPOSITORY_URL:-https://github.com/SnubKinkaju/Novel-Realm}
+readonly REPOSITORY_URL=${REPOSITORY_URL:-https://github.com/novel-realm/Novel-Realm}
 # The runner of GitHub Actions and the SHA-256 its release notes publish for linux-x64.
 readonly RUNNER_VERSION=2.338.2
 readonly RUNNER_SHA256=baebf204307bac6193480852732f0aba2ae97b6c5597c244f4d5558390147c40
