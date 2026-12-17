@@ -16,7 +16,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
 readonly ALIAS=novelrealm
 readonly LOCAL_PROPERTIES=$ROOT/apps/mobile/local.properties
 
-# Prints the name of the repository, such as SnubKinkaju/Novel-Realm, when the account of gh administers it.
+# Prints the name of the repository, such as novel-realm/Novel-Realm, when the account of gh administers it.
 admin_repository() {
   local repository admin
 

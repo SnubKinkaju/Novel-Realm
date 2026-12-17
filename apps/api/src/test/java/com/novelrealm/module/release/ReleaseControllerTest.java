@@ -23,7 +23,7 @@ import com.novelrealm.platform.security.TokenService;
 @TestPropertySource(properties = {"NOVELREALM_VERSION=1.4.0", "NOVELREALM_APP_VERSION=1.3.0"})
 class ReleaseControllerTest {
 
-    private static final String RELEASES = "https://github.com/SnubKinkaju/Novel-Realm/releases";
+    private static final String RELEASES = "https://github.com/novel-realm/Novel-Realm/releases";
 
     @Autowired
     private MockMvcTester mvc;
@@ -54,7 +54,7 @@ class ReleaseControllerTest {
 
     @Test
     void aServerWithoutAReleaseAdvertisesNone() {
-        LatestReleaseResponse latest = new ReleaseController(new ReleaseProperties("", "", "", "SnubKinkaju/Novel-Realm"))
+        LatestReleaseResponse latest = new ReleaseController(new ReleaseProperties("", "", "", "novel-realm/Novel-Realm"))
                 .latest()
                 .getBody();
 
@@ -64,7 +64,7 @@ class ReleaseControllerTest {
     @Test
     void anOlderDeploymentAdvertisesTheServerVersionAndTheConfiguredMinimum() {
         LatestReleaseResponse latest = new ReleaseController(
-                new ReleaseProperties(" 1.4.0 ", " ", "1.3.0", "SnubKinkaju/Novel-Realm"))
+                new ReleaseProperties(" 1.4.0 ", " ", "1.3.0", "novel-realm/Novel-Realm"))
                 .latest()
                 .getBody();
 

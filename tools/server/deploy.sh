@@ -7,7 +7,7 @@
 set -euo pipefail
 
 readonly HOME_DIR=${NOVELREALM_HOME:-$HOME/novelrealm}
-readonly IMAGES=${NOVELREALM_IMAGES:-ghcr.io/snubkinkaju/novel-realm}
+readonly IMAGES=${NOVELREALM_IMAGES:-ghcr.io/novel-realm/novel-realm}
 readonly PROBE_SECONDS=${PROBE_SECONDS:-180}
 readonly DEPLOYED=$HOME_DIR/.deployed
 

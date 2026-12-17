@@ -13,6 +13,6 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  */
 @ConfigurationProperties(prefix = "novelrealm.extensions")
 record ExtensionsProperties(
-        @DefaultValue("https://raw.githubusercontent.com/SnubKinkaju/Novel-Realm/main/extensions/index.json")
+        @DefaultValue("https://raw.githubusercontent.com/novel-realm/Novel-Realm/main/extensions/index.json")
         String indexUrl) {
 }

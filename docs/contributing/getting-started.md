@@ -18,7 +18,7 @@ The API also needs the OAuth client of a Google Cloud project, an ID and a secre
 1. Clone the repository and enter it:
 
    ```bash
-   git clone https://github.com/SnubKinkaju/Novel-Realm.git
+   git clone https://github.com/novel-realm/Novel-Realm.git
    cd Novel-Realm
    ```
 

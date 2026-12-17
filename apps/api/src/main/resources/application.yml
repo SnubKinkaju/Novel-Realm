@@ -160,7 +160,7 @@ novelrealm:
   # sites. The server keeps a copy for an hour. A local stack can read the repository's own file with a file: address.
   # See docs/operations/configuration.md.
   extensions:
-    index-url: ${EXTENSIONS_INDEX_URL:https://raw.githubusercontent.com/SnubKinkaju/Novel-Realm/main/extensions/index.json}
+    index-url: ${EXTENSIONS_INDEX_URL:https://raw.githubusercontent.com/novel-realm/Novel-Realm/main/extensions/index.json}
 
 # The OpenAPI description of the controllers (platform/web/OpenApiConfig). /v3/api-docs is served in the dev profile
 # (application-dev.yml) and in the tests only: production publishes no description of its API. The settings keep the

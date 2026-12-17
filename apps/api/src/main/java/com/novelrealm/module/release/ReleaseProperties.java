@@ -18,5 +18,5 @@ record ReleaseProperties(
         @DefaultValue("") String version,
         @DefaultValue("") String appVersion,
         @DefaultValue("") String minimumVersion,
-        @DefaultValue("SnubKinkaju/Novel-Realm") String repository) {
+        @DefaultValue("novel-realm/Novel-Realm") String repository) {
 }
