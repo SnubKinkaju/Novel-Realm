@@ -11,7 +11,7 @@
 // BrowseSourceViewModel.kt.
 // Modified for Novel Realm: one onAction entry; closing the search goes back to the popular novels rather than leaving
 // the screen; the default filters, which a source may read from a file, are built off the main thread; a source whose
-// extension is gone shows the name the phone stored for it; no setting hides the library's novels from a browse yet;
+// extension is gone shows the name the phone stored for it;
 // the long press of a cover goes through FavoriteToggles; the cards kept while the browse is hidden, behind a gate.
 package com.novelrealm.mobile.feature.explore.sourcebrowse
 
@@ -23,6 +23,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import androidx.paging.filter
 import androidx.paging.map
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.source.browse.BrowseFavoriteRepository
@@ -36,6 +37,7 @@ import com.novelrealm.mobile.core.preference.library.LibraryPreferences
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
+import com.novelrealm.mobile.feature.explore.favorite.FavoriteQuestion
 import com.novelrealm.mobile.feature.explore.favorite.FavoriteToggles
 import com.novelrealm.mobile.feature.explore.novelgrid.BrowseLayout
 import com.novelrealm.mobile.feature.explore.novelgrid.GridColumns
@@ -44,6 +46,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -111,8 +114,8 @@ class BrowseSourceViewModel(
             is BrowseSourceAction.AddDuplicate -> favorites.addDuplicate(action.question)
             is BrowseSourceAction.ChooseCategories -> favorites.choose(action.question, action.categoryIds)
             BrowseSourceAction.DismissDialog -> favorites.dismiss()
-            is BrowseSourceAction.UndoRemoval -> favorites.undo(action.novel)
-            BrowseSourceAction.RemovalShown -> favorites.removalShown()
+            BrowseSourceAction.ConfirmRemoval ->
+                (state.value.favorite.question as? FavoriteQuestion.Remove)?.let(favorites::remove)
             else -> Unit
         }
     }
@@ -156,9 +159,16 @@ class BrowseSourceViewModel(
     private fun show(listing: SourceListing, toolbarQuery: String?) {
         val browsed = source ?: return
 
+        val pages = sourceBrowseRepository.novels(browsed, listing).asCards().cachedIn(viewModelScope)
+        val hide = sourcePreferences.hideInLibraryItems.get()
+        val visible = if (!hide) pages else {
+            pages.combine(sourceBrowseRepository.favoriteIds(browsed.id)) { page, hidden ->
+                page.filter { it.value.id !in hidden }
+            }
+        }
+
         state.update {
-            it.copy(listing = listing, toolbarQuery = toolbarQuery,
-                novels = sourceBrowseRepository.novels(browsed, listing).asCards().cachedIn(viewModelScope))
+            it.copy(listing = listing, toolbarQuery = toolbarQuery, novels = visible, hideInLibraryItems = hide)
         }
     }
 

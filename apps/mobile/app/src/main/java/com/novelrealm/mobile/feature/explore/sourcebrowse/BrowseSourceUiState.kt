@@ -34,6 +34,7 @@ data class BrowseSourceUiState(
     val toolbarQuery: String? = null,
     val novels: Flow<PagingData<StateFlow<Novel>>> = emptyFlow(),
     val filtersShown: Boolean = false,
+    val hideInLibraryItems: Boolean = false,
     val layout: BrowseLayout = BrowseLayout.Compact,
     val columns: GridColumns = GridColumns(),
     val favorite: FavoritePrompt = FavoritePrompt(),

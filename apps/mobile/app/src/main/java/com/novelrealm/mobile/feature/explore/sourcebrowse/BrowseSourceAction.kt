@@ -39,8 +39,5 @@ sealed interface BrowseSourceAction {
 
     data object DismissDialog : BrowseSourceAction
 
-    /** The member undid the removal of [novel] from the library. */
-    data class UndoRemoval(val novel: Novel) : BrowseSourceAction
-
-    data object RemovalShown : BrowseSourceAction
+    data object ConfirmRemoval : BrowseSourceAction
 }

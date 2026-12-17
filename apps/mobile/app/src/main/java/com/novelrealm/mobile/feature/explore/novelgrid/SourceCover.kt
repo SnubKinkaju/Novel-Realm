@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CollectionsBookmark
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
@@ -36,6 +35,7 @@ import com.novelrealm.mobile.core.designsystem.grid.CompactGridItem
 import com.novelrealm.mobile.core.designsystem.grid.CoverBadges
 import com.novelrealm.mobile.core.designsystem.grid.GridArtwork
 import com.novelrealm.mobile.core.designsystem.grid.GridSelection
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.ui.catalogcover.CoverListRow
 import com.novelrealm.mobile.core.ui.catalogcover.CoverRowContent
 import com.novelrealm.mobile.core.ui.novel.COVER_RATIO_BOOK
@@ -55,7 +55,7 @@ private const val IN_LIBRARY_ALPHA = 0.34f
 internal fun SourceCover(novel: Novel, look: SourceCoverLook, selection: GridSelection,
     modifier: Modifier = Modifier) {
     val square = look.layout == BrowseLayout.List
-    val frame = CoverFrame(if (square) COVER_RATIO_SQUARE else COVER_RATIO_BOOK, MaterialTheme.shapes.extraSmall,
+    val frame = CoverFrame(if (square) COVER_RATIO_SQUARE else COVER_RATIO_BOOK, NrShape.tiny,
         artworkKey = novel.url)
     val alpha = if (novel.favorite) IN_LIBRARY_ALPHA else 1f
     val badges = CoverBadges(start = inLibraryBadge.takeIf { novel.favorite })

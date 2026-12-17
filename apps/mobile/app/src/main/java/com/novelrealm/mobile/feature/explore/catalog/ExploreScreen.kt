@@ -23,7 +23,6 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FilterList
-import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
@@ -40,8 +39,7 @@ import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbar
 import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbarOptions
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
-import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
-import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
+import com.novelrealm.mobile.core.designsystem.notice.NrToast
 import com.novelrealm.mobile.core.designsystem.pager.NrPagerTabRow
 import com.novelrealm.mobile.core.designsystem.pager.NrPagerTabs
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
@@ -90,11 +88,11 @@ fun ExploreScreen(navigation: ExploreNavigation, modifier: Modifier = Modifier,
             navigation.scrollToTop.whileShown(ExploreTab.Migrate, pager))
     }
 
-    val notices = NrNoticeQueue(extensions.notices) { id, _ ->
+    NrToast(extensions.notices) { id ->
         extensionsModel.onAction(ExtensionsAction.NoticeShown(id))
     }
 
-    Scaffold(modifier, bars = ScaffoldBars(snackbarHost = { NrSnackbarHost(notices) }, topBar = {
+    Scaffold(modifier, bars = ScaffoldBars(topBar = {
         Column {
             val searchable = tab == ExploreTab.Extensions
 
@@ -126,7 +124,7 @@ fun ExploreScreen(navigation: ExploreNavigation, modifier: Modifier = Modifier,
 }
 
 /**
- * Mihon's actions of each tab: the global search and the filter of the sources, the languages of the extensions; the
+ * Mihon's actions of each tab: the global search and the filter of the sources, the filter of the extensions; the
  * Migrate tab has none, its guide being Mihon's own site.
  */
 @Composable
@@ -139,8 +137,8 @@ private fun RowScope.ExploreActions(tab: ExploreTab, navigation: ExploreNavigati
             NrIconButton(NrIconButtonSpec(stringResource(R.string.common_filter_label), Icons.Outlined.FilterList),
                 { navigation.onLanguages(true) })
         }
-        ExploreTab.Extensions -> NrIconButton(NrIconButtonSpec(stringResource(R.string.explore_languages_description),
-            Icons.Outlined.Translate), { navigation.onLanguages(false) })
+        ExploreTab.Extensions -> NrIconButton(NrIconButtonSpec(stringResource(R.string.common_filter_label),
+            Icons.Outlined.FilterList), { navigation.onLanguages(false) })
         ExploreTab.Migrate -> Unit
     }
 }

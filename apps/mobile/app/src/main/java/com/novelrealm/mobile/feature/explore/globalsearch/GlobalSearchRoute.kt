@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.explore.globalsearch
 
+import androidx.compose.runtime.Immutable
 import androidx.navigation3.runtime.NavKey
 import com.novelrealm.mobile.core.data.novel.Novel
 import kotlinx.serialization.Serializable
@@ -14,4 +15,17 @@ data class GlobalSearchNavigation(
     val onOpenNovel: (novel: Novel) -> Unit,
     val onOpenSource: (sourceId: Long, query: String) -> Unit,
     val onHoldNovel: ((novel: Novel) -> Unit)? = null,
+)
+
+/**
+ * Where a result leads: the browse of its source on the same search, unless [openSource] is null, a novel, and the long
+ * press of a novel. The same for every source, so that a source that answers redraws its own row only.
+ * [currentSourceId] is the source of the novel a migration searches for, whose header is marked.
+ */
+@Immutable
+internal data class ResultLinks(
+    val openSource: ((sourceId: Long) -> Unit)?,
+    val openNovel: (novel: Novel) -> Unit,
+    val holdNovel: (novel: Novel) -> Unit = openNovel,
+    val currentSourceId: Long? = null,
 )
