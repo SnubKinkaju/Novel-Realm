@@ -4,12 +4,11 @@ import com.novelrealm.client.model.FollowRequestSummaryResponse
 import com.novelrealm.client.model.MemberRelationStatus
 import com.novelrealm.client.model.MemberSummaryResponse
 import com.novelrealm.mobile.core.data.account.MemberCommand
-import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.data.readersearch.SuggestedReaders
+import com.novelrealm.mobile.core.ui.noticequeue.MemberFeedback
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 import com.novelrealm.mobile.core.ui.noticequeue.keys
 import com.novelrealm.mobile.feature.member.rows.PeoplePage
-import java.util.UUID
 
 /**
  * One tab of the member lists. [privateList] says the member's lists are closed to the viewer; [summary] is the
@@ -23,7 +22,7 @@ data class MemberListUiState(
     val refreshing: Boolean = false,
     val privateList: Boolean = false,
     val busy: Set<Long> = emptySet(),
-    val notices: List<ListNotice> = emptyList(),
+    val notices: List<MemberFeedback> = emptyList(),
     val removals: List<PendingCommit<ListRemoval>> = emptyList(),
     val summary: FollowRequestSummaryResponse? = null,
     val ownerPseudo: String? = null,
@@ -43,11 +42,6 @@ data class MemberListUiState(
  */
 data class ListRemoval(val memberId: Long, val command: MemberCommand)
 
-/** A row muted already, which Undo unmutes and puts back at [index]. */
-data class MutedRow(val row: MemberSummaryResponse, val index: Int)
-
-data class ListNotice(val message: UiText, val undo: MutedRow? = null, val id: String = UUID.randomUUID().toString())
-
 /** The requests received the tab row counts: a refusal waiting for its notice to end has already left the list. */
 internal val MemberListUiState.receivedCount: Long
     get() {
@@ -64,6 +58,3 @@ internal fun MemberListUiState.withRows(rows: List<MemberSummaryResponse>) = cop
 
 internal fun MemberListUiState.withRelation(id: Long, relation: MemberRelationStatus) =
     withRows(page.rows.map { if (it.id == id) it.copy(relation = relation) else it })
-
-internal fun MemberListUiState.restored(undo: MutedRow) =
-    withRows(page.rows.toMutableList().apply { add(undo.index.coerceAtMost(size), undo.row) })

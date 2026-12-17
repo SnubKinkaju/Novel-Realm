@@ -48,13 +48,9 @@ class RelationshipRepository(private val follows: MemberFollowApi, private val s
 
     suspend fun similar(memberId: Long) = safeApiCall { suggestionApi.similar(memberId) }
 
-    /** Every screen hides [memberId] at once, before the server answers, so none shows it while the call runs. */
-    suspend fun dismiss(memberId: Long) = run {
-        hidden.tryEmit(memberId)
-        safeApiCall { suggestionApi.dismiss(memberId) }
+    suspend fun dismiss(memberId: Long) = safeApiCall { suggestionApi.dismiss(memberId) }.also {
+        if (it is ApiResult.Success) hidden.tryEmit(memberId)
     }
-
-    suspend fun restore(memberId: Long) = safeApiCall { suggestionApi.restore(memberId) }
 
     /** The members the viewer blocked, the last blocked first. */
     suspend fun blocked(cursor: String?) = safeApiCall { safety.blocks(cursor) }

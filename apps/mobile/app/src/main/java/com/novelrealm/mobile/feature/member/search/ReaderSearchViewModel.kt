@@ -148,50 +148,39 @@ class ReaderSearchViewModel(private val handle: SavedStateHandle, private val re
     }
 
     private fun dismiss(id: Long) {
-        val rows = state.value.suggestions.rows
-        val index = rows.indexOfFirst { it.member.id == id }
+        if (id in state.value.busy || state.value.suggestions.rows.none { it.member.id == id }) return
+        state.update { it.copy(busy = it.busy + id) }
 
-        if (index < 0) return
+        viewModelScope.launch {
+            val result = relationships.dismiss(id)
 
-        val notice = ReaderNotice(UiText.Resource(R.string.ui_member_hidden_message),
-            ReaderUndo.Suggestion(rows[index], index))
-        state.update {
-            it.copy(suggestions = it.suggestions.copy(rows = rows - rows[index]), notices = it.notices + notice)
+            state.update { current ->
+                val ready = current.copy(busy = current.busy - id)
+
+                when (result) {
+                    is ApiResult.Success -> ready.withoutSuggestion(id)
+                    is ApiResult.Error -> ready.copy(notices = ready.notices + ReaderNotice(result.toUiText()))
+                }
+            }
         }
-
-        viewModelScope.launch { relationships.dismiss(id) }
     }
 
     private fun clearRecents() {
         val cleared = recents.clear()
 
         if (cleared.isEmpty()) return
-        state.update { it
-            .copy(recents = emptyList(),
-                notices = it.notices + ReaderNotice(UiText.Resource(R.string.ui_reader_recents_cleared_message),
-            ReaderUndo.Recents(cleared))) }
+
+        val notice = ReaderNotice(UiText.Resource(R.string.ui_reader_recents_cleared_message), cleared)
+        state.update { it.copy(recents = emptyList(), notices = it.notices + notice) }
     }
 
     private fun resolve(action: ReaderSearchAction.NoticeHandled) {
         val notice = state.value.notices.firstOrNull { it.id == action.id } ?: return
         state.update { it.copy(notices = it.notices - notice) }
 
-        if (action.undo) undo(notice.undo)
-    }
-
-    private fun undo(undo: ReaderUndo?) {
-        when (undo) {
-            is ReaderUndo.Suggestion -> {
-                val row = undo.row
-                state.update {
-                    val rows = it.suggestions.rows.toMutableList().apply { add(undo.index.coerceAtMost(size), row) }
-                    it.copy(suggestions = it.suggestions.copy(rows = rows))
-                }
-
-                viewModelScope.launch { relationships.restore(row.member.id) }
-            }
-            is ReaderUndo.Recents -> state.update { it.copy(recents = recents.restore(undo.readers)) }
-            null -> Unit
+        if (action.undo && notice.cleared.isNotEmpty()) {
+            val restored = recents.restore(notice.cleared)
+            state.update { it.copy(recents = restored) }
         }
     }
 

@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.UUID
 
 /**
  * Readers suggested to the viewer, or close to a profile. [loaded] says the list arrived, even empty; [failed] that it
@@ -24,20 +23,15 @@ data class SuggestedReaders(
     val failed: Boolean = false,
     val busy: Set<Long> = emptySet(),
     val touched: Set<Long> = emptySet(),
-    val notices: List<SuggestionNotice> = emptyList(),
+    val notices: List<MemberFeedback> = emptyList(),
 )
-
-/** [row] and [index] put back a dismissed suggestion. */
-data class SuggestionNotice(val message: MemberFeedback, val row: MemberSuggestionResponse? = null, val index: Int = 0,
-    val id: String = UUID.randomUUID().toString())
 
 /** Whose suggestions: the viewer's own when [profileId] is null, else the readers close to that profile. */
 data class SuggestionSource(val limit: Int, val profileId: Long? = null)
 
 /**
  * A short list of suggested readers that a panel or a carousel shows, whatever screen holds it: its owner's
- * ViewModel gives it its scope. Following flips the pill in place; dismissing hides the reader at once, on the server
- * too, until « Annuler » brings them back where they were.
+ * ViewModel gives it its scope. A successful dismissal removes the reader from every suggestion list.
  */
 class SuggestionDeck(private val source: SuggestionSource, private val relationships: RelationshipRepository,
     private val scope: CoroutineScope) {
@@ -67,36 +61,33 @@ class SuggestionDeck(private val source: SuggestionSource, private val relations
                     state.update { it.copy(touched = it.touched + id) }
                 }
                 is ApiResult.Error -> state.update {
-                    it.copy(notices = it.notices + SuggestionNotice(MemberFeedback.Failure(result)))
+                    it.copy(notices = it.notices + MemberFeedback(result))
                 }
             }
         }
     }
 
     fun dismiss(id: Long) {
-        val rows = state.value.rows
-        val index = rows.indexOfFirst { it.member.id == id }
+        if (id in state.value.busy || state.value.rows.none { it.member.id == id }) return
 
-        if (index < 0) return
+        state.update { it.copy(busy = it.busy + id) }
+        scope.launch {
+            val result = relationships.dismiss(id)
 
-        val notice = SuggestionNotice(MemberFeedback.SuggestionHidden, rows[index], index)
-        state.update { it.copy(rows = rows - rows[index], touched = it.touched + id, notices = it.notices + notice) }
-        scope.launch { relationships.dismiss(id) }
+            state.update { current ->
+                val ready = current.copy(busy = current.busy - id)
+
+                when (result) {
+                    is ApiResult.Success -> ready.copy(rows = ready.rows.filterNot { it.member.id == id },
+                        touched = ready.touched + id)
+                    is ApiResult.Error -> ready.copy(notices = ready.notices + MemberFeedback(result))
+                }
+            }
+        }
     }
 
-    fun resolve(noticeId: String, undo: Boolean) {
-        val notice = state.value.notices.firstOrNull { it.id == noticeId } ?: return
-        state.update { it.copy(notices = it.notices - notice) }
-
-        val row = notice.row
-
-        if (!undo || row == null) return
-        state.update {
-            val rows = it.rows.toMutableList().apply { add(notice.index.coerceAtMost(size), row) }
-            it.copy(rows = rows, touched = it.touched - row.member.id)
-        }
-
-        scope.launch { relationships.restore(row.member.id) }
+    fun resolve(noticeId: String) {
+        state.update { current -> current.copy(notices = current.notices.filterNot { it.id == noticeId }) }
     }
 
     private suspend fun load() {
@@ -118,7 +109,6 @@ class SuggestionDeck(private val source: SuggestionSource, private val relations
         }
     }
 
-    /** A reader dismissed, muted or blocked elsewhere leaves without a notice: the screen that did it gave one. */
     private fun forget(id: Long) = state.update { current ->
         current.copy(rows = current.rows.filterNot { it.member.id == id })
     }
