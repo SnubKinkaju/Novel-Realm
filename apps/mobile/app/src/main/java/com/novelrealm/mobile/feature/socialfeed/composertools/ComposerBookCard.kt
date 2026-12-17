@@ -14,25 +14,28 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.core.designsystem.text.resolve
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.network.resolveImageUrl
 import com.novelrealm.mobile.core.ui.bookcard.BookCardFrame
 import com.novelrealm.mobile.core.ui.bookcard.BookCardSize
@@ -58,12 +61,14 @@ fun ComposerBookCard(card: BookCardLine, events: BookCardEvents, modifier: Modif
         Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.md), verticalAlignment = Alignment.CenterVertically) {
             BookThumb(card.cover)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NrSpace.hair)) {
-                Text(card.title, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleSmall)
+                NrText(NrTextRole.Item, card.title,
+                    options = NrTextOptions(color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(card.line.resolve(), Modifier.weight(1f, fill = false), colors.onSurfaceVariant, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-                    Icon(Icons.Outlined.ExpandMore, null, Modifier.size(NrSize.iconMeta), colors.onSurfaceVariant)
+                    NrText(NrTextRole.Secondary, card.line.resolve(), Modifier.weight(1f, fill = false),
+                        NrTextOptions(color = colors.onSurfaceVariant, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis))
+                    NrIcon(NrIconSpec(Icons.Outlined.ExpandMore, null), Modifier.size(NrSize.iconMeta),
+                        tint = colors.onSurfaceVariant)
                 }
             }
 
@@ -81,7 +86,8 @@ internal fun BookThumb(cover: String?, modifier: Modifier = Modifier) {
 
     Box(modifier.width(BookCardSize.Inline.cover).aspectRatio(NrLayout.coverRatio).clip(NrShape.small)
         .background(colors.surfaceVariant), contentAlignment = Alignment.Center) {
-        Icon(Icons.AutoMirrored.Outlined.MenuBook, null, Modifier.size(NrSize.iconInline), colors.onSurfaceVariant)
+        NrIcon(NrIconSpec(Icons.AutoMirrored.Outlined.MenuBook, null), Modifier.size(NrSize.iconInline),
+            tint = colors.onSurfaceVariant)
         cover?.let {
             AsyncImage(resolveImageUrl(it), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
         }
@@ -95,7 +101,7 @@ fun ComposerAudience(line: AudienceLine, modifier: Modifier = Modifier) {
     val tint = if (line.declared) colors.primary else colors.onSurfaceVariant
 
     Row(modifier, Arrangement.spacedBy(NrSpace.xs), Alignment.CenterVertically) {
-        Icon(Icons.Outlined.VisibilityOff, null, Modifier.size(NrSize.iconMeta), tint)
-        Text(line.text.resolve(), color = tint, style = MaterialTheme.typography.bodySmall)
+        NrIcon(NrIconSpec(Icons.Outlined.VisibilityOff, null), Modifier.size(NrSize.iconMeta), tint = tint)
+        NrText(NrTextRole.Detail, line.text.resolve(), options = NrTextOptions(color = tint))
     }
 }

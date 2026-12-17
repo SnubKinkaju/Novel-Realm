@@ -7,12 +7,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.core.data.communitypick.PickChapter
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeleton
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
 import com.novelrealm.mobile.core.designsystem.row.NrListRow
@@ -60,8 +61,9 @@ data class ChapterChoices(val chapters: List<PickChapter>?, val current: Long?)
 @Composable
 private fun Picked(picked: Boolean) {
     if (picked) {
-        Icon(Icons.Outlined.Check, stringResource(com.novelrealm.mobile.R.string.common_selected_state),
-            Modifier.size(NrSize.iconAction), MaterialTheme.colorScheme.primary)
+        NrIcon(
+            NrIconSpec(Icons.Outlined.Check, stringResource(com.novelrealm.mobile.R.string.common_selected_state)),
+            Modifier.size(NrSize.iconAction), tint = MaterialTheme.colorScheme.primary)
     }
 }
 

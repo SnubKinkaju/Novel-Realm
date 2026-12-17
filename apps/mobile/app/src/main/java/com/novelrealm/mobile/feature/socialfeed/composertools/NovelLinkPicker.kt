@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +25,9 @@ import com.novelrealm.mobile.core.designsystem.row.ListGroupHeader
 import com.novelrealm.mobile.core.designsystem.row.NrListRow
 import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.date.parseInstant
@@ -94,9 +96,9 @@ private fun NovelLinkList(choices: NovelLinkChoices, events: NovelLinkEvents) {
         }
 
         item {
-            Text(stringResource(R.string.feed_link_novel_hint),
+            NrText(NrTextRole.Detail, stringResource(R.string.feed_link_novel_hint),
                 Modifier.padding(horizontal = NrSpace.lg, vertical = NrSpace.sm),
-                MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                NrTextOptions(color = MaterialTheme.colorScheme.onSurfaceVariant))
         }
     }
 }
