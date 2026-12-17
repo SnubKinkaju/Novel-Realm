@@ -16,9 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,10 +40,15 @@ import com.novelrealm.mobile.core.designsystem.focusmenu.NrFocusMenu
 import com.novelrealm.mobile.core.designsystem.focusmenu.NrFocusMenuSpec
 import com.novelrealm.mobile.core.designsystem.haptics.NrHaptics
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.shape.NrClusterPosition
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Opacity
@@ -137,8 +140,8 @@ private fun Modifier.widthAtMost(fraction: Float): Modifier = layout { measurabl
 
 @Composable
 private fun FailedMark() {
-    Icon(Icons.Outlined.ErrorOutline, null, Modifier.padding(end = NrSpace.xs).size(NrSize.iconMeta),
-        MaterialTheme.colorScheme.error)
+    NrIcon(NrIconSpec(Icons.Outlined.ErrorOutline, null), Modifier.padding(end = NrSpace.xs).size(NrSize.iconMeta),
+        tint = MaterialTheme.colorScheme.error)
 }
 
 @Composable
@@ -216,8 +219,8 @@ private fun TimeLine(item: BubbleItem) {
     val spec = tween<IntSize>(if (motion == NrMotion.Full) Duration.normal else 0)
 
     AnimatedVisibility(item.timeShown, enter = expandVertically(spec), exit = shrinkVertically(spec)) {
-        Text(text, Modifier.padding(top = NrSpace.xs), MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelMedium)
+        NrText(NrTextRole.Meta, text, Modifier.padding(top = NrSpace.xs),
+            NrTextOptions(color = MaterialTheme.colorScheme.onSurfaceVariant))
     }
 }
 

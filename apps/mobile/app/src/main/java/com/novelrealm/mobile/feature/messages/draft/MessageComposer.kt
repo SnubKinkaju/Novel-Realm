@@ -1,15 +1,6 @@
 package com.novelrealm.mobile.feature.messages.draft
 
 import androidx.compose.foundation.background
-import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Opacity
-import com.novelrealm.mobile.core.designsystem.button.NrCompactControl
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.Alignment
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Icon
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,29 +11,34 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import com.novelrealm.mobile.core.designsystem.shape.NrShape
-import com.novelrealm.mobile.core.designsystem.spacing.NrSize
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.button.NrIconKind
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.ui.composer.ComposerBar
 import com.novelrealm.mobile.core.ui.composer.ComposerBarActions
@@ -55,8 +51,10 @@ import com.novelrealm.mobile.feature.messages.people.MentionLookup
 import com.novelrealm.mobile.feature.messages.people.MessageMentionsPanel
 
 private const val COMPOSER_LINES = 6
-private val AccentBar = 3.dp
-private val StripShape = RoundedCornerShape(topStart = NrSpace.md + NrSpace.hair, topEnd = NrSpace.md + NrSpace.hair)
+private val AccentBar = NrSocialGeometry.quoteRule
+private val StripShape = NrShape.large.copy(
+    bottomStart = CornerSize(NrSpace.none), bottomEnd = CornerSize(NrSpace.none),
+)
 
 /** The field of a conversation: the strip of a reply or an edit, the attachment, the suggestions, then the bar. */
 @Composable
@@ -136,11 +134,11 @@ private fun ContextStrip(context: DraftContextLine, cancel: () -> Unit) {
 
         Column(Modifier.weight(1f).semantics(mergeDescendants = true) {},
             verticalArrangement = Arrangement.spacedBy(NrSpace.hair)) {
-            Text(context.title, color = colors.primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.labelLarge)
+            NrText(NrTextRole.Label, context.title,
+                options = NrTextOptions(color = colors.primary, maxLines = 1, overflow = TextOverflow.Ellipsis))
             context.excerpt?.takeIf(String::isNotBlank)?.let {
-                Text(it, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.labelMedium)
+                NrText(NrTextRole.Meta, it, options = NrTextOptions(color = colors.onSurfaceVariant, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis))
             }
         }
 
@@ -149,18 +147,11 @@ private fun ContextStrip(context: DraftContextLine, cancel: () -> Unit) {
     }
 }
 
-/** The « + » of the composer, filled with the theme's accent container so it reads as the way to attach. */
+/** Editing an existing message keeps its attachment fixed. */
 @Composable
 private fun AttachButton(ready: Boolean, attach: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
+    val label = stringResource(com.novelrealm.mobile.R.string.messages_attachment_add_description)
+    val status = if (ready) NrButtonStatus.Ready else NrButtonStatus.Disabled
 
-    val attachLabel = stringResource(com.novelrealm.mobile.R.string.messages_attachment_add_description)
-    Surface(attach, Modifier.semantics { contentDescription = attachLabel }
-        .alpha(if (ready) 1f else Opacity.disabledInk),
-        enabled = ready, shape = NrShape.circle, color = colors.primaryContainer,
-        contentColor = colors.onPrimaryContainer) {
-        Box(Modifier.size(NrCompactControl), contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.Add, null, Modifier.size(NrSize.iconInline))
-        }
-    }
+    NrIconButton(NrIconButtonSpec(label, Icons.Outlined.Add, NrIconKind.Tonal, status), attach)
 }

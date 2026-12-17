@@ -8,24 +8,27 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.res.stringResource
 import coil3.compose.AsyncImage
 import com.novelrealm.client.model.MessagePostResponse
 import com.novelrealm.client.model.MessageShareResponse
-import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerLine
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.network.resolveImageUrl
@@ -53,8 +56,8 @@ internal fun HiddenShareCard(share: MessageShareResponse, reason: NrVeilReason, 
     modifier: Modifier = Modifier) {
     BookCardFrame(modifier.width(ShareWidth)) {
         Column {
-            Text(share.novelTitle, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.titleSmall)
+            NrText(NrTextRole.Item, share.novelTitle,
+                options = NrTextOptions(maxLines = 2, overflow = TextOverflow.Ellipsis))
             NrSpoilerLine(reason, onReveal)
         }
     }
@@ -73,9 +76,8 @@ internal fun PostShareCard(post: MessagePostResponse, modifier: Modifier = Modif
 
     BookCardFrame(modifier) {
         if (!post.available || author == null) {
-            Text(stringResource(R.string.messages_share_post_unavailable_message), color = colors.onSurfaceVariant,
-                fontStyle = FontStyle.Italic,
-                style = MaterialTheme.typography.bodyMedium)
+            NrText(NrTextRole.Secondary, stringResource(R.string.messages_share_post_unavailable_message),
+                options = NrTextOptions(color = colors.onSurfaceVariant, fontStyle = FontStyle.Italic))
 
             return@BookCardFrame
         }
@@ -94,8 +96,9 @@ internal fun PostShareCard(post: MessagePostResponse, modifier: Modifier = Modif
 private fun PostAuthor(author: AvatarIdentity) {
     Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.sm), verticalAlignment = Alignment.CenterVertically) {
         UserAvatar(author, NrSize.iconInline)
-        Text(author.pseudo.orEmpty(), color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+        NrText(NrTextRole.Item, author.pseudo.orEmpty(),
+            options = NrTextOptions(color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
+                overflow = TextOverflow.Ellipsis))
     }
 }
 
@@ -108,8 +111,9 @@ private fun PostWords(post: MessagePostResponse) {
 
     Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
         excerpt?.let {
-            Text(it, Modifier.weight(1f), MaterialTheme.colorScheme.onSurface, maxLines = EXCERPT_LINES,
-                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+            NrText(NrTextRole.Secondary, it, Modifier.weight(1f),
+                NrTextOptions(color = MaterialTheme.colorScheme.onSurface, maxLines = EXCERPT_LINES,
+                    overflow = TextOverflow.Ellipsis))
         }
 
         thumbnail?.let {
@@ -124,9 +128,9 @@ private fun PostBook(title: String) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
     Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.xs), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.AutoMirrored.Outlined.MenuBook, null, Modifier.size(NrSize.iconMeta), muted)
-        Text(title, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodySmall)
+        NrIcon(NrIconSpec(Icons.AutoMirrored.Outlined.MenuBook, null), Modifier.size(NrSize.iconMeta), tint = muted)
+        NrText(NrTextRole.Detail, title,
+            options = NrTextOptions(color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis))
     }
 }
 

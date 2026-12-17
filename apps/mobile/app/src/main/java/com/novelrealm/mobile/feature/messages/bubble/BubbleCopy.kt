@@ -12,22 +12,23 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.OutlinedFlag
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeCommand
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeRow
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeSpec
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
 import java.time.Instant
 import kotlin.math.abs
@@ -108,8 +109,8 @@ private fun BoxScope.ReplyHint(offset: Float, threshold: Float) {
         .padding(horizontal = NrSpace.md).size(NrSize.iconState).clearAndSetSemantics {}
         .graphicsLayer { alpha = grown; scaleX = grown; scaleY = grown }
         .background(MaterialTheme.colorScheme.surfaceVariant, NrShape.circle), contentAlignment = Alignment.Center) {
-        Icon(Icons.AutoMirrored.Outlined.Reply, null, Modifier.size(NrSize.iconMeta),
-            MaterialTheme.colorScheme.onSurfaceVariant)
+        NrIcon(NrIconSpec(Icons.AutoMirrored.Outlined.Reply, null), Modifier.size(NrSize.iconMeta),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -43,9 +42,12 @@ import com.novelrealm.mobile.core.designsystem.shape.nrBubbleShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.designsystem.veil.veilOf
-import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.ui.gif.AnimatedGif
 import com.novelrealm.mobile.core.ui.gif.GifHeartButton
 import com.novelrealm.mobile.core.ui.gif.GifRatioCache
@@ -78,8 +80,7 @@ internal fun BubbleBody(item: BubbleItem, events: BubbleEvents, hold: () -> Unit
             events.nav.quoteCard(share, Modifier.width(NrSize.gridMin * 2).clip(MaterialTheme.shapes.large))
         share != null -> ShareCard(share, Modifier.shareGestures(item, events, hold))
         msg.gifUrl != null -> MessageGif(msg, item, events)
-        isEmojiOnly(msg.text) -> Text(msg.text.orEmpty().trim(),
-            style = MaterialTheme.typography.displaySmall)
+        isEmojiOnly(msg.text) -> NrText(NrTextRole.Display, msg.text.orEmpty().trim())
         else -> TextBubble(item, events)
     }
 }
@@ -102,7 +103,7 @@ private fun MessageText(msg: DirectMessageResponse, mine: Boolean, events: Bubbl
     val style = MaterialTheme.typography.bodyLarge.copy(color = LocalContentColor.current)
 
     if (msg.mentions.isEmpty()) {
-        Text(msg.text.orEmpty(), style = style)
+        NrText(NrTextRole.Inherit, msg.text.orEmpty(), options = NrTextOptions(style = style))
 
         return
     }
@@ -110,10 +111,8 @@ private fun MessageText(msg: DirectMessageResponse, mine: Boolean, events: Bubbl
     val text = MentionedText(msg.text.orEmpty(), msg.mentions.map { MentionResponse(it.pseudo, it.pseudo, it.id) })
     val scheme = MaterialTheme.colorScheme
 
-    // MentionText draws mentions in the accent, which an own bubble already fills: they take its ink there.
-    MaterialTheme(colorScheme = if (mine) scheme.copy(primary = scheme.onPrimary) else scheme) {
-        MentionText(text, style, onMentionClick = events.nav.onMember)
-    }
+    MentionText(text, style, accent = if (mine) scheme.onPrimary else scheme.primary,
+        onMentionClick = events.nav.onMember)
 }
 
 @Composable
@@ -123,9 +122,8 @@ private fun RemovedBubble(item: BubbleItem) {
 
     Box(Modifier.clip(shape).border(NrLayout.hairline, colors.outlineVariant, shape)
         .padding(horizontal = NrSpace.md, vertical = NrSpace.sm)) {
-        Text(stringResource(R.string.messages_bubble_removed_message), color = colors.onSurfaceVariant,
-            fontStyle = FontStyle.Italic,
-            style = MaterialTheme.typography.bodyMedium)
+        NrText(NrTextRole.Secondary, stringResource(R.string.messages_bubble_removed_message),
+            options = NrTextOptions(color = colors.onSurfaceVariant, fontStyle = FontStyle.Italic))
     }
 }
 

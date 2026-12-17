@@ -10,36 +10,39 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Reply
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.ReplyResponse
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
 
 /** The share of the timeline's width a quote takes at most, narrower than the bubble that answers it. */
 private const val QUOTE_WIDTH = 0.7f
 
 /** How far the answering bubble covers the foot of its quote, so that the two read as one. */
-private val Tuck = 10.dp
+private val Tuck = NrSocialGeometry.replyInset
 
 /**
  * The message a reply answers, out of its bubble as Instagram draws it: a muted line saying who answers whom, over a
@@ -60,10 +63,10 @@ internal fun ReplyContext(reply: ReplyResponse, item: BubbleItem, onJump: () -> 
         horizontalAlignment = if (item.mine) Alignment.End else Alignment.Start) {
         Row(Modifier.padding(horizontal = NrSpace.xs).padding(bottom = NrSpace.xs),
             horizontalArrangement = Arrangement.spacedBy(NrSpace.xs), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.AutoMirrored.Outlined.Reply, null, Modifier.size(NrSize.iconMeta - NrSpace.hair),
-                colors.onSurfaceVariant)
-            Text(label, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.labelSmall)
+            NrIcon(NrIconSpec(Icons.AutoMirrored.Outlined.Reply, null),
+                Modifier.size(NrSize.iconMeta - NrSpace.hair), tint = colors.onSurfaceVariant)
+            NrText(NrTextRole.Caption, label, options = NrTextOptions(color = colors.onSurfaceVariant, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis))
         }
 
         QuoteBubble(excerpt, reply.removed, own = reply.senderId != item.peer.id)
@@ -78,10 +81,11 @@ private fun QuoteBubble(excerpt: String, removed: Boolean, own: Boolean) {
     val ring = if (own) accent.copy(alpha = OWN_RING).compositeOver(colors.surface) else colors.outlineVariant
     val ink = if (own) accent.copy(alpha = OWN_INK).compositeOver(colors.onSurfaceVariant) else colors.onSurfaceVariant
 
-    Text(excerpt, Modifier.tucked(Tuck).clip(NrShape.large).background(fill).border(NrLayout.hairline, ring,
+    NrText(NrTextRole.Secondary, excerpt,
+        Modifier.tucked(Tuck).clip(NrShape.large).background(fill).border(NrLayout.hairline, ring,
         NrShape.large).padding(start = NrSpace.md + NrSpace.hair, end = NrSpace.md + NrSpace.hair, top = NrSpace.sm,
-        bottom = NrSpace.sm + Tuck), ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
-        fontStyle = if (removed) FontStyle.Italic else null, style = MaterialTheme.typography.bodyMedium)
+        bottom = NrSpace.sm + Tuck), NrTextOptions(color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            fontStyle = if (removed) FontStyle.Italic else null))
 }
 
 /** How much of the accent tints the fill, the ring and the ink of a quote of your own message. */
