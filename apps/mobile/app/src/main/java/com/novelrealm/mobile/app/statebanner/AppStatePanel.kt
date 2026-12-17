@@ -25,12 +25,14 @@ internal fun AppStatePanel(
     viewModel: DownloadedOnlyViewModel = viewModel(factory = DownloadedOnlyViewModel.Factory),
     content: @Composable () -> Unit,
 ) {
-    val downloadedOnly by viewModel.uiState.collectAsStateWithLifecycle()
+    val modes by viewModel.uiState.collectAsStateWithLifecycle()
     val offlineStrip = !networkAvailable() && !immersive
-    val downloadedOnlyStrip = downloadedOnly && !immersive
+    val downloadedOnlyStrip = modes.downloadedOnly && !immersive
 
     SubcomposeLayout(modifier) { constraints ->
-        val banners = subcompose(PanelSlot.Banners) { AppStateBanners(offlineStrip, downloadedOnlyStrip) }
+        val banners = subcompose(PanelSlot.Banners) {
+            AppStateBanners(offlineStrip, downloadedOnlyStrip, privateReading = modes.privateReading && !immersive)
+        }
             .map { it.measure(constraints.copy(minHeight = 0)) }
         val top = banners.maxOfOrNull { it.height } ?: 0
         val covered = top.toDp()

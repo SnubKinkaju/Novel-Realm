@@ -6,8 +6,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
@@ -17,8 +15,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
+import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
+import com.novelrealm.mobile.core.designsystem.button.NrIconButton
+import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.chip.NrFilterPills
 import com.novelrealm.mobile.core.designsystem.choice.NrChoice
 import com.novelrealm.mobile.core.designsystem.choice.NrChoiceGroup
@@ -33,7 +35,6 @@ import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldOptions
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.ui.date.LocalDay
 import com.novelrealm.mobile.core.ui.date.rememberLocalDay
-import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.inbox.alerts.KIND_ACCEPTED
 import com.novelrealm.mobile.feature.inbox.alerts.KIND_FOLLOWER
 import com.novelrealm.mobile.feature.inbox.alerts.KIND_REQUEST
@@ -110,9 +111,10 @@ private fun InboxBar(unread: Boolean, onAction: (InboxAction) -> Unit, scroll: T
     AppBar(stringResource(R.string.inbox_overview_title), options = AppBarOptions(
         navigateUp = { onAction(InboxAction.Back) },
         scrollBehavior = scroll, actions = {
-            IconButton({ onAction(InboxAction.MarkAllRead) }, enabled = unread) {
-                Icon(Icons.Outlined.DoneAll, stringResource(R.string.inbox_overview_mark_all_read_description))
-            }
+            val status = if (unread) NrButtonStatus.Ready else NrButtonStatus.Disabled
+
+            NrIconButton(NrIconButtonSpec(stringResource(R.string.inbox_overview_mark_all_read_description),
+                Icons.Outlined.DoneAll, state = status), { onAction(InboxAction.MarkAllRead) })
         }))
 }
 

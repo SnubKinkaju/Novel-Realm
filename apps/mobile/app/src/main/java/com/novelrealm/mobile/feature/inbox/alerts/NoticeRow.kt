@@ -11,9 +11,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.RemoveDone
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -21,7 +21,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.SocialNoticeResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrPillButton
@@ -32,6 +31,9 @@ import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeRow
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeSpec
 import com.novelrealm.mobile.core.designsystem.highlight.animateUnreadFill
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.date.relativeTimeLabel
 import com.novelrealm.mobile.core.ui.date.rememberDateFormatter
@@ -83,9 +85,8 @@ private fun NoticeText(row: NoticeRowSpec, events: NoticeEvents, modifier: Modif
         Column(verticalArrangement = Arrangement.spacedBy(NrSpace.hair)) {
             NoticeHeadlineText(row.group.headline(), type.bodyMedium, colors.onSurface)
             NoticePreviewLine(lead, events.open)
-            Text(metaLine, style = type.labelMedium,
-                color = colors.onSurfaceVariant, maxLines = 1,
-                overflow = TextOverflow.Ellipsis)
+            NrText(NrTextRole.Meta, metaLine, options = NrTextOptions(color = colors.onSurfaceVariant, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis))
         }
 
         if (lead.kind == KIND_REQUEST) RequestAnswers(row.answering, events.answer)
@@ -96,8 +97,9 @@ private fun NoticeText(row: NoticeRowSpec, events: NoticeEvents, modifier: Modif
 @Composable
 private fun NoticePreviewLine(notice: SocialNoticeResponse, open: () -> Unit) {
     when (val preview = notice.preview()) {
-        is NoticePreview.Text -> Text(preview.text.resolve(), style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        is NoticePreview.Text -> NrText(NrTextRole.Secondary, preview.text.resolve(),
+            options = NrTextOptions(color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                overflow = TextOverflow.Ellipsis))
         NoticePreview.Masked -> SpoilerGuard(open) {}
         NoticePreview.None -> Unit
     }
@@ -139,5 +141,6 @@ private fun NoticeHeadlineText(headline: NoticeHeadline, style: androidx.compose
         }
     }
 
-    Text(annotated, style = style, color = color, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    NrText(NrTextRole.Inherit, annotated,
+        options = NrTextOptions(style = style, color = color, maxLines = 2, overflow = TextOverflow.Ellipsis))
 }

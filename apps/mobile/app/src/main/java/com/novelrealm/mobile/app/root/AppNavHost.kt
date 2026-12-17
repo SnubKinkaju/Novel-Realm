@@ -140,7 +140,7 @@ internal fun AppNavHost(navigation: RootNavigation, appearance: NrAppearance, mo
     val sending = rememberSending()
     val send: (SendItem) -> Unit = { sending.value = it }
     val sendTo: (MessageShareResponse) -> Unit = { send(SendItem.Share(it)) }
-    val inputs = RootInputs(navigation.onLogout, appearance, send, sendTo, books) { notice.value = it }
+    val inputs = RootInputs(navigation.onLogout, appearance, send, sendTo, books)
 
     Box(modifier.fillMaxSize()) {
         AppStatePanel(immersive = stack.top is ReaderRoute) { RootDisplay(stack, inputs) }
@@ -170,10 +170,10 @@ private fun openTarget(stack: RouteStack, target: PushTarget, books: (CommunityB
 
 /**
  * What the root's destinations read when they compose; they are built once per back stack. [books] opens a book of
- * the community, and [notify] shows a notice that outlives the screen asking for it.
+ * the community.
  */
 private data class RootInputs(val onLogout: () -> Unit, val appearance: NrAppearance, val send: (SendItem) -> Unit,
-    val sendTo: (MessageShareResponse) -> Unit, val books: (CommunityBook) -> Unit, val notify: (String) -> Unit)
+    val sendTo: (MessageShareResponse) -> Unit, val books: (CommunityBook) -> Unit)
 
 /** The root's back stack: a screen opens over the previous one, which slides away, and back slides it in again. */
 @Composable
@@ -252,7 +252,7 @@ private fun EntryProviderScope<NavKey>.settingsDestinations(stack: RouteStack, o
     screen<AppLanguageRoute>(stack) { nav -> AppLanguageScreen(AppLanguageNavigation(nav.back)) }
 
     screen<ReaderSettingsRoute>(stack) { nav -> ReaderSettingsScreen(ReaderSettingsNavigation(nav.back)) }
-    composerDestinations(stack, { inputs.value.appearance }, { inputs.value.notify(it) }) { nav ->
+    composerDestinations(stack, { inputs.value.appearance }) { nav ->
         nav.move {
             handleOf(0)[SHOW_FEED] = true
             popTo(ShellRoute::class)

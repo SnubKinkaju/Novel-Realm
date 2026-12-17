@@ -3,18 +3,14 @@ package com.novelrealm.mobile.core.ui.notification
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.badge.NrBadgeSpec
+import com.novelrealm.mobile.core.designsystem.badge.NrBadgedIconSpec
+import com.novelrealm.mobile.core.designsystem.badge.NrBadgedIconButton
+import com.novelrealm.mobile.core.designsystem.badge.display
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
 
@@ -39,19 +35,12 @@ fun NotificationBell(bell: () -> NotificationBellSpec?, modifier: Modifier = Mod
 fun NotificationBell(bell: NotificationBellSpec, modifier: Modifier = Modifier) {
     val unread = bell.unread
     val description = bellDescription(unread).resolve()
+    val icon = if (unread > 0) Icons.Filled.Notifications else Icons.Outlined.Notifications
 
-    IconButton(bell.onOpen, modifier.semantics { contentDescription = description }) {
-        BadgedBox(badge = { badgeLabel(unread)?.let { Badge { Text(it) } } }, Modifier.clearAndSetSemantics {}) {
-            Icon(if (unread > 0) Icons.Filled.Notifications else Icons.Outlined.Notifications, null)
-        }
-    }
+    NrBadgedIconButton(NrBadgedIconSpec(icon, description, badgeLabel(unread)), bell.onOpen, modifier)
 }
 
-internal fun badgeLabel(unread: Long): String? = when {
-    unread <= 0 -> null
-    unread > LARGEST_SHOWN_COUNT -> "$LARGEST_SHOWN_COUNT+"
-    else -> unread.toString()
-}
+internal fun badgeLabel(unread: Long): String? = NrBadgeSpec.Count(unread, LARGEST_SHOWN_COUNT).display()
 
 internal fun bellDescription(unread: Long): UiText =
     if (unread <= 0) UiText.Resource(R.string.common_notifications_title)

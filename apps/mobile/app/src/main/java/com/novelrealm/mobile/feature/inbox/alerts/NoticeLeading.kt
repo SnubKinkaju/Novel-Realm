@@ -14,18 +14,21 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.HowToReg
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSize
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Accents
 import com.novelrealm.mobile.core.designsystem.theme.materialColors
@@ -33,10 +36,10 @@ import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 
 private val NoticeLeadingSize = NrAvatarSize.list
-private val StackedSize = 28.dp
-private val BadgeSize = 18.dp
-private val BadgeIconSize = 11.dp
-private val BadgeRing = 2.dp
+private val StackedSize = NrSocialGeometry.compactAvatar
+private val BadgeSize = NrSize.iconCompact
+private val BadgeIconSize = NrSocialGeometry.badgeGlyph
+private val BadgeRing = NrLayout.focusStroke
 
 /**
  * The leading slot of a row: who acted, with the kind of the event on its corner. The
@@ -78,7 +81,7 @@ private fun BoxScope.KindBadge(kind: String, ring: Color) {
     Box(Modifier.align(Alignment.BottomEnd).offset(NrSpace.xs, NrSpace.xs).size(BadgeSize)
         .border(BadgeRing, ring, NrShape.circle)
         .background(fill, NrShape.circle), contentAlignment = Alignment.Center) {
-        Icon(icon, null, Modifier.size(BadgeIconSize), tint = materialColors().onMedia)
+        NrIcon(NrIconSpec(icon, null), Modifier.size(BadgeIconSize), tint = materialColors().onMedia)
     }
 }
 
