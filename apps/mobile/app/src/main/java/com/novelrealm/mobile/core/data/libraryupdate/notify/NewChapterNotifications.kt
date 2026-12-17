@@ -10,7 +10,7 @@
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/data/library/LibraryUpdateNotifier.kt.
 // Modified for Novel Realm: the new chapters part of the notifier, apart; the cover drawn without the hardware
 // bitmaps a notification cannot hold; each notification of a novel is tagged with the profile it was posted for, and
-// opens a local target of that profile.
+// opens a local target of that profile. Private announcements only carry totals and the app shortcut.
 package com.novelrealm.mobile.core.data.libraryupdate.notify
 
 import android.Manifest
@@ -50,25 +50,70 @@ internal const val CHAPTERS_TO_DOWNLOAD = 15
 internal class NewChapterNotifications(
     private val context: Context,
     private val manager: NotificationManagerCompat,
+    private val hideTitles: () -> Boolean = { false },
     private val cover: suspend (Novel) -> Bitmap? = { coverOf(context, it) },
 ) {
 
-    /** A summary of the novels with new chapters, then one notification per novel, for [profile]. */
+    /** Hidden titles also exclude covers, individual chapter actions and profile-specific notification tags. */
     suspend fun show(novels: List<UpdatedNovel>, profile: String) {
         if (novels.isEmpty()) return
 
-        manager.post(context, NEW_CHAPTERS_ID, summaryOf(novels))
-        novels.forEach {
-            manager.post(context, NEW_CHAPTERS_ID, novelOf(it, profile), tag = tagOf(profile, it.novel.id))
+        if (hideTitles() || !postDetail(summaryOf(novels))) {
+            showCounts(novels)
+        } else {
+            showDetails(novels, profile)
         }
+    }
+
+    private suspend fun showDetails(novels: List<UpdatedNovel>, profile: String) {
+        for (updated in novels) {
+            if (hideTitles()) return showCounts(novels)
+
+            val detail = novelOf(updated, profile)
+
+            if (!postDetail(detail, tagOf(profile, updated.novel.id))) return showCounts(novels)
+        }
+    }
+
+    /** Serialize the last privacy check after a cover download with removal of already visible details. */
+    @Synchronized
+    private fun postDetail(notice: Notification, tag: String? = null): Boolean {
+        if (hideTitles()) return false
+
+        manager.post(context, NEW_CHAPTERS_ID, notice, tag)
+
+        return true
+    }
+
+    @Synchronized
+    fun hideDetails() {
+        manager.activeNotifications.filter { it.id == NEW_CHAPTERS_ID && it.notification.group == NEW_CHAPTERS_GROUP }
+            .forEach { manager.cancel(it.tag, it.id) }
     }
 
     fun dismiss(profile: String, novelId: Long) = manager.cancel(tagOf(profile, novelId), NEW_CHAPTERS_ID)
 
+    /** One standalone summary keeps the app shortcut available even without child notifications. */
+    private fun showCounts(novels: List<UpdatedNovel>) {
+        hideDetails()
+
+        val chapters = novels.sumOf { it.chapters.size }
+        val resources = context.resources
+        val notice = chaptersBuilder()
+            .setContentTitle(resources.getQuantityString(R.plurals.notification_library_chapters_generic_message,
+                chapters, chapters))
+            .setContentText(resources.getQuantityString(R.plurals.notification_library_new_chapters_summary,
+                novels.size, novels.size))
+            .setContentIntent(openLocalIntent(context, null, NEW_CHAPTERS_ID))
+            .build()
+
+        manager.post(context, NEW_CHAPTERS_ID, notice)
+    }
+
     private fun summaryOf(novels: List<UpdatedNovel>): Notification {
         val single = novels.singleOrNull()
 
-        return chaptersBuilder()
+        return groupedBuilder()
             .setContentTitle(context.getString(R.string.notification_library_new_chapters_title))
             .setContentText(single?.novel?.title?.chop(TITLE_LENGTH) ?: context.resources.getQuantityString(
                 R.plurals.notification_library_new_chapters_summary, novels.size, novels.size))
@@ -86,7 +131,7 @@ internal class NewChapterNotifications(
         // The site lists the newest first: the first new chapter is the one it lists last
         val first = updated.chapters.maxByOrNull { it.sourceOrder }?.id
         val action = ChapterButton(profile, novelId, ids)
-        val builder = chaptersBuilder()
+        val builder = groupedBuilder()
             .setContentTitle(updated.novel.title)
             .setLargeIcon(cover(updated.novel))
             .setContentText(description)
@@ -105,11 +150,12 @@ internal class NewChapterNotifications(
         return builder.build()
     }
 
-    // The new chapters ring in a group of their own, without their names on a locked screen.
-    private fun chaptersBuilder() = NotificationCompat.Builder(context, CHAPTERS_CHANNEL)
-        .setSmallIcon(R.drawable.ic_notification)
+    private fun groupedBuilder() = chaptersBuilder()
         .setGroup(NEW_CHAPTERS_GROUP)
         .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
+
+    private fun chaptersBuilder() = NotificationCompat.Builder(context, CHAPTERS_CHANNEL)
+        .setSmallIcon(R.drawable.ic_notification)
         .setPriority(NotificationCompat.PRIORITY_HIGH)
         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
         .setPublicVersion(NotificationCompat.Builder(context, CHAPTERS_CHANNEL)
