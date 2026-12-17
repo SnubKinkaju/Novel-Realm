@@ -58,10 +58,10 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialColors
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 data class NrSwipeCommand(val label: String, val icon: ImageVector, val onCommit: () -> Unit)
 
@@ -239,9 +239,6 @@ internal object TouchExploration {
         return active
     }
 }
-
-@Deprecated("Use NrSwipeCommand", ReplaceWith("NrSwipeCommand"))
-typealias NrSwipeAction = NrSwipeCommand
 
 @Composable
 private fun BoxScope.SwipeBackground(swipe: NrSwipeSpec, face: SwipeFace) {

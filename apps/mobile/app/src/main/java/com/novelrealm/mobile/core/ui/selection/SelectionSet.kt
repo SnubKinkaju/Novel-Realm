@@ -9,49 +9,20 @@
 //
 // Ported from mihonapp/mihon at 6770b88, the selection of app/src/main/java/eu/kanade/tachiyomi/ui/updates/
 // UpdatesViewModel.kt (toggleSelection, toggleAllSelection, invertSelection).
-// Modified for Novel Realm: an immutable value instead of the view model's array and set, so a test reads it alone.
-package com.novelrealm.mobile.feature.updates.rows
+// Modified for Novel Realm to share the kit's range calculation across lists in their current display order.
+package com.novelrealm.mobile.core.ui.selection
 
-/**
- * The chapters selected in Updates, and the first and last rows selected, from which a long press selects the rows
- * in between. [order] is always the chapters as the list shows them.
- */
-data class UpdatesSelection(val ids: Set<Long> = emptySet(), val first: Int = -1, val last: Int = -1) {
+import com.novelrealm.mobile.core.designsystem.gesture.selectedRange
 
-    fun toggle(order: List<Long>, chapterId: Long, selected: Boolean, fromLongPress: Boolean): UpdatesSelection {
-        val index = order.indexOf(chapterId)
+/** Each long press uses the current order, even after filtering or reversing the list. */
+internal data class SelectionSet<Id>(val ids: Set<Id> = emptySet()) {
+    fun toggle(order: List<Id>, id: Id, selected: Boolean, fromLongPress: Boolean): SelectionSet<Id> {
+        if ((id in ids) == selected || id !in order) return this
 
-        if (index < 0 || (chapterId in ids) == selected) return this
-
-        // Only the rows shown count: the set may hold chapters a filter took out of the list
-        val firstSelection = order.none { it in ids }
-        val next = if (selected) ids + chapterId else ids - chapterId
-
-        return when {
-            selected && fromLongPress -> extend(order, index, next, firstSelection)
-            !fromLongPress -> moveBounds(order, index, next, selected)
-            else -> copy(ids = next)
-        }
+        return SelectionSet(selectedRange(order, ids, id, fromLongPress).toSet())
     }
 
-    fun all(order: List<Long>): UpdatesSelection = UpdatesSelection(order.toSet())
+    fun all(order: List<Id>) = SelectionSet(order.toSet())
 
-    fun invert(order: List<Long>): UpdatesSelection = UpdatesSelection(order.filterNot { it in ids }.toSet())
-
-    private fun extend(order: List<Long>, index: Int, next: Set<Long>, firstSelection: Boolean): UpdatesSelection =
-        when {
-            firstSelection -> UpdatesSelection(next, index, index)
-            index < first -> UpdatesSelection(next + order.subList(index + 1, first), index, last)
-            index > last -> UpdatesSelection(next + order.subList(last + 1, index), first, index)
-            else -> copy(ids = next)
-        }
-
-    private fun moveBounds(order: List<Long>, index: Int, next: Set<Long>, selected: Boolean): UpdatesSelection =
-        when {
-            !selected && index == first -> copy(ids = next, first = order.indexOfFirst { it in next })
-            !selected && index == last -> copy(ids = next, last = order.indexOfLast { it in next })
-            selected && index < first -> copy(ids = next, first = index)
-            selected && index > last -> copy(ids = next, last = index)
-            else -> copy(ids = next)
-        }
+    fun invert(order: List<Id>) = SelectionSet(order.filterNot { it in ids }.toSet())
 }
