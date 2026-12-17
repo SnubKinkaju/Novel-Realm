@@ -12,13 +12,8 @@
 // Modified for Novel Realm: the custom interval is offered in every build.
 package com.novelrealm.mobile.feature.novel.interval
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
@@ -31,17 +26,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.library.schedule.FetchInterval
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmDialog
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmEvents
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmation
 import com.novelrealm.mobile.core.designsystem.picker.WheelSpec
 import com.novelrealm.mobile.core.designsystem.picker.WheelTextPicker
-import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import kotlin.math.absoluteValue
 import kotlin.time.Clock
 import kotlin.time.Instant
-
-private val WHEEL_HEIGHT = 128.dp
 
 /**
  * Mihon's dialog of the smart update: when new chapters are expected, and a custom interval, 0 being the default. A
@@ -55,22 +51,14 @@ internal fun FetchIntervalDialog(interval: Int, nextUpdate: Instant?, onDismissR
         nextUpdate?.let { ((it - Clock.System.now()).inWholeDays).coerceAtLeast(0).toInt() }
     }
 
-    AlertDialog(onDismissRequest = onDismissRequest,
-        title = { Text(stringResource(R.string.novel_interval_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
-                Text(expectedUpdate(days, interval))
-                Text(stringResource(R.string.novel_interval_custom_label))
-                IntervalWheel(selected) { selected = it }
-            }
-        },
-        dismissButton = { TextButton(onDismissRequest) { Text(stringResource(R.string.common_cancel)) } },
-        confirmButton = {
-            TextButton({
-                onConfirm(selected)
-                onDismissRequest()
-            }) { Text(stringResource(R.string.novel_chapter_settings_ok_label)) }
-        })
+    NrConfirmDialog(NrConfirmation(stringResource(R.string.novel_interval_title), expectedUpdate(days, interval),
+        stringResource(R.string.novel_chapter_settings_ok_label)), NrConfirmEvents({
+            onConfirm(selected)
+            onDismissRequest()
+        }, onDismissRequest)) {
+        NrText(NrTextRole.Body, stringResource(R.string.novel_interval_custom_label))
+        IntervalWheel(selected) { selected = it }
+    }
 }
 
 @Composable
@@ -91,6 +79,8 @@ private fun IntervalWheel(days: Int, onChange: (Int) -> Unit) {
     val items = remember(default) { (0..FetchInterval.MAX_INTERVAL).map { if (it == 0) default else it.toString() } }
 
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        WheelTextPicker(WheelSpec(items, days, DpSize(maxWidth / 2, WHEEL_HEIGHT)), onChange)
+        val wheel = WheelSpec(items, days)
+
+        WheelTextPicker(wheel.copy(size = DpSize(maxWidth / 2, wheel.size.height)), onChange)
     }
 }

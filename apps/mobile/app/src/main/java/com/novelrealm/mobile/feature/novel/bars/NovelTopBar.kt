@@ -14,30 +14,21 @@
 package com.novelrealm.mobile.feature.novel.bars
 
 import android.content.Intent
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FilterList
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.button.NrIconButton
+import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
+import com.novelrealm.mobile.core.designsystem.menu.NrMenuButton
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.designsystem.appbar.SelectionAppBar
 import com.novelrealm.mobile.core.designsystem.appbar.SelectionScopeActions
-import com.novelrealm.mobile.feature.novel.download.DownloadAmount
+import com.novelrealm.mobile.core.ui.download.DownloadAmount
 
 /** What the bar of a novel's page does; [webUrl] is the page the share sends, when the source tells it. */
 internal class NovelBarActions(
@@ -80,47 +71,31 @@ internal fun NovelTopBar(facts: NovelBarFacts, actions: NovelBarActions, selecti
         return
     }
 
-    val filterColor = if (facts.filtered) MaterialTheme.colorScheme.primary else LocalContentColor.current
-
     NovelPageBar(facts.novel.title, facts.list, actions.onBack) {
         if (facts.downloadable) DownloadMenu(onRequest = onDownload)
 
-        IconButton(actions.onFilter) {
-            Icon(Icons.Outlined.FilterList, stringResource(R.string.common_filter_label), tint = filterColor)
-        }
-
+        NrIconButton(NrIconButtonSpec(stringResource(R.string.common_filter_label), Icons.Outlined.FilterList,
+            highlighted = facts.filtered), actions.onFilter)
         NovelOverflow(facts, actions)
     }
 }
 
 @Composable
 private fun NovelOverflow(facts: NovelBarFacts, actions: NovelBarActions) {
-    var open by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val item = @Composable { label: Int, onClick: () -> Unit ->
-        DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = {
-            open = false
-            onClick()
-        })
-    }
+    val items = listOfNotNull(
+        NrMenuItemSpec(stringResource(R.string.novel_refresh_label), actions.onRefresh),
+        NrMenuItemSpec(stringResource(R.string.novel_manage_shelves_label), actions.onEditCategories)
+            .takeIf { facts.novel.favorite },
+        NrMenuItemSpec(stringResource(R.string.migration_migrate_label), actions.onMigrate)
+            .takeIf { facts.novel.favorite },
+        facts.webUrl?.let { url ->
+            NrMenuItemSpec(stringResource(R.string.common_share), { context.share(facts.novel.title, url) })
+        },
+        NrMenuItemSpec(stringResource(R.string.novel_edit_notes_label), actions.onEditNotes),
+    )
 
-    Box {
-        IconButton({ open = true }) {
-            Icon(Icons.Outlined.MoreVert, stringResource(R.string.common_more_options_description))
-        }
-
-        DropdownMenu(open, { open = false }) {
-            item(R.string.novel_refresh_label, actions.onRefresh)
-
-            if (facts.novel.favorite) {
-                item(R.string.novel_manage_shelves_label, actions.onEditCategories)
-                item(R.string.migration_migrate_label, actions.onMigrate)
-            }
-
-            facts.webUrl?.let { url -> item(R.string.common_share) { context.share(facts.novel.title, url) } }
-            item(R.string.novel_edit_notes_label, actions.onEditNotes)
-        }
-    }
+    NrMenuButton(items)
 }
 
 /** Mihon's share of a manga: its page on the site, through the system's sheet. */
