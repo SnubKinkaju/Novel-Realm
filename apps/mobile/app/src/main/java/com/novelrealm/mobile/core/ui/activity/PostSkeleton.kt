@@ -15,11 +15,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonBlock
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 
 /**
@@ -66,7 +66,7 @@ private const val ROWS = 6
 private const val MEDIA_EVERY = 3
 private const val SHORT_LINE = 0.72f
 private const val MEDIA_RATIO = 16f / 9f
-private val BAR = 12.dp
-private val NAME = 96.dp
-private val TIME = 32.dp
-private val TEXT_GAP = 6.dp
+private val BAR = NrSpace.md
+private val NAME = NrSocialGeometry.nameWidth
+private val TIME = NrSpace.section
+private val TEXT_GAP = NrSocialGeometry.lineGap

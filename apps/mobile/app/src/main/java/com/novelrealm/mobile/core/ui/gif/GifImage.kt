@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,27 +19,32 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.isSpecified
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
-import coil3.gif.GifDecoder
 import coil3.gif.AnimatedImageDecoder
+import coil3.gif.GifDecoder
 import coil3.request.ImageRequest
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.color.NrPigment
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.motion.platformMotion
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrEmojiGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
+import com.novelrealm.mobile.core.designsystem.theme.gifBadge
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
 private const val DEFAULT_GIF_RATIO = 4f / 3f
@@ -49,7 +52,6 @@ private const val FRAME_BACKGROUND_ALPHA = 0.06f
 private const val BADGE_BACKGROUND_ALPHA = 0.55f
 private val COMMENT_GIF_MAX_WIDTH = NrSize.expandedBar * 2
 private val COMMENT_GIF_MAX_HEIGHT = NrSize.expandedBar * 2
-private val BADGE_TEXT_SIZE = 9.sp
 
 internal fun gifAspectRatio(width: Int, height: Int): Float =
     if (width > 0 && height > 0) width.toFloat() / height else DEFAULT_GIF_RATIO
@@ -165,7 +167,7 @@ fun CommentGif(
             },
         )
 
-        GifBadge(modifier = Modifier.align(Alignment.BottomStart).padding(6.dp))
+        GifBadge(modifier = Modifier.align(Alignment.BottomStart).padding(NrSocialGeometry.lineGap))
 
         heart?.let { GifHeartButton(it, owner.dark, Modifier.align(Alignment.TopEnd)) }
     }
@@ -173,14 +175,10 @@ fun CommentGif(
 
 @Composable
 private fun GifBadge(modifier: Modifier = Modifier) {
-    Text(
-        text = stringResource(R.string.ui_gif_label),
-        style = MaterialTheme.typography.labelSmall.copy(fontSize = BADGE_TEXT_SIZE),
-        fontWeight = FontWeight.Bold,
-        color = Color.White,
-        modifier = modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(Color.Black.copy(alpha = BADGE_BACKGROUND_ALPHA))
-            .padding(horizontal = 5.dp, vertical = 2.dp),
-    )
+    NrText(NrTextRole.Inherit, stringResource(R.string.ui_gif_label), modifier
+            .clip(NrShape.tiny)
+            .background(NrPigment.black.copy(alpha = BADGE_BACKGROUND_ALPHA))
+            .padding(horizontal = NrEmojiGeometry.mark, vertical = NrSpace.hair),
+        NrTextOptions(style = MaterialTheme.typography.gifBadge,
+            fontWeight = FontWeight.Bold, color = NrPigment.white))
 }

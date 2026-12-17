@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
@@ -26,21 +25,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.novelrealm.mobile.core.designsystem.color.NrPigment
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
+import com.novelrealm.mobile.core.designsystem.spacing.NrEmojiGeometry
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.NrEmojiType
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Opacity
 import com.novelrealm.mobile.core.ui.emoji.palette.EmojiChoice
 
 private const val PRESSED_SCALE = 1.15f
 private const val VARIANT_MARK_ALPHA = 0.4f
-private val CellInset = 2.dp
-private val VariantMarkSize = 5.dp
-
-/** The glyph of an emoji in a picker, without the padding a font adds above and below a line. */
-internal val EmojiGlyphStyle = TextStyle(fontSize = 28.sp, lineHeight = 28.sp)
+private val CellInset = NrSpace.hair
+private val VariantMarkSize = NrEmojiGeometry.mark
 
 /**
  * One emoji of the picker. A tap picks it; a long press on an emoji that has skin tones opens them, and the tone picked
@@ -76,10 +76,10 @@ internal fun EmojiCell(choice: EmojiChoice, actions: EmojiGridActions, modifier:
                 onClick = { actions.onPick(choice.emoji) },
             ),
     ) {
-        Text(choice.emoji, style = EmojiGlyphStyle, modifier = Modifier.graphicsLayer {
+        NrText(NrTextRole.Inherit, choice.emoji, Modifier.graphicsLayer {
             scaleX = scale
             scaleY = scale
-        })
+        }, NrTextOptions(style = NrEmojiType.picker))
 
         if (toned) VariantMark(Modifier.align(Alignment.BottomEnd))
 
@@ -95,14 +95,10 @@ internal fun EmojiCell(choice: EmojiChoice, actions: EmojiGridActions, modifier:
 
 @Composable
 @ReadOnlyComposable
-private fun cellFill(selected: Boolean, pressed: Boolean): Color {
-    val colors = MaterialTheme.colorScheme
-
-    return when {
-        selected -> colors.primaryContainer
-        pressed -> colors.onSurface.copy(alpha = Opacity.hover)
-        else -> Color.Transparent
-    }
+private fun cellFill(selected: Boolean, pressed: Boolean): Color = when {
+    selected -> MaterialTheme.colorScheme.primaryContainer
+    pressed -> MaterialTheme.colorScheme.onSurface.copy(alpha = Opacity.hover)
+    else -> NrPigment.transparent
 }
 
 @Composable

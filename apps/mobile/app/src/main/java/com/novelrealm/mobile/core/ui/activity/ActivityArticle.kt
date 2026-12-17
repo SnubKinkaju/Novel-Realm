@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.core.ui.activity
 
-import androidx.compose.runtime.ReadOnlyComposable
 import android.graphics.Bitmap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Indication
@@ -14,9 +13,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,18 +26,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.PostBookResponse
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.designsystem.theme.post
-import com.novelrealm.mobile.core.designsystem.theme.postName
 import com.novelrealm.mobile.core.designsystem.veil.veilOf
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
@@ -143,16 +143,14 @@ fun PostAvatar(post: SocialPostResponse, size: Dp, open: () -> Unit, modifier: M
 /** « LinaMoreau · 12 min » on one line: the pseudo, which opens the profile, cut before the age is. */
 @Composable
 private fun NameLine(post: SocialPostResponse, open: () -> Unit, modifier: Modifier = Modifier) {
-    val type = MaterialTheme.typography
     val colors = materialAppearance().colors
 
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Text(post.author.pseudo, Modifier.weight(1f, fill = false).clip(NrShape.small)
-            .clickable(onClickLabel = stringResource(R.string.common_view_profile), onClick = open), colors.ink,
-                style = type.postName,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(" · " + compactTimeLabel(post.publishedAt, rememberDatePatterns()).resolve(), color = colors.inkMuted,
-            style = type.post, maxLines = 1)
+        NrText(NrTextRole.PostName, post.author.pseudo, Modifier.weight(1f, fill = false).clip(NrShape.small)
+            .clickable(onClickLabel = stringResource(R.string.common_view_profile), onClick = open),
+            NrTextOptions(color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis))
+        NrText(NrTextRole.Post, " · " + compactTimeLabel(post.publishedAt, rememberDatePatterns()).resolve(),
+            options = NrTextOptions(color = colors.inkMuted, maxLines = 1))
     }
 }
 
@@ -177,4 +175,4 @@ internal fun bookCardLine(book: PostBookResponse): UiText =
         ?: UiText.Resource(R.string.common_novel_label)
 
 /** The avatar of a post in a timeline, on its page and in the composer. */
-internal val AVATAR = 40.dp
+internal val AVATAR = NrSocialGeometry.avatar

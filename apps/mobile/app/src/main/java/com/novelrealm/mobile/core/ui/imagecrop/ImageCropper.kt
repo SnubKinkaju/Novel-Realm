@@ -24,7 +24,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.Dialog
@@ -35,6 +34,7 @@ import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.color.NrPigment
 import com.novelrealm.mobile.core.designsystem.placeholder.NrProgress
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
@@ -73,7 +73,7 @@ fun ImageCropper(request: ImageCropRequest, onApply: (CroppedImage) -> Unit, onC
 
     Dialog(onCancel, DialogProperties(usePlatformDefaultWidth = false)) {
         CompositionLocalProvider(LocalContentColor provides materialColors().onMedia) {
-            Column(modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
+            Column(modifier.fillMaxSize().background(NrPigment.black).safeDrawingPadding()) {
                 val bar = CropBarModel(applyStatus(crop != null, applying), crop?.moved == true)
                 CropBar(bar, onCancel, { crop?.transform = CropTransform() }, applyCrop)
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {

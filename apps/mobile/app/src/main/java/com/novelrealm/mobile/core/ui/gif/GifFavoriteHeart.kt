@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -20,22 +19,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.color.NrPigment
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens
 
 /** The size of the heart, that of the approved picker mockup, which the kit has no token for. */
-private val HeartSize = 13.dp
+private val HeartSize = NrSocialGeometry.heart
 private val BadgeSize = NrSize.iconInline + NrSpace.hair
 private val BadgeInset = NrSpace.xs + NrSpace.hair
 
@@ -103,7 +104,7 @@ private fun HeartBadge(favorite: Boolean, dark: Boolean, source: MutableInteract
     modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val tint = when {
-        !favorite -> Color.White
+        !favorite -> NrPigment.white
         dark -> colors.primary
         else -> colors.inversePrimary
     }
@@ -111,9 +112,9 @@ private fun HeartBadge(favorite: Boolean, dark: Boolean, source: MutableInteract
     val ripple = source?.let { Modifier.indication(it, ripple()) } ?: Modifier
 
     Box(modifier.padding(BadgeInset).size(BadgeSize).clip(NrShape.circle)
-        .background(Color.Black.copy(alpha = NrSharedTokens.Opacity.scrim)).then(ripple),
+        .background(NrPigment.black.copy(alpha = NrSharedTokens.Opacity.scrim)).then(ripple),
         contentAlignment = Alignment.Center) {
-        Icon(if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, null, Modifier.size(HeartSize),
-            tint)
+        NrIcon(NrIconSpec(if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, null),
+            Modifier.size(HeartSize), tint = tint)
     }
 }

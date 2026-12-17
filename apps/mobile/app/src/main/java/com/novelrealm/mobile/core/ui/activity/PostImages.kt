@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import coil3.compose.AsyncImage
 import com.novelrealm.client.model.PostMediaResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.color.NrPigment
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -90,7 +91,7 @@ fun imagesRatio(sizes: List<Pair<Int, Int>>): Float {
 }
 
 /** The colour the server read in an image, as RGB, to fill its place while it loads. */
-internal fun mediaColour(rgb: Int): Color = Color(OPAQUE or rgb)
+internal fun mediaColour(rgb: Int): Color = NrPigment.argb(OPAQUE or rgb)
 
 private const val OPAQUE = 0xFF shl 24
 private const val MIN_RATIO = 0.8f
