@@ -5,6 +5,7 @@ import com.novelrealm.mobile.core.data.source.catalogue.CatalogueSource
 import com.novelrealm.mobile.core.data.source.chikari.ChikariSource
 import com.novelrealm.mobile.core.data.source.definition.SiteDefinition
 import com.novelrealm.mobile.core.data.source.definition.ThemeDefinition
+import com.novelrealm.mobile.core.data.source.novelfrance.NovelFranceSource
 import com.novelrealm.mobile.core.data.source.royalroad.RoyalRoadSource
 import com.novelrealm.mobile.core.data.source.readnovelfull.NovelBinSource
 import com.novelrealm.mobile.core.data.source.theme.FilterDataCache
@@ -24,6 +25,7 @@ private val KOTLIN_SOURCES: Map<String, (SiteDefinition, OkHttpClient, FilterDat
     "ArchiveOfOurOwn" to ::ArchiveOfOurOwnSource,
     "RoyalRoad" to ::RoyalRoadSource,
     "NovelBin" to ::NovelBinSource,
+    "NovelFrance" to ::NovelFranceSource,
 )
 
 /**

@@ -10,5 +10,5 @@ object AppEngine {
     const val FILE_SCHEMA = 1
 
     /** Raised with each release whose Kotlin the files may need, such as a new theme engine or a new site class. */
-    const val VERSION = 1
+    const val VERSION = 2
 }
