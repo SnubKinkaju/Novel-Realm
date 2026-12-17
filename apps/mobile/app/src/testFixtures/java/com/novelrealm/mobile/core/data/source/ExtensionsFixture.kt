@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.data.source
 
+import com.novelrealm.mobile.core.data.source.index.AppEngine
 import com.novelrealm.mobile.core.data.source.index.ExtensionFileStore
 import com.novelrealm.mobile.core.data.source.index.ExtensionIndexRepository
 import com.novelrealm.mobile.core.data.source.index.sha256Hex
@@ -23,7 +24,7 @@ private const val INDEX_URL = "https://raw.example.org/o/r/main/extensions/index
 
 /**
  * A site of the index of the tests. Each is read by the Chikari source, so that every site answers as chikari.moe was
- * recorded; a site needing an engine newer than 1 is listed only, as the app cannot read it. A site at [baseUrl] is
+ * recorded. Only the index entry is bundled when a site needs a newer engine. A site at [baseUrl] is
  * read there rather than at `https://<key>.example.org`. A site with a [logo] names `icons/<logo>.png`, which the sites
  * of one logo share; its bytes are no image, which the screenshots never decode.
  */
@@ -69,7 +70,8 @@ class ExtensionsFixture(sites: List<TestSite>, private val folder: File, ioDispa
 }
 
 private fun bundledFiles(sites: List<TestSite>): Map<String, ByteArray> {
-    val files = sites.filter { it.minAppEngine == 1 }.associate { "sites/${it.language}/${it.key}.json" to it.file() }
+    val files = sites.filter { it.minAppEngine <= AppEngine.VERSION }
+        .associate { "sites/${it.language}/${it.key}.json" to it.file() }
     val logos = sites.mapNotNull(::logoPath).associateWith { "the logo at $it".encodeToByteArray() }
     val entries = sites.map { it.entry(files["sites/${it.language}/${it.key}.json"], logos) }
     val index = """{"schema":1,"revision":1,"minAppEngine":1,"userAgentChromeFloor":150,"themes":[],""" +
@@ -82,8 +84,9 @@ private fun TestSite.file(): ByteArray {
     val rating = if (adult) "mixed" else "safe"
     val address = baseUrl ?: "https://$key.example.org"
 
-    return ("""{"schema":1,"revision":1,"minAppEngine":1,"key":"$key","name":"$name","language":"$language",""" +
-        """"baseUrl":"$address","kotlin":"Chikari","contentRating":"$rating"}""").encodeToByteArray()
+    return ("""{"schema":1,"revision":1,"minAppEngine":$minAppEngine,"key":"$key","name":"$name",""" +
+        """"language":"$language","baseUrl":"$address","kotlin":"Chikari","contentRating":"$rating"}""")
+        .encodeToByteArray()
 }
 
 private fun TestSite.entry(file: ByteArray?, logos: Map<String, ByteArray>): String {

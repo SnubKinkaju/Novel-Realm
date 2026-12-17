@@ -2,14 +2,12 @@ package com.novelrealm.mobile.core.data.source.chikari
 
 import com.novelrealm.mobile.core.data.source.novel.SChapter
 import com.novelrealm.mobile.core.data.source.novel.SNovel
-import com.novelrealm.mobile.core.data.source.text.paragraphsOf
 import com.novelrealm.mobile.core.data.source.theme.tryParseInstant
 import java.math.BigDecimal
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import org.jsoup.Jsoup
 
 internal const val NOVEL_PATH = "/novels/"
 private const val AUTHOR_ROLE = "author"
@@ -62,30 +60,7 @@ internal data class ChapterEntry(
 @Serializable
 internal data class ChapterText(val body: String = "", val locked: Boolean = false)
 
-/**
- * A tag of text a body may carry, with attributes that have values; any other angle bracket is the text's own, as in
- * `<Skill Acquired>` or `<I am here>`.
- */
-private const val TEXT_TAG = "/?(?:p|br|strong|b|em|i|u|s|span|div|h[1-6]|hr|blockquote|sup|sub|small|center)" +
-    """(?:\s+[a-zA-Z-]+=(?:"[^"]*"|'[^']*'|[^\s"'<>]+))*\s*/?>"""
-
 private val TITLE_NUMBER = Regex("""\bchapter\s+(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
-private val MARKUP = Regex("<$TEXT_TAG", RegexOption.IGNORE_CASE)
-
-private val TEXT_BRACKET = Regex("<(?!$TEXT_TAG)", RegexOption.IGNORE_CASE)
-
-/**
- * The text of the chapter: its body as the site serves it, unless the body carries markup, as `<strong>` around a
- * heading, which is then read as HTML, each of its lines a paragraph, so that no tag shows as text.
- */
-internal fun ChapterText.readableBody(): String {
-    if (!MARKUP.containsMatchIn(body)) return body
-
-    val lines = body.replace(TEXT_BRACKET, "&lt;").replace("\r\n", "\n").replace("\n", "<br>")
-
-    return paragraphsOf(Jsoup.parseBodyFragment(lines).body(), stripInvisible = false, promotional = emptyList())
-        .joinToString("\n")
-}
 
 internal fun SeriesCard.toSNovel(): SNovel = SNovel(
     url = NOVEL_PATH + slug,

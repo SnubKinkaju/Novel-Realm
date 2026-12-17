@@ -8,6 +8,7 @@ import com.novelrealm.mobile.core.data.novel.LibraryRepository
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
+import com.novelrealm.mobile.core.data.source.index.AppEngine
 import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
 import com.novelrealm.mobile.core.data.sourcedb.GetSourcesWithFavoriteCount
 import com.novelrealm.mobile.core.data.sourcedb.SetMigrateSorting
@@ -41,7 +42,7 @@ private val SITES = listOf(
     TestSite("tidewater", "Tidewater Tales", logo = "tidewater"),
     TestSite("polyglot", "Polyglotte", "all"),
     TestSite("sakura", "Sakura Shosetsu", "ja"),
-    TestSite("future", "Future Engine", "fr", minAppEngine = 2, logo = "future"),
+    TestSite("future", "Future Engine", "fr", minAppEngine = AppEngine.VERSION + 1, logo = "future"),
     TestSite("aube", "Aube Fantastique", "fr"),
 )
 

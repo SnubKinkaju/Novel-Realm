@@ -10,6 +10,7 @@ import com.novelrealm.mobile.core.data.source.novel.NovelsPage
 import com.novelrealm.mobile.core.data.source.novel.SChapter
 import com.novelrealm.mobile.core.data.source.novel.SNovel
 import com.novelrealm.mobile.core.data.source.novel.SNovelUpdate
+import com.novelrealm.mobile.core.data.source.text.readableChapterBody
 import com.novelrealm.mobile.core.data.source.theme.FilterDataCache
 import com.novelrealm.mobile.core.data.source.theme.KeiSource
 import com.novelrealm.mobile.core.sitenetwork.ratelimit.RateLimit
@@ -107,7 +108,7 @@ class ChikariSource(site: SiteDefinition, network: OkHttpClient, filterCache: Fi
         return when {
             text.locked -> throw ChapterTextException.Locked(getChapterUrl(chapter))
             text.body.isBlank() -> throw ChapterTextException.Missing(getChapterUrl(chapter))
-            else -> text.readableBody()
+            else -> readableChapterBody(text.body)
         }
     }
 

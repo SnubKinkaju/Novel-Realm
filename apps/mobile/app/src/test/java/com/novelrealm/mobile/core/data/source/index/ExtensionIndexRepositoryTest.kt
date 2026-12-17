@@ -186,7 +186,11 @@ class ExtensionIndexRepositoryTest {
         val delta = site("delta", 1, schema = 2)
         val remote = github(
             mapOf(
-                "index.json" to index(2, entry("gamma", GAMMA, 1, minAppEngine = 2), entry("delta", delta, 1)),
+                "index.json" to index(
+                    2,
+                    entry("gamma", GAMMA, 1, minAppEngine = AppEngine.VERSION + 1),
+                    entry("delta", delta, 1),
+                ),
                 "sites/en/delta.json" to delta,
             ),
         )

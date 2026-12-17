@@ -3,6 +3,7 @@ package com.novelrealm.mobile.core.data.source.extensions
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.logoPath
+import com.novelrealm.mobile.core.data.source.index.AppEngine
 import com.novelrealm.mobile.core.data.source.index.UnavailableExtension
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
@@ -21,7 +22,7 @@ private val SITES = listOf(
     TestSite("alpha", "Alpha", adult = true),
     TestSite("lumiere", "Lumière", "fr"),
     TestSite("tokyo", "Tokyo", "ja"),
-    TestSite("future", "Future", minAppEngine = 2, logo = "zeta"),
+    TestSite("future", "Future", minAppEngine = AppEngine.VERSION + 1, logo = "zeta"),
 )
 
 class ExtensionListRepositoryTest {
