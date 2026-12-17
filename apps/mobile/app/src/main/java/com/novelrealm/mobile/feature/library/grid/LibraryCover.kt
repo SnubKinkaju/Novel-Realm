@@ -26,14 +26,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.badge.Badge
 import com.novelrealm.mobile.core.designsystem.badge.BadgeGroup
+import com.novelrealm.mobile.core.designsystem.color.NrPigment
 import com.novelrealm.mobile.core.designsystem.grid.ComfortableGridItem
 import com.novelrealm.mobile.core.designsystem.grid.CompactGridItem
 import com.novelrealm.mobile.core.designsystem.grid.ContinueReadingButton
@@ -43,6 +42,8 @@ import com.novelrealm.mobile.core.designsystem.grid.GridArtwork
 import com.novelrealm.mobile.core.designsystem.grid.GridSelection
 import com.novelrealm.mobile.core.data.novel.asNovelCover
 import com.novelrealm.mobile.core.data.novel.fetchable
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.preference.library.LibraryDisplayMode
 import com.novelrealm.mobile.core.ui.catalogcover.CoverListRow
@@ -92,7 +93,7 @@ internal fun LibraryCover(item: LibraryItem, look: LibraryCoverLook, actions: Li
 @Composable
 private fun CoverRow(item: LibraryItem, look: LibraryCoverLook, actions: LibraryCoverActions,
     modifier: Modifier = Modifier) {
-    val color = if (look.selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+    val color = if (look.selected) MaterialTheme.colorScheme.secondaryContainer else NrPigment.transparent
     val content = CoverRowContent(item.libraryNovel.novel.title, { artwork ->
         Artwork(item, COVER_RATIO_SQUARE, artwork)
     })
@@ -110,7 +111,7 @@ private fun CoverRow(item: LibraryItem, look: LibraryCoverLook, actions: Library
 
 @Composable
 private fun ListResume(item: LibraryItem, actions: LibraryCoverActions) {
-    Box(Modifier.padding(start = 8.dp)) {
+    Box(Modifier.padding(start = NrSpace.sm)) {
         ContinueReadingButton(ContinueSize.Small, actions.resume,
             label = coverPlayLabel(item.libraryNovel.novel.title).resolve())
     }
@@ -142,5 +143,5 @@ private fun RowScope.LanguageBadge(item: LibraryItem) {
 @Composable
 private fun Artwork(item: LibraryItem, ratio: Float, modifier: Modifier = Modifier) {
     NovelCover(item.libraryNovel.novel.asNovelCover().fetchable(), null, modifier,
-        CoverFrame(ratio, MaterialTheme.shapes.extraSmall, artworkKey = item.id.toString()))
+        CoverFrame(ratio, NrShape.tiny, artworkKey = item.id.toString()))
 }

@@ -1,7 +1,12 @@
 package com.novelrealm.mobile.feature.library.overview
 
+import com.novelrealm.mobile.core.ui.download.DownloadAmount
+
 /** What the library's screen asks of its view model: Mihon's public functions of `LibraryViewModel`, one case each. */
 sealed interface LibraryAction {
+    data class Refresh(val categoryId: Long?, val fromPull: Boolean) : LibraryAction
+    data class RefreshShown(val id: String) : LibraryAction
+
     data class Search(val query: String?) : LibraryAction
 
     data class ChangePage(val index: Int) : LibraryAction
@@ -21,23 +26,28 @@ sealed interface LibraryAction {
 
     data object ShowSettings : LibraryAction
 
-    data object OpenChangeCategory : LibraryAction
-
     data object CloseDialog : LibraryAction
+
+    sealed interface Batch : LibraryAction
+
+    data object OpenChangeCategory : Batch
 
     /**
      * The categories the dialog gave for the novels it moves, [novelIds]: those to add them to, then those to take them
      * out of. The novels travel with the action, since the dialog closes before it confirms.
      */
     data class SetCategories(val novelIds: List<Long>, val include: List<Long>, val exclude: List<Long>) :
-        LibraryAction
+        Batch
 
-    data class MarkRead(val read: Boolean) : LibraryAction
+    data class MarkRead(val read: Boolean) : Batch
 
-    /** Takes the selection out of the library at once; its notice offers Undo. */
-    data object RemoveSelection : LibraryAction
+    data class DownloadSelection(val amount: DownloadAmount) : Batch
 
-    data class NoticeEnded(val id: String, val performed: Boolean) : LibraryAction
+    data object RemoveSelection : Batch
+
+    data class ConfirmRemoval(val removeFromLibrary: Boolean, val deleteDownloads: Boolean) : Batch
+
+    data class NoticeEnded(val id: String) : LibraryAction
 
     /** Looks for the next unread chapter of [novelId], which the state then holds for the screen to open. */
     data class ContinueReading(val novelId: Long) : LibraryAction

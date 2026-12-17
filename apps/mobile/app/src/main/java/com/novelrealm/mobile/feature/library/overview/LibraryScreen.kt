@@ -8,9 +8,7 @@
 // specific language governing permissions and limitations under the License.
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryTab.kt.
-// Modified for Novel Realm: manga renamed novel; the screen of a route with its navigation; a removal applied at once
-// with Undo in its notice rather than after a dialog; the shell's bottom bar told of a selection through the tab's
-// link; the download of a selection's chapters not ported yet.
+// Modified for Novel Realm to bind the library route to the shell and open the download queue from the toolbar.
 package com.novelrealm.mobile.feature.library.overview
 
 import androidx.activity.compose.BackHandler
@@ -32,7 +30,6 @@ import com.novelrealm.mobile.core.data.category.Category
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
-import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
@@ -41,9 +38,13 @@ import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldOptions
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.preference.checkbox.CheckboxChoice
+import com.novelrealm.mobile.core.ui.noticequeue.RefreshNoticeEffect
 import com.novelrealm.mobile.core.ui.category.CategoryOption
 import com.novelrealm.mobile.core.ui.category.ChangeCategoryActions
 import com.novelrealm.mobile.core.ui.category.ChangeCategoryDialog
+import com.novelrealm.mobile.core.ui.category.RemoveNovelActions
+import com.novelrealm.mobile.core.ui.category.RemoveNovelDialog
+import com.novelrealm.mobile.core.ui.category.RemoveNovelPrompt
 import com.novelrealm.mobile.core.ui.selection.TabSelectionEffect
 import com.novelrealm.mobile.core.ui.startup.ReportStartDrawn
 import com.novelrealm.mobile.feature.library.grid.LibraryPageEvent
@@ -63,6 +64,7 @@ fun LibraryScreen(navigation: LibraryNavigation, modifier: Modifier = Modifier,
     val onAction: (LibraryAction) -> Unit = remember(viewModel) { viewModel::onAction }
     val routes by rememberUpdatedState(navigation)
 
+    RefreshNoticeEffect(state.refresh) { viewModel.onAction(LibraryAction.RefreshShown(it)) }
     TabSelectionEffect(navigation.selection, { state.selectionMode }) { onAction(LibraryAction.ClearSelection) }
     // Lets the start be measured up to the library's covers, not its loading screen
     ReportStartDrawn(ready = !state.isLoading)
@@ -110,14 +112,14 @@ private fun LibraryFrame(state: LibraryUiState, navigation: LibraryNavigation, o
                 scroll.takeUnless { state.display.showCategoryTabs })
         },
         bottomBar = { LibrarySelectionBar(state.selectionMode, selectionCommands(state, navigation, onAction)) },
-        snackbarHost = { NrSnackbarHost(noticeQueue(state.notices, onAction)) },
+        snackbarHost = { NrSnackbarHost(noticeQueue(state, onAction)) },
     ), options = ScaffoldOptions(contentWindowInsets = WindowInsets(0))) { padding ->
         when {
             state.isLoading -> LoadingScreen(Modifier.padding(padding))
             state.searchQuery.isNullOrEmpty() && !state.hasActiveFilters && state.isLibraryEmpty ->
                 EmptyScreen(stringResource(R.string.library_empty), Modifier.padding(padding))
             else -> LibraryContent(state, LibraryContentEvents(onPage, { onAction(LibraryAction.ChangePage(it)) },
-                navigation.onUpdate?.let { update -> { category: Category? -> update(category?.id) } }), padding)
+                { category -> onAction(LibraryAction.Refresh(category?.id, fromPull = true)) }), padding)
         }
     }
 }
@@ -128,6 +130,9 @@ private fun LibraryDialogs(state: LibraryUiState, navigation: LibraryNavigation,
 
     when (val dialog = state.dialog) {
         LibraryDialog.SettingsSheet -> LibrarySettingsPanel(state.activeCategory, close)
+        is LibraryDialog.Remove -> RemoveNovelDialog(
+            RemoveNovelPrompt(dialog.items.size, dialog.hasDownloads, allowFilesOnly = true),
+            RemoveNovelActions(close) { library, files -> onAction(LibraryAction.ConfirmRemoval(library, files)) })
         is LibraryDialog.ChangeCategory -> ChangeCategoryDialog(dialog.initialSelection.map { it.toOption() },
             ChangeCategoryActions(close, {
                 onAction(LibraryAction.ClearSelection)
@@ -159,10 +164,11 @@ private fun headerActions(state: LibraryUiState, navigation: LibraryNavigation, 
             if (item != null) navigation.onOpenNovel(item.id) else onAction(LibraryAction.NothingToPick)
         },
         editCategories = navigation.onEditCategories,
+        openDownloadQueue = navigation.onOpenDownloadQueue,
         selection = LibrarySelectionActions({ onAction(LibraryAction.ClearSelection) },
             { onAction(LibraryAction.SelectAll) }, { onAction(LibraryAction.InvertSelection) }),
-        updateLibrary = navigation.onUpdate?.let { update -> { update(null) } },
-        updateCategory = navigation.onUpdate?.let { update -> { update(state.activeCategory?.id) } },
+        updateLibrary = { onAction(LibraryAction.Refresh(null, fromPull = false)) },
+        updateCategory = { onAction(LibraryAction.Refresh(state.activeCategory?.id, fromPull = false)) },
         bell = navigation.bell,
     )
 
@@ -170,6 +176,7 @@ private fun selectionCommands(state: LibraryUiState, navigation: LibraryNavigati
     onAction: (LibraryAction) -> Unit) = LibrarySelectionCommands(
     changeCategories = { onAction(LibraryAction.OpenChangeCategory) },
     markRead = { onAction(LibraryAction.MarkRead(it)) },
+    download = { onAction(LibraryAction.DownloadSelection(it)) },
     migrate = {
         val ids = state.selection.toList()
 
@@ -179,20 +186,18 @@ private fun selectionCommands(state: LibraryUiState, navigation: LibraryNavigati
     remove = { onAction(LibraryAction.RemoveSelection) },
 )
 
-private fun noticeQueue(notices: List<LibraryNotice>, onAction: (LibraryAction) -> Unit) = NrNoticeQueue(
-    notices.map { notice ->
+private fun noticeQueue(state: LibraryUiState, onAction: (LibraryAction) -> Unit) = NrNoticeQueue(
+    state.notices.map { notice ->
         when (notice) {
-            is LibraryNotice.Removed -> NrNotice(notice.id,
-                UiText.Plural(R.plurals.library_removed_novels_message, notice.count),
-                UiText.Resource(R.string.common_undo))
-            is LibraryNotice.DeleteDownloads -> NrNotice(notice.id,
-                UiText.Resource(R.string.novel_delete_downloads_message), UiText.Resource(R.string.common_delete))
             is LibraryNotice.NoNextChapter -> NrNotice(notice.id,
                 UiText.Resource(R.string.library_no_next_chapter_message))
             is LibraryNotice.NoNovels -> NrNotice(notice.id, UiText.Resource(R.string.library_random_empty_message))
         }
-    },
-) { id, result -> onAction(LibraryAction.NoticeEnded(id, result == NrNoticeResult.Performed)) }
+    } + listOfNotNull(state.refresh.notice),
+) { id, _ ->
+    if (id == state.refresh.notice?.id) onAction(LibraryAction.RefreshShown(id))
+    else onAction(LibraryAction.NoticeEnded(id))
+}
 
 private fun CheckboxChoice<Category>.toOption(): CheckboxChoice<CategoryOption> {
     val option = CategoryOption(value.id, value.name)

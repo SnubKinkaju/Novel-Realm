@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.feature.library.overview
 
 import androidx.compose.ui.test.hasText
+import com.novelrealm.mobile.core.data.libraryupdate.work.StartLibraryUpdate
 import com.novelrealm.mobile.core.data.category.NewCategory
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
 import com.novelrealm.mobile.core.data.library.LibraryTestbed
@@ -37,7 +38,7 @@ class LibraryScreenScreenshotTest {
 
     private val dispatcher = UnconfinedTestDispatcher()
 
-    private val navigation = LibraryNavigation({}, {}, {}, {})
+    private val navigation = LibraryNavigation({}, {}, {}, {}, {})
 
     private fun library(seed: suspend LibraryTestbed.() -> Unit = {}): LibraryViewModel {
         val testbed = runBlocking {
@@ -45,7 +46,7 @@ class LibraryScreenScreenshotTest {
         }
 
         val viewModel = LibraryViewModel(testbed.component.shelfRepository, testbed.libraryPreferences,
-            testbed.basePreferences)
+            testbed.basePreferences, StartLibraryUpdate { true })
 
         screenshots.provide(LibraryViewModel::class.java, viewModel)
 

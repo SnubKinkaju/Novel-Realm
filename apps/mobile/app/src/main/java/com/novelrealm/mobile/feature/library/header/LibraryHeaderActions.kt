@@ -11,6 +11,7 @@ internal data class LibraryHeaderActions(
     val filter: () -> Unit,
     val openRandom: () -> Unit,
     val editCategories: () -> Unit,
+    val openDownloadQueue: () -> Unit,
     val selection: LibrarySelectionActions,
     val updateLibrary: (() -> Unit)? = null,
     val updateCategory: (() -> Unit)? = null,

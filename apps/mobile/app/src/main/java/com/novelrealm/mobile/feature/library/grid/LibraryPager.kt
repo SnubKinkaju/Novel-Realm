@@ -25,24 +25,25 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.category.Category
+import com.novelrealm.mobile.core.designsystem.button.NrButton
+import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
+import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.grid.LazyLibraryGrid
 import com.novelrealm.mobile.core.designsystem.grid.LibraryGridLayout
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.preference.library.LibraryDisplayMode
 import com.novelrealm.mobile.feature.library.pipeline.LibraryItem
 
-private val GRID_PADDING = 8.dp
+private val GRID_PADDING = NrSpace.sm
 
 /** One page of the pager: its category and the novels it shows. */
 private data class LibraryPage(val category: Category, val items: List<LibraryItem>)
@@ -112,9 +113,8 @@ private const val GLOBAL_SEARCH_KEY = "library_global_search"
 
 @Composable
 private fun GlobalSearchItem(searchQuery: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    TextButton(onClick, modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.library_global_search_label, searchQuery))
-    }
+    NrButton(NrButtonSpec(stringResource(R.string.library_global_search_label, searchQuery), NrButtonKind.Text),
+        onClick, modifier.fillMaxWidth())
 }
 
 /** Mihon's empty page: no result for the search, no match for the filters, or a category with no novel yet. */

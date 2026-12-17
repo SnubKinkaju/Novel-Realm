@@ -23,11 +23,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -39,8 +36,6 @@ import com.novelrealm.mobile.core.designsystem.tabs.CountedTab
 import com.novelrealm.mobile.core.designsystem.tabs.ScrollableTabRow
 import com.novelrealm.mobile.feature.library.grid.LibraryPager
 import com.novelrealm.mobile.feature.library.grid.LibraryPages
-import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -54,22 +49,12 @@ internal fun LibraryContent(state: LibraryUiState, events: LibraryContentEvents,
     Column(modifier.padding(top = contentPadding.calculateTopPadding(),
         start = contentPadding.calculateStartPadding(direction), end = contentPadding.calculateEndPadding(direction))) {
         val pagerState = rememberPagerState(state.coercedActiveCategoryIndex) { categories.size }
-        val scope = rememberCoroutineScope()
-        var isRefreshing by remember(pagerState.currentPage) { mutableStateOf(false) }
         val onChangeCurrentPage by rememberUpdatedState(events.onChangeCurrentPage)
 
         if (state.showTabRow) LibraryTabs(state, pagerState)
 
-        val refresh = events.onRefresh
-        PullRefresh(PullRefreshSpec(isRefreshing, enabled = refresh != null && state.selection.isEmpty(), onRefresh = {
-            refresh?.invoke(categories.getOrNull(pagerState.currentPage))
-
-            scope.launch {
-                // A library update runs long: the indicator shows a second, then the notification follows it
-                isRefreshing = true
-                delay(1.seconds)
-                isRefreshing = false
-            }
+        PullRefresh(PullRefreshSpec(state.refresh.pulling, enabled = state.selection.isEmpty(), onRefresh = {
+            events.onRefresh(categories.getOrNull(pagerState.currentPage))
         })) {
             LibraryPager(pagerState, pages, PaddingValues(bottom = contentPadding.calculateBottomPadding()),
                 events.onPage)

@@ -10,11 +10,12 @@
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryViewModel.kt.
 // Modified for Novel Realm: manga renamed novel; split as the plan's porting rules say, the pipeline in
 // LibraryPipeline, the selection in LibrarySelection and the changes of a selection in LibraryBatchEdits; one entry
-// for the screen's actions; a removal applied at once with Undo rather than after a dialog; no trackers, downloads or
-// migration until they are ported.
+// for the screen's actions.
 package com.novelrealm.mobile.feature.library.overview
 
 import androidx.lifecycle.ViewModel
+import com.novelrealm.mobile.core.data.libraryupdate.work.StartLibraryUpdate
+import com.novelrealm.mobile.core.ui.noticequeue.LibraryRefresh
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -48,7 +49,9 @@ class LibraryViewModel(
     shelfRepository: LibraryShelfRepository,
     private val libraryPreferences: LibraryPreferences,
     basePreferences: BasePreferences,
+    startUpdate: StartLibraryUpdate,
 ) : ViewModel() {
+    private val refresh = LibraryRefresh(viewModelScope, startUpdate::await)
 
     private val subscriberGate = SubscriberGate()
 
@@ -64,7 +67,7 @@ class LibraryViewModel(
 
     private val activeCategoryIndex = MutableStateFlow(libraryPreferences.lastUsedCategory.get())
 
-    private val notices = LibraryNotices(viewModelScope, batch, shelfRepository)
+    private val notices = LibraryNotices(viewModelScope, shelfRepository)
 
     private val library = pipeline.library(searchQuery)
         .tracedUntilFirst(TraceSection.LibraryFirst)
@@ -75,7 +78,9 @@ class LibraryViewModel(
         combine(searchQuery, selection, dialog, ::Triple),
         combine(activeCategoryIndex, pipeline.display(), pipeline.hasActiveFilters(), ::Triple),
         notices.outcome,
-    ) { library, (searchQuery, selection, dialog), (activeCategoryIndex, display, hasActiveFilters), outcome ->
+        refresh.state,
+    ) { library, (searchQuery, selection, dialog), (activeCategoryIndex, display, hasActiveFilters), outcome,
+        feedback ->
         LibraryUiState(
             isLoading = library == null,
             searchQuery = searchQuery,
@@ -87,22 +92,22 @@ class LibraryViewModel(
             activeCategoryIndex = activeCategoryIndex,
             groupedFavorites = library?.groupedFavorites.orEmpty(),
             notices = outcome.notices,
+            refresh = feedback,
             chapterToOpen = outcome.chapterToOpen,
         )
     }.stateIn(viewModelScope + subscriberGate, subscriberGate.whileSubscribed(5.seconds), LibraryUiState())
 
     fun onAction(action: LibraryAction) {
         when (action) {
+            is LibraryAction.Refresh -> refresh.start(action.categoryId, action.fromPull)
+            is LibraryAction.RefreshShown -> refresh.dismiss(action.id)
             is LibraryAction.Search -> searchQuery.value = action.query
             is LibraryAction.ChangePage -> updateActiveCategoryIndex(action.index)
             is LibraryAction.Selecting -> onSelection(action)
             LibraryAction.ShowSettings -> dialog.value = LibraryDialog.SettingsSheet
-            LibraryAction.OpenChangeCategory -> openChangeCategoryDialog()
             LibraryAction.CloseDialog -> dialog.value = null
-            is LibraryAction.SetCategories -> setCategories(action)
-            is LibraryAction.MarkRead -> markReadSelection(action.read)
-            LibraryAction.RemoveSelection -> removeSelection()
-            is LibraryAction.NoticeEnded -> notices.end(action.id, action.performed)
+            is LibraryAction.Batch -> onBatch(action)
+            is LibraryAction.NoticeEnded -> notices.end(action.id)
             is LibraryAction.ContinueReading -> notices.continueReading(action.novelId)
             LibraryAction.ChapterOpened -> notices.chapterOpened()
             LibraryAction.NothingToPick -> notices.nothingToPick()
@@ -159,18 +164,40 @@ class LibraryViewModel(
         viewModelScope.launch { batch.setCategories(items, action.include, action.exclude) }
     }
 
-    private fun markReadSelection(read: Boolean) {
-        val ids = selection.value.ids
+    private fun onBatch(action: LibraryAction.Batch) {
+        when (action) {
+            LibraryAction.OpenChangeCategory -> openChangeCategoryDialog()
+            is LibraryAction.SetCategories -> setCategories(action)
+            is LibraryAction.MarkRead -> {
+                val ids = selection.value.ids
 
-        clearSelection()
-        viewModelScope.launch { batch.markRead(ids, read) }
+                clearSelection()
+                viewModelScope.launch { batch.markRead(ids, action.read) }
+            }
+            is LibraryAction.DownloadSelection -> {
+                val items = selectedItems()
+
+                clearSelection()
+                viewModelScope.launch { batch.download(items, action.amount) }
+            }
+            LibraryAction.RemoveSelection -> dialog.value = LibraryDialog.Remove(selectedItems())
+            is LibraryAction.ConfirmRemoval -> removeSelection(action)
+        }
     }
 
-    private fun removeSelection() {
-        val items = selectedItems()
+    private fun removeSelection(action: LibraryAction.ConfirmRemoval) {
+        val prompt = dialog.value as? LibraryDialog.Remove ?: return
+        val deleteDownloads = prompt.hasDownloads && action.deleteDownloads
 
+        if (!action.removeFromLibrary && !deleteDownloads) return
+
+        dialog.value = null
         clearSelection()
-        notices.remove(items)
+        viewModelScope.launch {
+            if (action.removeFromLibrary) batch.remove(prompt.items)
+
+            if (deleteDownloads) batch.deleteDownloads(prompt.items)
+        }
     }
 
     companion object {
@@ -179,7 +206,7 @@ class LibraryViewModel(
                 val container = appContainer()
 
                 LibraryViewModel(container.library.shelfRepository, container.libraryPreferences,
-                    container.basePreferences)
+                    container.basePreferences, container.libraryUpdates.startLibraryUpdate)
             }
         }
     }

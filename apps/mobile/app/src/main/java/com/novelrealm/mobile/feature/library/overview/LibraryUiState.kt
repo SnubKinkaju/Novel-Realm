@@ -15,6 +15,7 @@
 package com.novelrealm.mobile.feature.library.overview
 
 import androidx.compose.runtime.Immutable
+import com.novelrealm.mobile.core.ui.noticequeue.RefreshFeedback
 import com.novelrealm.mobile.core.data.category.Category
 import com.novelrealm.mobile.core.preference.checkbox.CheckboxChoice
 import com.novelrealm.mobile.feature.library.notice.LibraryNotice
@@ -25,6 +26,7 @@ import com.novelrealm.mobile.feature.library.pipeline.LibraryItem
 @Immutable
 data class LibraryUiState(
     val isLoading: Boolean = true,
+    val refresh: RefreshFeedback = RefreshFeedback(),
     val searchQuery: String? = null,
     val selection: Set<Long> = emptySet(),
     val hasActiveFilters: Boolean = false,
@@ -86,6 +88,10 @@ data class LibraryToolbarTitle(val category: Category? = null, val count: Int? =
 
 sealed interface LibraryDialog {
     data object SettingsSheet : LibraryDialog
+
+    data class Remove(val items: List<LibraryItem>) : LibraryDialog {
+        val hasDownloads get() = items.any { it.downloadCount > 0 }
+    }
 
     data class ChangeCategory(val novelIds: List<Long>, val initialSelection: List<CheckboxChoice<Category>>) :
         LibraryDialog
