@@ -29,10 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,23 +39,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.badge.Badge
 import com.novelrealm.mobile.core.designsystem.badge.BadgeGroup
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.menu.NrMenu
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuSpec
+import com.novelrealm.mobile.core.designsystem.placeholder.NrProgress
+import com.novelrealm.mobile.core.designsystem.spacing.NrNovelGeometry
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.spacing.padding
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.novel.COVER_RATIO_BOOK
 import com.novelrealm.mobile.core.ui.novel.NovelCover
 import java.text.DecimalFormat
 
-private val ITEM_MAX_WIDTH = 150.dp
-private val ITEM_PADDING = 4.dp
 private const val SIDE_WEIGHT = 0.2f
 private const val NUMBER_FORMAT = "#.###"
 
@@ -84,7 +86,7 @@ internal fun MigrationRow(item: MigratingNovel, actions: MigrationRowActions, mo
             MigrationSideItem(MigrationSide(item.novel.title, item.coverUrl, item.chapterCount, item.sourceName,
                 item.latestNumber), actions.openCurrent, Modifier.weight(1f).align(Alignment.Top).fillMaxHeight())
 
-            Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.weight(SIDE_WEIGHT))
+            NrIcon(NrIconSpec(Icons.AutoMirrored.Rounded.ArrowForward, null), Modifier.weight(SIDE_WEIGHT))
 
             MigrationResult(item.result, actions.openMatch, Modifier.weight(1f).align(Alignment.Top).fillMaxHeight())
 
@@ -92,32 +94,32 @@ internal fun MigrationRow(item: MigratingNovel, actions: MigrationRowActions, mo
         }
 
         item.error?.let { error ->
-            Text(error.resolve(), Modifier.padding(horizontal = MaterialTheme.padding.medium),
-                color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            NrText(NrTextRole.Detail, error.resolve(), Modifier.padding(horizontal = MaterialTheme.padding.medium),
+                NrTextOptions(color = MaterialTheme.colorScheme.error))
         }
     }
 }
 
 @Composable
 private fun MigrationSideItem(side: MigrationSide, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.widthIn(max = ITEM_MAX_WIDTH).fillMaxWidth().clickable(onClick = onClick)
-        .padding(ITEM_PADDING)) {
+    Column(modifier.widthIn(max = NrNovelGeometry.comparisonCover).fillMaxWidth().clickable(onClick = onClick)
+        .padding(NrSpace.xs)) {
         Box(Modifier.fillMaxWidth()) {
             NovelCover(side.coverUrl, side.title, Modifier.fillMaxWidth())
-            BadgeGroup(Modifier.padding(ITEM_PADDING)) { Badge("${side.chapterCount}") }
+            BadgeGroup(Modifier.padding(NrSpace.xs)) { Badge("${side.chapterCount}") }
         }
 
-        Column(Modifier.padding(MaterialTheme.padding.extraSmall), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(side.title, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.labelMedium)
-            Text(side.source, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.titleSmall)
+        Column(Modifier.padding(NrSpace.xs), verticalArrangement = Arrangement.spacedBy(NrSpace.hair)) {
+            NrText(NrTextRole.Meta, side.title,
+                options = NrTextOptions(maxLines = 2, overflow = TextOverflow.Ellipsis))
+            NrText(NrTextRole.Item, side.source,
+                options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis))
 
             val latest = side.latestNumber?.let { DecimalFormat(NUMBER_FORMAT).format(it) }
                 ?: stringResource(R.string.migration_unknown_latest_label)
 
-            Text(stringResource(R.string.migration_latest_label, latest), maxLines = 1,
-                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+            NrText(NrTextRole.Secondary, stringResource(R.string.migration_latest_label, latest),
+                options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis))
         }
     }
 }
@@ -126,15 +128,15 @@ private fun MigrationSideItem(side: MigrationSide, onClick: () -> Unit, modifier
 private fun MigrationResult(result: MatchResult, openMatch: () -> Unit, modifier: Modifier = Modifier) {
     Box(modifier.height(IntrinsicSize.Min)) {
         when (result) {
-            MatchResult.Searching -> Box(Modifier.widthIn(max = ITEM_MAX_WIDTH).fillMaxSize()
+            MatchResult.Searching -> Box(Modifier.widthIn(max = NrNovelGeometry.comparisonCover).fillMaxSize()
                 .aspectRatio(COVER_RATIO_BOOK), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+                NrProgress()
             }
-            MatchResult.NotFound -> Column(Modifier.widthIn(max = ITEM_MAX_WIDTH).fillMaxSize()
-                .padding(ITEM_PADDING)) {
+            MatchResult.NotFound -> Column(Modifier.widthIn(max = NrNovelGeometry.comparisonCover).fillMaxSize()
+                .padding(NrSpace.xs)) {
                 NovelCover(null, null, Modifier.fillMaxWidth())
-                Text(stringResource(R.string.migration_no_match_label),
-                    Modifier.padding(MaterialTheme.padding.extraSmall), style = MaterialTheme.typography.titleSmall)
+                NrText(NrTextRole.Item, stringResource(R.string.migration_no_match_label),
+                    Modifier.padding(MaterialTheme.padding.extraSmall))
             }
             is MatchResult.Found -> {
                 val candidate = result.candidate

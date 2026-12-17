@@ -26,7 +26,6 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Numbers
 import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,8 +47,9 @@ import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
 import com.novelrealm.mobile.core.designsystem.row.NrListRow
 import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
 import com.novelrealm.mobile.core.designsystem.spacing.padding
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
-import com.novelrealm.mobile.core.designsystem.theme.header
 import com.novelrealm.mobile.core.ui.avatar.SourceIcon
 import com.novelrealm.mobile.core.ui.avatar.SourceIconSize
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
@@ -97,8 +97,7 @@ private fun MigrateSourceList(state: MigrateSourcesUiState, navigation: MigrateS
 private fun MigrateSourceHeader(state: MigrateSourcesUiState, onAction: (MigrateSourcesAction) -> Unit) {
     Row(Modifier.background(MaterialTheme.colorScheme.background).padding(start = MaterialTheme.padding.medium),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.explore_migrate_selection_prompt), Modifier.weight(1f),
-            style = MaterialTheme.typography.header)
+        NrText(NrTextRole.Header, stringResource(R.string.explore_migrate_selection_prompt), Modifier.weight(1f))
 
         val alphabetical = state.sortMode == MigrationSortMode.Alphabetical
         val ascending = state.sortDirection == MigrationSortDirection.Ascending

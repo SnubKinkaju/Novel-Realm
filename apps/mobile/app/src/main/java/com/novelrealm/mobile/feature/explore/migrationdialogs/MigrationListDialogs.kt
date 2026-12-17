@@ -13,60 +13,56 @@
 package com.novelrealm.mobile.feature.explore.migrationdialogs
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ProgressIndicatorDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.window.DialogProperties
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.button.NrButton
+import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
+import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmDialog
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmEvents
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmation
+import com.novelrealm.mobile.core.designsystem.dialog.NrDialog
+import com.novelrealm.mobile.core.designsystem.placeholder.NrProgress
 
 @Composable
 internal fun MigrateAllDialog(prompt: MigrateAllPrompt, onMigrate: () -> Unit, onDismiss: () -> Unit,
     modifier: Modifier = Modifier) {
-    AlertDialog(onDismissRequest = onDismiss, modifier = modifier,
-        title = {
-            Text(pluralStringResource(if (prompt.copy) R.plurals.migration_copy_title
-                else R.plurals.migration_migrate_title, prompt.total, prompt.total))
-        },
-        text = {
-            if (prompt.skipped > 0) {
-                Text(pluralStringResource(R.plurals.migration_skipped_message, prompt.skipped, prompt.skipped))
-            }
-        },
-        confirmButton = {
-            TextButton(onMigrate) {
-                Text(stringResource(if (prompt.copy) R.string.migration_copy_label
-                    else R.string.migration_migrate_label))
-            }
-        },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.common_cancel)) } })
+    val title = if (prompt.copy) R.plurals.migration_copy_title else R.plurals.migration_migrate_title
+    val label = if (prompt.copy) R.string.migration_copy_label else R.string.migration_migrate_label
+    val skipped = if (prompt.skipped > 0) {
+        pluralStringResource(R.plurals.migration_skipped_message, prompt.skipped, prompt.skipped)
+    } else ""
+
+    NrConfirmDialog(NrConfirmation(pluralStringResource(title, prompt.total, prompt.total), skipped,
+        stringResource(label)), NrConfirmEvents(onMigrate, onDismiss), modifier)
 }
 
 @Composable
 internal fun MigrationProgressDialog(progress: Float, onCancel: () -> Unit, modifier: Modifier = Modifier) {
-    AlertDialog(onDismissRequest = {}, modifier = modifier,
-        confirmButton = { TextButton(onCancel) { Text(stringResource(R.string.common_cancel)) } },
-        text = {
-            if (!progress.isNaN()) {
-                val animated by animateFloatAsState(progress, ProgressIndicatorDefaults.ProgressAnimationSpec,
-                    label = "migration_progress")
+    NrDialog(stringResource(R.string.migration_list_title), null, modifier) {
+        if (progress.isNaN()) {
+            NrProgress()
+        } else {
+            val animated by animateFloatAsState(progress, ProgressIndicatorDefaults.ProgressAnimationSpec,
+                label = "migration_progress")
 
-                LinearProgressIndicator(progress = { animated })
-            }
-        },
-        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false))
+            NrProgress(progress = { animated }, modifier = Modifier.fillMaxWidth())
+        }
+
+        NrButton(NrButtonSpec(stringResource(R.string.common_cancel), NrButtonKind.Text), onCancel,
+            Modifier.fillMaxWidth())
+    }
 }
 
 @Composable
 internal fun MigrationExitDialog(onExit: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
-    AlertDialog(onDismissRequest = onDismiss, modifier = modifier,
-        title = { Text(stringResource(R.string.migration_exit_title)) },
-        confirmButton = { TextButton(onExit) { Text(stringResource(R.string.migration_stop_label)) } },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.common_cancel)) } })
+    NrConfirmDialog(NrConfirmation(stringResource(R.string.migration_exit_title), "",
+        stringResource(R.string.migration_stop_label), destructive = true),
+        NrConfirmEvents(onExit, onDismiss), modifier)
 }

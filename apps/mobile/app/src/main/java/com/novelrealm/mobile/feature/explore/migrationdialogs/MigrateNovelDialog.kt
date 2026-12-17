@@ -13,29 +13,27 @@
 package com.novelrealm.mobile.feature.explore.migrationdialogs
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.migration.settings.MigrationFlag
+import com.novelrealm.mobile.core.designsystem.button.NrButton
+import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
+import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
+import com.novelrealm.mobile.core.designsystem.dialog.NrDialog
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
-import com.novelrealm.mobile.core.designsystem.spacing.padding
+import com.novelrealm.mobile.core.designsystem.settingsitem.CheckboxItem
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 
 private const val VEIL_ALPHA = 0.7f
 
@@ -48,36 +46,26 @@ internal fun MigrateNovelDialog(prompt: MigrateNovelPrompt, events: MigrateNovel
         return
     }
 
-    AlertDialog(onDismissRequest = events.onDismiss, modifier = modifier,
-        title = { Text(stringResource(R.string.migration_what_to_include_title)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                MigrationFlag.entries.forEach { flag -> FlagCheckbox(flag, flag in prompt.flags, events.onToggle) }
-
-                prompt.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    NrDialog(stringResource(R.string.migration_what_to_include_title), events.onDismiss, modifier) {
+        Column {
+            MigrationFlag.entries.forEach { flag ->
+                CheckboxItem(stringResource(flag.label), flag in prompt.flags) { events.onToggle(flag) }
             }
-        },
-        confirmButton = {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall)) {
-                TextButton({
-                    events.onDismiss()
-                    events.onShow()
-                }) { Text(stringResource(R.string.common_open_novel)) }
+        }
 
-                Spacer(Modifier.weight(1f))
+        prompt.error?.let {
+            NrText(NrTextRole.Secondary, it, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                NrTextOptions(color = MaterialTheme.colorScheme.error))
+        }
 
-                TextButton({ events.onMigrate(true) }) { Text(stringResource(R.string.migration_copy_label)) }
-                TextButton({ events.onMigrate(false) }) { Text(stringResource(R.string.migration_migrate_label)) }
-            }
-        })
-}
-
-@Composable
-private fun FlagCheckbox(flag: MigrationFlag, checked: Boolean, onToggle: (MigrationFlag) -> Unit) {
-    Row(Modifier.toggleable(checked, role = Role.Checkbox) { onToggle(flag) },
-        verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked, onCheckedChange = null)
-        Text(stringResource(flag.label))
+        NrButton(NrButtonSpec(stringResource(R.string.migration_migrate_label)), { events.onMigrate(false) },
+            Modifier.fillMaxWidth())
+        NrButton(NrButtonSpec(stringResource(R.string.migration_copy_label), NrButtonKind.Secondary),
+            { events.onMigrate(true) }, Modifier.fillMaxWidth())
+        NrButton(NrButtonSpec(stringResource(R.string.common_open_novel), NrButtonKind.Text), {
+            events.onDismiss()
+            events.onShow()
+        }, Modifier.fillMaxWidth())
     }
 }
 

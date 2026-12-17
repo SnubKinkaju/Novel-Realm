@@ -13,7 +13,6 @@
 // through the actions of the screen.
 package com.novelrealm.mobile.feature.explore.migrationconfig
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -26,120 +25,108 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.TextFieldValue
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.migration.settings.MigrationFlag
 import com.novelrealm.mobile.core.data.migration.settings.MigrationSearchSettings
+import com.novelrealm.mobile.core.designsystem.button.NrButton
+import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
+import com.novelrealm.mobile.core.designsystem.chip.NrFilterChip
+import com.novelrealm.mobile.core.designsystem.chip.NrTogglePill
+import com.novelrealm.mobile.core.designsystem.choice.NrChoiceRow
+import com.novelrealm.mobile.core.designsystem.choice.NrSwitchRow
+import com.novelrealm.mobile.core.designsystem.field.NrFieldEvents
+import com.novelrealm.mobile.core.designsystem.field.NrFieldModel
+import com.novelrealm.mobile.core.designsystem.field.NrTextField
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
+import com.novelrealm.mobile.core.designsystem.row.NrListRow
+import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
 import com.novelrealm.mobile.core.designsystem.sheet.AdaptiveSheet
-import com.novelrealm.mobile.core.designsystem.spacing.padding
-import com.novelrealm.mobile.core.designsystem.theme.header
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.surface.NrDivider
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.feature.explore.migrationdialogs.label
 
 /** Mihon's sheet before a migration of several novels: the data carried, the added words and the search options. */
 @Composable
 internal fun MigrationOptionsSheet(state: MigrationConfigUiState, onAction: (MigrationConfigAction) -> Unit,
     events: MigrationSheetEvents, modifier: Modifier = Modifier) {
-    var extraQuery by rememberSaveable { mutableStateOf("") }
+    var extraQuery by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
 
     AdaptiveSheet(events.onDismiss, modifier) {
         Column(Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(top = MaterialTheme.padding.medium)) {
+                .padding(top = NrSpace.lg)) {
                 DataToMigrate(state.flags, onAction)
-                HorizontalDivider(Modifier.padding(vertical = MaterialTheme.padding.extraSmall))
+                NrDivider(Modifier.padding(vertical = NrSpace.xs))
 
-                OutlinedTextField(extraQuery, { extraQuery = it }, Modifier.fillMaxWidth().padding(
-                    horizontal = MaterialTheme.padding.medium, vertical = MaterialTheme.padding.extraSmall),
-                    label = { Text(stringResource(R.string.migration_extra_query_label)) },
-                    supportingText = { Text(stringResource(R.string.migration_extra_query_help)) }, singleLine = true)
+                NrTextField(
+                    NrFieldModel(extraQuery, stringResource(R.string.migration_extra_query_label),
+                        help = stringResource(R.string.migration_extra_query_help)),
+                    NrFieldEvents({ extraQuery = it }), Modifier.fillMaxWidth()
+                        .padding(horizontal = NrSpace.lg, vertical = NrSpace.xs))
 
                 SearchOptions(state.search) { onAction(MigrationConfigAction.ChangeSearch(it)) }
             }
 
-            HorizontalDivider()
+            NrDivider()
 
-            Button({ events.onStart(extraQuery.trim()) }, Modifier.fillMaxWidth().padding(
-                horizontal = MaterialTheme.padding.medium, vertical = MaterialTheme.padding.small)) {
-                Text(stringResource(R.string.migration_continue_label))
-            }
+            NrButton(NrButtonSpec(stringResource(R.string.migration_continue_label)),
+                { events.onStart(extraQuery.text.trim()) },
+                Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg, vertical = NrSpace.sm))
         }
     }
 }
 
 @Composable
 private fun DataToMigrate(flags: Set<MigrationFlag>, onAction: (MigrationConfigAction) -> Unit) = Column {
-    Text(stringResource(R.string.migration_data_to_migrate_header), Modifier.fillMaxWidth()
-        .padding(top = MaterialTheme.padding.extraSmall).padding(horizontal = MaterialTheme.padding.medium),
-        style = MaterialTheme.typography.header)
+    NrText(NrTextRole.Header, stringResource(R.string.migration_data_to_migrate_header), Modifier.fillMaxWidth()
+        .padding(top = NrSpace.xs).padding(horizontal = NrSpace.lg))
 
-    Spacer(Modifier.height(MaterialTheme.padding.extraSmall))
+    Spacer(Modifier.height(NrSpace.xs))
 
-    FlowRow(Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.padding.medium)
-        .padding(bottom = MaterialTheme.padding.extraSmall),
-        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small)) {
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg)
+        .padding(bottom = NrSpace.xs),
+        horizontalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
         MigrationFlag.entries.forEach { flag ->
             val selected = flag in flags
 
-            FilterChip(selected, { onAction(MigrationConfigAction.ToggleFlag(flag)) },
-                label = { Text(stringResource(flag.label)) },
-                leadingIcon = { if (selected) Icon(Icons.Rounded.Check, null) })
+            NrFilterChip(NrTogglePill(stringResource(flag.label), selected),
+                { onAction(MigrationConfigAction.ToggleFlag(flag)) },
+                icon = if (selected) Icons.Rounded.Check else null)
         }
     }
 }
 
 @Composable
 private fun SearchOptions(search: MigrationSearchSettings, change: (MigrationSearchSettings) -> Unit) = Column {
-    SwitchItem(SwitchText(stringResource(R.string.migration_hide_unmatched_title)), search.hideUnmatched) {
-        change(search.copy(hideUnmatched = !search.hideUnmatched))
-    }
+    NrSwitchRow(NrChoiceRow(stringResource(R.string.migration_hide_unmatched_title)), search.hideUnmatched,
+        { change(search.copy(hideUnmatched = it)) })
 
-    SwitchItem(SwitchText(stringResource(R.string.migration_hide_without_updates_title),
-        stringResource(R.string.migration_hide_without_updates_subtitle)), search.hideWithoutUpdates) {
-        change(search.copy(hideWithoutUpdates = !search.hideWithoutUpdates))
-    }
+    NrSwitchRow(NrChoiceRow(stringResource(R.string.migration_hide_without_updates_title),
+        stringResource(R.string.migration_hide_without_updates_subtitle)), search.hideWithoutUpdates,
+        { change(search.copy(hideWithoutUpdates = it)) })
 
-    HorizontalDivider(Modifier.padding(vertical = MaterialTheme.padding.extraSmall))
+    NrDivider(Modifier.padding(vertical = NrSpace.xs))
 
-    ListItem(leadingContent = { Icon(Icons.Rounded.Warning, null, tint = MaterialTheme.colorScheme.error) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        headlineContent = {
-            Text(stringResource(R.string.migration_enhanced_options_warning), color = MaterialTheme.colorScheme.error)
-        })
+    NrListRow(NrRowSpec(stringResource(R.string.migration_enhanced_options_warning), destructive = true),
+        leading = { NrIcon(NrIconSpec(Icons.Rounded.Warning), tint = MaterialTheme.colorScheme.error) })
 
-    SwitchItem(SwitchText(stringResource(R.string.migration_deep_search_title),
-        stringResource(R.string.migration_deep_search_subtitle)), search.deepSearch) {
-        change(search.copy(deepSearch = !search.deepSearch))
-    }
+    NrSwitchRow(NrChoiceRow(stringResource(R.string.migration_deep_search_title),
+        stringResource(R.string.migration_deep_search_subtitle)), search.deepSearch,
+        { change(search.copy(deepSearch = it)) })
 
-    SwitchItem(SwitchText(stringResource(R.string.migration_prioritize_by_chapters_title),
-        stringResource(R.string.migration_prioritize_by_chapters_subtitle)), search.prioritizeByChapters) {
-        change(search.copy(prioritizeByChapters = !search.prioritizeByChapters))
-    }
-}
-
-private data class SwitchText(val title: String, val subtitle: String? = null)
-
-@Composable
-private fun SwitchItem(text: SwitchText, checked: Boolean, onClick: () -> Unit) {
-    ListItem(headlineContent = { Text(text.title) }, Modifier.clickable(onClick = onClick),
-        supportingContent = text.subtitle?.let { { Text(it) } },
-        trailingContent = { Switch(checked, onCheckedChange = null) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent))
+    NrSwitchRow(NrChoiceRow(stringResource(R.string.migration_prioritize_by_chapters_title),
+        stringResource(R.string.migration_prioritize_by_chapters_subtitle)), search.prioritizeByChapters,
+        { change(search.copy(prioritizeByChapters = it)) })
 }

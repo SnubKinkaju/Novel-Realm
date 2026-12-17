@@ -31,14 +31,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.R
@@ -52,14 +50,17 @@ import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.core.designsystem.scroll.VerticalFastScroller
+import com.novelrealm.mobile.core.designsystem.spacing.NrNovelGeometry
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.padding
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.core.ui.novel.NovelCover
 
 private const val SELECTED_ALPHA = 0.22f
-private val COVER_WIDTH = 48.dp
-private val ROW_HEIGHT = 56.dp
 
 @Composable
 fun MigrateNovelsScreen(navigation: MigrateNovelsNavigation, modifier: Modifier = Modifier,
@@ -132,12 +133,13 @@ private fun MigratableNovelRow(novel: MigratableNovel, selected: Boolean, onClic
         else MaterialTheme.colorScheme.background
 
     Row(Modifier.fillMaxWidth().background(background).selectable(selected, onClick = onClick)
-        .heightIn(min = ROW_HEIGHT)
+        .heightIn(min = NrSize.row)
         .padding(horizontal = MaterialTheme.padding.medium, vertical = MaterialTheme.padding.small),
         verticalAlignment = Alignment.CenterVertically) {
-        NovelCover(novel.coverUrl, novel.title, Modifier.width(COVER_WIDTH).clickable(onClick = onClickCover))
+        NovelCover(novel.coverUrl, novel.title,
+            Modifier.width(NrNovelGeometry.compactCover).clickable(onClick = onClickCover))
 
-        Text(novel.title, Modifier.weight(1f).padding(start = MaterialTheme.padding.medium),
-            style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        NrText(NrTextRole.Secondary, novel.title, Modifier.weight(1f).padding(start = MaterialTheme.padding.medium),
+            NrTextOptions(maxLines = 2, overflow = TextOverflow.Ellipsis))
     }
 }

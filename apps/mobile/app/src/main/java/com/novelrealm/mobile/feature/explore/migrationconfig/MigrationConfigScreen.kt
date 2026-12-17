@@ -25,9 +25,7 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.rounded.Deselect
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.SelectAll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +44,8 @@ import com.novelrealm.mobile.core.designsystem.button.FloatingButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.ScrollFloatingActionButton
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.menu.NrMenu
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuSpec
@@ -60,6 +60,8 @@ import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.core.designsystem.scroll.VerticalFastScroller
 import com.novelrealm.mobile.core.designsystem.spacing.padding
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.avatar.SourceIcon
 import com.novelrealm.mobile.core.ui.avatar.SourceIconSize
 
@@ -155,9 +157,10 @@ private fun SourceList(state: MigrationConfigUiState, list: LazyListState, onAct
         LazyColumn(Modifier.fillMaxSize(), state = list) {
             itemsIndexed(reorder.items, key = { _, row -> row.key }) { _, row ->
                 when (row) {
-                    is ConfigRow.Header -> Text(stringResource(if (row.selected) R.string.migration_selected_header
+                    is ConfigRow.Header -> NrText(NrTextRole.Secondary,
+                        stringResource(if (row.selected) R.string.migration_selected_header
                         else R.string.migration_available_header), Modifier.padding(MaterialTheme.padding.medium)
-                        .reorderableItem(this, reorder, row.key), style = MaterialTheme.typography.bodyMedium)
+                        .reorderableItem(this, reorder, row.key))
                     is ConfigRow.Source -> SourceRow(row, SourceRowLook(state.showLanguage,
                         row.source.selected && selectedCount > 1, reorder),
                         { onAction(MigrationConfigAction.ToggleSource(row.source.id)) },
@@ -182,7 +185,7 @@ private fun SourceRow(row: ConfigRow.Source, look: SourceRowLook, onClick: () ->
 
         if (look.draggable) {
             Box(Modifier.reorderHandle(look.reorder, row.key)) {
-                Icon(Icons.Rounded.DragHandle, stringResource(R.string.migration_reorder_description))
+                NrIcon(NrIconSpec(Icons.Rounded.DragHandle, stringResource(R.string.migration_reorder_description)))
             }
         }
     }
