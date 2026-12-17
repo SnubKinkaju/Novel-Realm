@@ -7,14 +7,14 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 
 @Composable
 fun TextItem(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
     OutlinedTextField(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 4.dp),
+            .padding(horizontal = SettingsItemDefaults.horizontal, vertical = NrSpace.xs),
         label = { Text(text = label) },
         value = value,
         onValueChange = onChange,

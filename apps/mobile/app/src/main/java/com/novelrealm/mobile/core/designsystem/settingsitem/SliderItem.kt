@@ -15,9 +15,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.core.designsystem.badge.Pill
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.spacing.padding
 import com.novelrealm.mobile.core.designsystem.theme.ContentAlpha
 import kotlin.math.roundToInt
@@ -34,7 +34,7 @@ fun SliderItem(
 
 @Composable
 fun SliderItem(setting: SliderSetting, value: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
-    BaseSliderItem(setting, value, onChange, modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp))
+    BaseSliderItem(setting, value, onChange, modifier.fillMaxWidth().padding(SettingsItemDefaults.padding))
 }
 
 /** The slider with no padding of its own, which the settings screens give as Mihon's do. */
@@ -49,7 +49,7 @@ fun BaseSliderItem(setting: SliderSetting, value: Int, onChange: (Int) -> Unit, 
     val state = remember(steps, track) { SliderState(steps = steps, trackRange = track) }
     state.value = ((value - range.first) / range.step).coerceIn(0, intervals).toFloat()
 
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NrSpace.hair)) {
         Row(verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small)) {
             Column(Modifier.weight(1f)) {

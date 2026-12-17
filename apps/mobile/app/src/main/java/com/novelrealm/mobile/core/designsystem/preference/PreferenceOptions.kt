@@ -17,8 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.theme.preferenceTitle
 import com.novelrealm.mobile.core.designsystem.theme.ContentAlpha
 
 data class PreferenceOptions(val subtitle: String? = null, val icon: ImageVector? = null, val enabled: Boolean = true,
@@ -29,12 +30,13 @@ fun TextPreferenceWidget(title: String, modifier: Modifier = Modifier, options: 
     onPreferenceClick: (() -> Unit)? = null) {
     val (subtitle, icon, enabled, widget) = options
     val input = if (onPreferenceClick == null) Modifier else Modifier.clickable(enabled, onClick = onPreferenceClick)
-    Row(modifier.then(input).fillMaxWidth().heightIn(min = 56.dp).alpha(if (enabled) 1f else ContentAlpha.DISABLED),
+    Row(modifier.then(input).fillMaxWidth().heightIn(min = NrSize.row)
+        .alpha(if (enabled) 1f else ContentAlpha.DISABLED),
         verticalAlignment = Alignment.CenterVertically) {
-        icon?.let { Icon(it, null, Modifier.padding(start = 16.dp, end = 8.dp), tint =
+        icon?.let { Icon(it, null, Modifier.padding(start = NrSpace.lg, end = NrSpace.sm), tint =
             MaterialTheme.colorScheme.primary) }
-        Column(Modifier.weight(1f).padding(16.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, fontSize = 16.sp,
+        Column(Modifier.weight(1f).padding(NrSpace.lg)) {
+            Text(title, style = MaterialTheme.typography.preferenceTitle,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrBlank()) {
                 Text(subtitle, Modifier.alpha(ContentAlpha.SECONDARY), style = MaterialTheme.typography.bodySmall,
@@ -42,7 +44,7 @@ fun TextPreferenceWidget(title: String, modifier: Modifier = Modifier, options: 
             }
         }
 
-        if (widget != null) Box(Modifier.padding(end = 16.dp)) { widget() }
+        if (widget != null) Box(Modifier.padding(end = NrSpace.lg)) { widget() }
     }
 }
 

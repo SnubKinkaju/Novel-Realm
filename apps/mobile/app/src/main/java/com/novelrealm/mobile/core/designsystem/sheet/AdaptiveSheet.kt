@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -27,13 +26,15 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import com.novelrealm.mobile.core.designsystem.appbar.LocalPageColor
 import com.novelrealm.mobile.core.designsystem.appbar.LocalStatusBarTint
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.spacing.isTabletLayout
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
@@ -87,14 +88,14 @@ internal fun NrAppearance.AdaptiveSheetSurface(onDismissRequest: () -> Unit, anc
         CompositionLocalProvider(LocalPageColor provides sheet, LocalStatusBarTint provides null) { currentContent() }
     } }
 
-    val width = 460.dp
+    val width = NrLayout.sheetWidth
     val background = MaterialTheme.colorScheme.surfaceContainerHigh
 
     if (isTabletLayout()) {
         Dialog(dismissSheet, DialogProperties(dismissOnBackPress = anchors.dismissible,
             dismissOnClickOutside = anchors.dismissible, usePlatformDefaultWidth = false)) {
-            Surface(modifier.widthIn(max = width).fillMaxWidth().padding(vertical = 16.dp).imePadding(),
-                shape = MaterialTheme.shapes.extraLarge, color = background, content = sheetContent)
+            Surface(modifier.widthIn(max = width).fillMaxWidth().padding(vertical = NrSpace.lg).imePadding(),
+                shape = NrShape.hero, color = background, content = sheetContent)
         }
     } else {
         val state = rememberBottomSheetState(SheetValue.Hidden, anchors.stops,
@@ -109,7 +110,7 @@ internal fun NrAppearance.AdaptiveSheetSurface(onDismissRequest: () -> Unit, anc
         // Fully expanded, Material's sheet reaches the top of the screen: the padding keeps it below the status bar.
         ModalBottomSheet(onDismissRequest = dismissSheet, modifier = modifier.statusBarsPadding(),
             sheetState = state, sheetMaxWidth = width,
-            shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp)),
+            shape = NrShape.sheet,
             containerColor = background, dragHandle = null,
             properties = ModalBottomSheetProperties(shouldDismissOnBackPress = anchors.dismissible)) {
             Column(Modifier.fillMaxWidth()) { sheetContent() }

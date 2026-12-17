@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.feature.reader.style
+package com.novelrealm.mobile.core.designsystem.slider
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.background
@@ -20,20 +20,11 @@ import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 
-internal data class ReaderTrackSpec(
-    val label: String,
-    val valueLabel: String,
-    val value: Float,
-    val range: ClosedFloatingPointRange<Float> = 0f..1f,
-    val steps: Int = 0,
-    val enabled: Boolean = true,
-)
-
 /** The native slider handles keyboard steps, RTL dragging and the accessibility set-progress action. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ReaderTrack(
-    spec: ReaderTrackSpec,
+internal fun NrSlider(
+    spec: NrSliderSpec,
     onChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -57,4 +48,14 @@ internal fun ReaderTrack(
             }
         },
     )
+}
+
+/** Playback and reading positions have a continuous 0..1 range and a live value supplied by the page. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NrSeekBar(label: String, fraction: Float, onChange: (Float) -> Unit, modifier: Modifier = Modifier) {
+    val state = remember { SliderState() }
+    state.value = fraction.coerceIn(0f, 1f)
+
+    Slider(state, onChange, modifier.semantics { contentDescription = label })
 }

@@ -17,7 +17,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,10 +37,7 @@ fun SelectItem(
             modifier = Modifier
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                 .fillMaxWidth()
-                .padding(
-                    horizontal = 24.dp,
-                    vertical = 10.dp,
-                ),
+                .padding(SettingsItemDefaults.padding),
             label = { Text(text = setting.label) },
             value = setting.options.getOrNull(selectedIndex).orEmpty(),
             onValueChange = {},

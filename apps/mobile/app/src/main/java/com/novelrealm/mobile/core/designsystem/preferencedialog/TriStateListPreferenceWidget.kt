@@ -4,18 +4,14 @@ package com.novelrealm.mobile.core.designsystem.preferencedialog
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preference.TextPreferenceWidget
 import com.novelrealm.mobile.core.designsystem.settingsitem.FilterChoice
@@ -55,9 +51,12 @@ internal fun TriStateListPreferenceWidget(title: String, list: TriStateList, onC
     draft?.let { (included, excluded) ->
         val selection = TriStateSelection(included.toSet(), excluded.toSet())
 
-        AlertDialog(onDismissRequest = { draft = null }, title = { Text(title) }, text = {
+        PreferenceListDialog(title, { draft = null }, {
+            draft = null
+            onChange(selection)
+        }) {
             Column {
-                list.details?.let { Text(it, Modifier.padding(bottom = 8.dp)) }
+                list.details?.let { Text(it, Modifier.padding(bottom = NrSpace.sm)) }
                 LazyColumn {
                     list.entries.forEach { (key, label) ->
                         item(key) {
@@ -70,12 +69,6 @@ internal fun TriStateListPreferenceWidget(title: String, list: TriStateList, onC
                     }
                 }
             }
-        }, dismissButton = { TextButton({ draft = null }) { Text(stringResource(R.string.common_cancel)) } },
-            confirmButton = {
-                TextButton({
-                    draft = null
-                    onChange(selection)
-                }) { Text(stringResource(R.string.common_apply)) }
-            })
+        }
     }
 }
