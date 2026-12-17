@@ -1,7 +1,6 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.core.designsystem.tabs
 
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -10,9 +9,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.offset
-import androidx.compose.ui.unit.sp
 import com.novelrealm.mobile.core.designsystem.badge.Pill
+import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Opacity
 import com.novelrealm.mobile.core.designsystem.theme.materialDark
+import com.novelrealm.mobile.core.designsystem.theme.tabBadge
 
 @Composable
 @NonRestartableComposable
@@ -20,7 +20,7 @@ fun TabText(text: String, modifier: Modifier = Modifier) = TabText(text, null, m
 
 @Composable
 fun TabText(text: String, badgeCount: Int?, modifier: Modifier = Modifier) {
-    val pillAlpha = if (materialDark()) 0.12f else 0.08f
+    val pillAlpha = if (materialDark()) Opacity.pressed else Opacity.hover
 
     Layout(
         modifier = modifier,
@@ -35,7 +35,7 @@ fun TabText(text: String, badgeCount: Int?, modifier: Modifier = Modifier) {
                 Pill(
                     text = "$badgeCount",
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = pillAlpha),
-                    style = LocalTextStyle.current.copy(fontSize = 10.sp),
+                    style = MaterialTheme.typography.tabBadge,
                 )
             }
         },
