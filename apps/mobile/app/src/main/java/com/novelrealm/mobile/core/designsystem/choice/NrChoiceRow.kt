@@ -35,7 +35,8 @@ import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
-data class NrChoiceRow(val label: String, val supporting: String? = null, val enabled: Boolean = true) {
+data class NrChoiceRow(val label: String, val supporting: String? = null, val enabled: Boolean = true,
+    val leading: (@Composable () -> Unit)? = null) {
     internal fun row() = NrRowSpec(label, supporting, enabled = enabled)
 }
 
@@ -52,7 +53,7 @@ fun NrAppearance.NrSwitchRow(row: NrChoiceRow, checked: Boolean, onChange: (Bool
     appearance.NrListRow(row.row(), modifier.toggleable(checked, row.enabled, Role.Switch) {
         haptics.tick()
         onChange(it)
-    }, trailing = { appearance.SwitchMark(checked, row.enabled) })
+    }, leading = row.leading, trailing = { appearance.SwitchMark(checked, row.enabled) })
 }
 
 @Composable
@@ -68,7 +69,7 @@ fun NrAppearance.NrCheckRow(row: NrChoiceRow, state: ToggleableState, onToggle: 
     appearance.NrListRow(row.row(), modifier.triStateToggleable(state, row.enabled, Role.Checkbox) {
         haptics.tick()
         onToggle()
-    }, trailing = { appearance.ChoiceMark(state, radio = false, enabled = row.enabled) })
+    }, leading = row.leading, trailing = { appearance.ChoiceMark(state, radio = false, enabled = row.enabled) })
 }
 
 @Composable
@@ -85,7 +86,9 @@ fun NrAppearance.NrRadioRow(row: NrChoiceRow, selected: Boolean, onSelect: () ->
             haptics.tick()
             onSelect()
         }
-    }, trailing = { appearance.ChoiceMark(ToggleableState(selected), radio = true, enabled = row.enabled) })
+    }, leading = row.leading, trailing = {
+        appearance.ChoiceMark(ToggleableState(selected), radio = true, enabled = row.enabled)
+    })
 }
 
 @Composable

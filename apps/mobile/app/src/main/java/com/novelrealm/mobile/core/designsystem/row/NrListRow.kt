@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.Dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.gesture.NrPressActions
 import com.novelrealm.mobile.core.designsystem.gesture.nrPress
+import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
@@ -55,7 +56,7 @@ fun NrAppearance.NrListRow(
 
     Row(
         modifier.fillMaxWidth().then(input).heightIn(min = row.leastHeight())
-            .padding(horizontal = NrSpace.lg, vertical = NrSpace.sm),
+            .padding(NrLayout.rowPadding),
         horizontalArrangement = Arrangement.spacedBy(NrSpace.md), verticalAlignment = Alignment.CenterVertically,
     ) {
         leading?.invoke()

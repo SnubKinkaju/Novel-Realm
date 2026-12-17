@@ -67,7 +67,7 @@ fun NrTextField(field: NrFieldModel, events: NrFieldEvents, modifier: Modifier =
         enabled = field.enabled, readOnly = field.readOnly, singleLine = field.kind != NrFieldKind.Multiline,
         minLines = field.lines.first, maxLines = field.lines.last,
         label = { Text(field.label) }, isError = field.error != null,
-        supportingText = field.error?.let { { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } },
+        supportingText = field.supportingText(),
         visualTransformation = if (password && !revealed) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = field.keyboardOptions, keyboardActions = events.keyboardActions, shape = NrShape.medium,
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = colors.primary,
@@ -79,6 +79,13 @@ fun NrTextField(field: NrFieldModel, events: NrFieldEvents, modifier: Modifier =
             }, onTogglePassword = { revealed = !revealed })
         }),
     )
+}
+
+private fun NrFieldModel.supportingText(): (@Composable () -> Unit)? {
+    val message = error ?: help ?: return null
+    val status = if (error == null) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+
+    return { Text(message, status) }
 }
 
 @Composable

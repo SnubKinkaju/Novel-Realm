@@ -2,11 +2,10 @@ package com.novelrealm.mobile.core.designsystem.dialog
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -23,21 +22,16 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
-import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
 import com.novelrealm.mobile.core.designsystem.field.NrFieldEvents
 import com.novelrealm.mobile.core.designsystem.field.NrFieldModel
 import com.novelrealm.mobile.core.designsystem.field.NrTextField
-import com.novelrealm.mobile.core.designsystem.shape.NrShape
-import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.core.designsystem.surface.NrSurface
-import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceRole
-import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
@@ -50,8 +44,11 @@ import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 data class NrConfirmation(val title: String, val message: String, val confirmLabel: String,
     val cancelLabel: String? = null, val destructive: Boolean = false, val requiredText: String? = null,
     val input: TextFieldValue = TextFieldValue(), val busy: Boolean = false, val error: String? = null,
-    val enabled: Boolean = true) {
-    internal val canConfirm get() = enabled && !busy && (requiredText == null || input.text == requiredText)
+    val enabled: Boolean = true, val field: NrFieldModel? = null) {
+    private val fieldReady get() = field?.enabled != false && field?.error == null
+
+    internal val canConfirm get() = enabled && !busy && fieldReady &&
+        (requiredText == null || input.text == requiredText)
 }
 
 /** The answers of a confirmation; [onDismiss], a tap beside it or back, is [onCancel] unless the cancel does more. */
@@ -60,8 +57,19 @@ data class NrConfirmEvents(val onConfirm: () -> Unit, val onCancel: () -> Unit,
 
 @Composable
 fun NrConfirmDialog(prompt: NrConfirmation, events: NrConfirmEvents, modifier: Modifier = Modifier,
-    owner: NrAppearance = materialAppearance()) {
-    var sent by remember(prompt.busy, prompt.error, prompt.input) { mutableStateOf(false) }
+    owner: NrAppearance = materialAppearance()) =
+    owner.ConfirmationDialog(prompt, events, modifier) {}
+
+@Composable
+fun NrConfirmDialog(prompt: NrConfirmation, events: NrConfirmEvents, modifier: Modifier = Modifier,
+    customContent: @Composable () -> Unit) =
+    materialAppearance().ConfirmationDialog(prompt, events, modifier, customContent)
+
+@Composable
+private fun NrAppearance.ConfirmationDialog(prompt: NrConfirmation, events: NrConfirmEvents,
+    modifier: Modifier = Modifier, customContent: @Composable () -> Unit) {
+    val owner = this
+    var sent by remember(prompt.busy, prompt.error, prompt.field?.value ?: prompt.input) { mutableStateOf(false) }
     val submit = {
         if (prompt.canConfirm && !sent) {
             sent = true
@@ -69,36 +77,40 @@ fun NrConfirmDialog(prompt: NrConfirmation, events: NrConfirmEvents, modifier: M
         }
     }
 
-    Dialog(onDismissRequest = { if (!prompt.busy) events.onDismiss() }) {
-        val focus = remember { FocusRequester() }
-        SideEffect(Unit) { focus.requestFocus() }
-        NrSurface(NrSurfaceSpec(NrSurfaceRole.Raised, NrShape.hero, NrElevation.modal),
-            modifier.semantics { paneTitle = prompt.title }) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(NrSpace.xl),
-                verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
-                NrText(NrTextRole.Title, prompt.title)
-                NrText(NrTextRole.Body, prompt.message)
-                owner.ConfirmationInput(prompt, events.onInput, submit, focus)
-                NrButton(prompt.submitButton(sent), submit, Modifier.fillMaxWidth(), owner = owner)
-                owner.CancelButton(prompt, events.onCancel, focus)
-            }
-        }
-    }
-}
+    val focus = remember { FocusRequester() }
 
+    AlertDialog(
+        modifier = modifier.semantics { paneTitle = prompt.title },
+        onDismissRequest = { if (!prompt.busy) events.onDismiss() },
+        properties = DialogProperties(dismissOnBackPress = !prompt.busy, dismissOnClickOutside = !prompt.busy),
+        title = { NrText(NrTextRole.Subhead, prompt.title) },
+        text = {
+            SideEffect(Unit) { focus.requestFocus() }
+            Column(Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
+                if (prompt.message.isNotBlank()) NrText(NrTextRole.Secondary, prompt.message)
+
+                customContent()
+                owner.ConfirmationInput(prompt, events.onInput, submit, focus)
+            }
+        },
+        confirmButton = { NrButton(prompt.submitButton(sent), submit, owner = owner) },
+        dismissButton = { owner.CancelButton(prompt, events.onCancel, focus) },
+    )
+}
 
 @Composable
 private fun NrAppearance.ConfirmationInput(prompt: NrConfirmation, onInput: (TextFieldValue) -> Unit,
     submit: () -> Unit,
     focus: FocusRequester) {
-    val token = prompt.requiredText
+    val field = prompt.requiredText?.let { token ->
+        NrFieldModel(prompt.input, stringResource(R.string.kit_confirm_token_hint, token), error = prompt.error)
+    } ?: prompt.field
 
-    if (token != null) {
-        NrTextField(
-            NrFieldModel(prompt.input, stringResource(R.string.kit_confirm_token_hint, token), error = prompt.error,
-                readOnly = prompt.busy,
-            imeAction = ImeAction.Done), NrFieldEvents(onInput, KeyboardActions(onDone = { submit() })),
-            Modifier.focusRequester(focus), owner = this@ConfirmationInput)
+    if (field != null) {
+        NrTextField(field.copy(readOnly = field.readOnly || prompt.busy, imeAction = ImeAction.Done),
+            NrFieldEvents(onInput, KeyboardActions(onDone = { submit() })),
+            if (field.enabled) Modifier.focusRequester(focus) else Modifier, owner = this@ConfirmationInput)
     } else {
         prompt.error?.let {
             NrText(NrTextRole.Secondary, it, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -108,11 +120,11 @@ private fun NrAppearance.ConfirmationInput(prompt: NrConfirmation, onInput: (Tex
 
 @Composable
 private fun NrAppearance.CancelButton(prompt: NrConfirmation, cancel: () -> Unit, focus: FocusRequester) {
-    val initial = if (prompt.requiredText == null) Modifier.focusRequester(focus) else Modifier
+    val focusInput = prompt.requiredText != null || prompt.field?.enabled == true
+    val initial = if (focusInput) Modifier else Modifier.focusRequester(focus)
     val status = if (prompt.busy) NrButtonStatus.Disabled else NrButtonStatus.Ready
     NrButton(NrButtonSpec(prompt.cancelLabel ?: stringResource(R.string.common_cancel), NrButtonKind.Text, status),
-        cancel, initial.fillMaxWidth(), owner =
-        this@CancelButton)
+        cancel, initial, owner = this@CancelButton)
 }
 
 private fun NrConfirmation.submitButton(sent: Boolean): NrButtonSpec {
@@ -122,7 +134,7 @@ private fun NrConfirmation.submitButton(sent: Boolean): NrButtonSpec {
         else -> NrButtonStatus.Ready
     }
 
-    val kind = if (destructive) NrButtonKind.Destructive else NrButtonKind.Primary
+    val kind = if (destructive) NrButtonKind.DestructiveText else NrButtonKind.Text
 
     return NrButtonSpec(confirmLabel, kind, state)
 }

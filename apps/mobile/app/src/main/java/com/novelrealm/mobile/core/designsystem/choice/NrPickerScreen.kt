@@ -28,6 +28,7 @@ import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.row.NrStickySection
+import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrDivider
 import com.novelrealm.mobile.core.designsystem.text.NrText
@@ -81,13 +82,13 @@ fun NrAppearance.NrPickerScreen(picker: NrPickerSpec, events: NrPickerEvents, mo
         Column(Modifier.fillMaxSize().padding(padding)) {
             appearance.NrSearchField(picker.query,
                 NrSearchEvents(picker.searchLabel ?: stringResource(R.string.common_search), events.onQuery),
-                Modifier.padding(horizontal = NrSpace.lg, vertical = NrSpace.sm))
+                Modifier.padding(NrLayout.rowPadding))
             if (rows.isEmpty() && emptyContent != null) emptyContent(Modifier.weight(1f))
             else PickerRows(rows, picker.mode, events.onToggle, Modifier.weight(1f))
             NrDivider()
             NrButton(picker.apply ?: NrButtonSpec(stringResource(R.string.common_apply)), events.onApply,
                 Modifier.fillMaxWidth()
-                .padding(horizontal = NrSpace.lg, vertical = NrSpace.sm)
+                .padding(NrLayout.rowPadding)
                 .semantics { picker.summary?.let { stateDescription = it } }, owner = appearance)
         }
     }
