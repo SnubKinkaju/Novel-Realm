@@ -1,0 +1,14 @@
+<resources>
+    <plurals name="library_confirm_remove">
+        <item quantity="one">Retirer %1$d roman de votre bibliothèque ?</item>
+        <item quantity="many">Retirer ces %1$d romans de votre bibliothèque ?</item>
+        <item quantity="other">Retirer ces %1$d romans de votre bibliothèque ?</item>
+    </plurals>
+    <plurals name="library_delete_options">
+        <item quantity="one">Que souhaitez-vous supprimer pour %1$d roman ?</item>
+        <item quantity="many">Que souhaitez-vous supprimer pour ces %1$d romans ?</item>
+        <item quantity="other">Que souhaitez-vous supprimer pour ces %1$d romans ?</item>
+    </plurals>
+    <string name="library_delete_files">Supprimer les chapitres téléchargés</string>
+    <string name="ui_download_queued_state">En attente de téléchargement</string>
+</resources>

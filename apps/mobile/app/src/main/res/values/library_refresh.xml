@@ -1,0 +1,9 @@
+<resources>
+    <string name="library_updating_category_message">Updating category</string>
+    <string name="library_update_running_message">An update is already running</string>
+    <string name="library_report_show">Show last manual update</string>
+    <string name="library_report_hide">Hide last manual update</string>
+    <string name="library_report_global">Last manual library update</string>
+    <string name="library_report_category">Last manual category update</string>
+    <string name="library_update_summary">Checked %1$d · Failed %2$d · Skipped %3$d\nNew chapters %4$d</string>
+</resources>

@@ -1,0 +1,10 @@
+<resources>
+    <string name="settings_cookies_cleared_message">Cookies cleared</string>
+    <string name="settings_webview_data_cleared_message">WebView data cleared</string>
+    <plurals name="settings_chapter_cache_cleared_message">
+        <item quantity="one">Cache cleared, %1$d file deleted</item>
+        <item quantity="other">Cache cleared, %1$d files deleted</item>
+    </plurals>
+    <string name="clear_database_done_message">Entries deleted</string>
+    <string name="webview_crashed_message">WebView stopped working and the page was closed</string>
+</resources>

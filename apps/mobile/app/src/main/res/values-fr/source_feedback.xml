@@ -1,0 +1,11 @@
+<resources>
+    <string name="settings_cookies_cleared_message">Cookies effacés</string>
+    <string name="settings_webview_data_cleared_message">Données WebView effacées</string>
+    <plurals name="settings_chapter_cache_cleared_message">
+        <item quantity="one">Cache vidé, %1$d fichier supprimé</item>
+        <item quantity="many">Cache vidé, %1$d fichiers supprimés</item>
+        <item quantity="other">Cache vidé, %1$d fichiers supprimés</item>
+    </plurals>
+    <string name="clear_database_done_message">Romans supprimés</string>
+    <string name="webview_crashed_message">WebView a cessé de fonctionner et la page a été fermée</string>
+</resources>

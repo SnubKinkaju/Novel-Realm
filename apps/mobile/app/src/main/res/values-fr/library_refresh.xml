@@ -1,0 +1,9 @@
+<resources>
+    <string name="library_updating_category_message">Mise à jour de la catégorie</string>
+    <string name="library_update_running_message">Une mise à jour est déjà en cours</string>
+    <string name="library_report_show">Afficher le dernier bilan</string>
+    <string name="library_report_hide">Masquer le dernier bilan</string>
+    <string name="library_report_global">Dernière mise à jour manuelle de la bibliothèque</string>
+    <string name="library_report_category">Dernière mise à jour manuelle de la catégorie</string>
+    <string name="library_update_summary">Vérifiés %1$d · Échecs %2$d · Ignorés %3$d\nNouveaux chapitres %4$d</string>
+</resources>
