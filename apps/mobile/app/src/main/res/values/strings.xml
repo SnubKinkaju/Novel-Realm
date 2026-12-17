@@ -2536,11 +2536,17 @@
     <string name="source_filter_content_warnings_label">Content warnings</string>
     <string name="source_filter_min_pages_label">Minimum pages</string>
     <string name="source_filter_max_pages_label">Maximum pages</string>
+    <string name="source_filter_min_chapters_label">Minimum chapters</string>
+    <string name="source_filter_max_chapters_label">Maximum chapters</string>
+    <string name="source_filter_novel_france_authors_label">NovelFrance authors</string>
     <string name="source_filter_min_rating_label">Minimum rating, 0 to 5</string>
     <string name="source_filter_max_rating_label">Maximum rating, 0 to 5</string>
     <string name="source_filter_status_inactive_label">Inactive</string>
     <string name="source_filter_status_stub_label">Stub</string>
     <string name="source_filter_type_original_label">Original</string>
+    <string name="source_filter_type_translated_label">Translated</string>
+    <string name="source_filter_type_web_novel_label">Web novel</string>
+    <string name="source_filter_type_light_novel_label">Light novel</string>
     <string name="source_filter_type_fan_fiction_label">Fan fiction</string>
     <string name="source_filter_sort_rating_label">Rating</string>
     <string name="source_filter_sort_release_date_label">Release date</string>

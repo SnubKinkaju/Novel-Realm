@@ -1954,11 +1954,17 @@
     <string name="source_filter_tags_label">Tags</string>
     <string name="source_filter_min_pages_label">Pages minimum</string>
     <string name="source_filter_max_pages_label">Pages maximum</string>
+    <string name="source_filter_min_chapters_label">Nombre minimum de chapitres</string>
+    <string name="source_filter_max_chapters_label">Nombre maximum de chapitres</string>
+    <string name="source_filter_novel_france_authors_label">Auteurs NovelFrance</string>
     <string name="source_filter_min_rating_label">Note minimale, de 0 à 5</string>
     <string name="source_filter_max_rating_label">Note maximale, de 0 à 5</string>
     <string name="source_filter_status_inactive_label">Inactif</string>
     <string name="source_filter_status_stub_label">Écourté</string>
     <string name="source_filter_type_original_label">Original</string>
+    <string name="source_filter_type_translated_label">Traduction</string>
+    <string name="source_filter_type_web_novel_label">Web novel</string>
+    <string name="source_filter_type_light_novel_label">Light novel</string>
     <string name="source_filter_type_fan_fiction_label">Fanfiction</string>
     <string name="source_filter_sort_rating_label">Note</string>
     <string name="source_filter_sort_release_date_label">Date de publication</string>
