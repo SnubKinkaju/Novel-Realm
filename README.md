@@ -10,9 +10,13 @@
 
 *Requires Android 8.0 or higher.*
 
-<img src="docs/assets/screenshots/library.jpg" alt="The library" width="30%"/>&nbsp;
-<img src="docs/assets/screenshots/explore.jpg" alt="The sources of Explore" width="30%"/>&nbsp;
-<img src="docs/assets/screenshots/profile.jpg" alt="A reader's profile" width="30%"/>
+<img src="docs/assets/screenshots/library.jpg" alt="The library, sorted into shelves" width="30%"/>&nbsp;
+<img src="docs/assets/screenshots/novel.jpg" alt="A novel and its chapters" width="30%"/>&nbsp;
+<img src="docs/assets/screenshots/reader.jpg" alt="The reader, with the reactions and comments of a paragraph" width="30%"/>
+
+<img src="docs/assets/screenshots/comments.jpg" alt="The discussion of a paragraph" width="30%"/>&nbsp;
+<img src="docs/assets/screenshots/feed.jpg" alt="The community feed, with a quote card" width="30%"/>&nbsp;
+<img src="docs/assets/screenshots/profile.jpg" alt="A reader's profile and favourite novels" width="30%"/>
 
 </div>
 
