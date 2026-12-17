@@ -2,9 +2,7 @@ package com.novelrealm.mobile.feature.webview.page
 
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
-import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.sitenetwork.SiteBrowsingStore
-import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteNetwork
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteNetworkConfig
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteUserAgent
@@ -90,16 +88,12 @@ class WebViewViewModelTest {
         val url = PAGE.toHttpUrl()
 
         network.cookieJar.saveFromResponse(url, listOfNotNull(Cookie.parse(url, "cf_clearance=xyz")))
+        assertEquals(listOf("xyz"), network.cookieJar.get(url).map { it.value })
         viewModel.onAction(WebViewAction.ClearCookies)
 
         val state = viewModel.uiState.value
 
         assertTrue(network.cookieJar.get(url).all { it.value.isBlank() })
-        assertEquals(listOf(UiText.Resource(R.string.webview_cookies_cleared_message)),
-            state.notices.map { it.message })
-
-        viewModel.onAction(WebViewAction.NoticeShown(state.notices.single().id))
-
-        assertTrue(viewModel.uiState.value.notices.isEmpty())
+        assertEquals(PAGE, state.url)
     }
 }

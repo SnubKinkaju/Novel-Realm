@@ -21,8 +21,6 @@
  */
 package com.novelrealm.mobile.feature.webview.page
 
-import android.content.Context
-import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -40,24 +38,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.ui.opening.openInBrowser
+import com.novelrealm.mobile.core.ui.opening.sharePage
 import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
-import com.novelrealm.mobile.core.designsystem.frame.NrPhase
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.menu.NrMenu
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuSpec
-import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
+import com.novelrealm.mobile.core.designsystem.notice.showNrToast
 import com.novelrealm.mobile.core.sitenetwork.webview.WebViewSupport
+import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
 
 /**
  * Mihon's WebView: a page of a site as its source opens it, to pass a Cloudflare check or sign in, whose cookies the
@@ -69,20 +68,37 @@ internal fun WebViewScreen(navigation: WebViewNavigation, modifier: Modifier = M
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val available = remember { WebViewSupport.isAvailable(context) }
+
+    if (!available) {
+        val title = stringResource(R.string.webview_unavailable_title)
+        val message = stringResource(R.string.webview_unavailable_message)
+
+        MoveWhenResumed(true) {
+            context.showNrToast("$title. $message", long = true)
+            navigation.onBack()
+        }
+
+        return
+    }
+
     val page = rememberWebPageState()
-    val events = remember(viewModel, navigation) {
+    val crashMessage = stringResource(R.string.webview_crashed_message)
+    val events = remember(viewModel, navigation, context, crashMessage) {
         WebPageEvents({ url, title -> viewModel.onAction(WebViewAction.PageChanged(url, title)) },
-            { viewModel.onAction(WebViewAction.PageChecked(it)) }, navigation.onBack)
+            { viewModel.onAction(WebViewAction.PageChecked(it)) }) {
+            context.showNrToast(crashMessage, long = true)
+            navigation.onBack()
+        }
     }
 
     BackHandler(enabled = page.canGoBack) { page.back() }
 
     val bar = NrTopBarSpec(state.title ?: state.url, navigation.onBack, closing = true) {
-        if (available) WebViewActions(page, state.url) { viewModel.onAction(WebViewAction.ClearCookies) }
+        WebViewActions(page, state.url) { viewModel.onAction(WebViewAction.ClearCookies) }
     }
 
-    NrScreen(NrFrame.Detail(bar), webViewFeedback(available, state) { viewModel.onAction(it) }, modifier) { padding ->
-        if (available) WebPage(page, state, events, Modifier.fillMaxSize().padding(padding))
+    NrScreen(NrFrame.Detail(bar), webViewFeedback(state), modifier) { padding ->
+        WebPage(page, state, events, Modifier.fillMaxSize().padding(padding))
     }
 }
 
@@ -91,7 +107,7 @@ private fun WebViewActions(page: WebPageState, url: String, onClearCookies: () -
     val context = LocalContext.current
     var expanded by rememberSaveable { mutableStateOf(false) }
     val actions = listOf(
-        NrMenuItemSpec(stringResource(R.string.common_share), { context.share(url) }),
+        NrMenuItemSpec(stringResource(R.string.common_share), { context.sharePage(url) }),
         NrMenuItemSpec(stringResource(R.string.webview_open_in_browser_label), { context.openInBrowser(url) }),
         NrMenuItemSpec(stringResource(R.string.webview_clear_cookies_label), onClearCookies),
     )
@@ -109,27 +125,11 @@ private fun WebViewActions(page: WebPageState, url: String, onClearCookies: () -
 }
 
 @Composable
-private fun webViewFeedback(available: Boolean, state: WebViewUiState, onAction: (WebViewAction) -> Unit):
-    NrScreenFeedback {
-    val notices = NrNoticeQueue(state.notices) { id, _ -> onAction(WebViewAction.NoticeShown(id)) }
+private fun webViewFeedback(state: WebViewUiState): NrScreenFeedback {
     val challenge = NrMessage(stringResource(R.string.webview_cloudflare_title),
         stringResource(R.string.webview_cloudflare_message))
-    val unavailable = NrMessage(stringResource(R.string.webview_unavailable_title),
-        stringResource(R.string.webview_unavailable_message))
 
-    return NrScreenFeedback(phase = if (available) NrPhase.Content else NrPhase.Error(unavailable),
-        banner = challenge.takeIf { state.challenge && available }, notices = notices)
+    return NrScreenFeedback(banner = challenge.takeIf { state.challenge })
 }
 
 private fun status(enabled: Boolean) = if (enabled) NrButtonStatus.Ready else NrButtonStatus.Disabled
-
-private fun Context.share(url: String) {
-    val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
-
-    startActivity(Intent.createChooser(share, getString(R.string.common_share)))
-}
-
-// A device may have no browser, and then the page has nowhere else to open.
-private fun Context.openInBrowser(url: String) {
-    runCatching { startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)) }
-}
