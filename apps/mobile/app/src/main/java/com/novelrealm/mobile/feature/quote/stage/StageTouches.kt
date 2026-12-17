@@ -13,16 +13,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.core.data.cardprint.printing.CardPainter
 import com.novelrealm.mobile.core.data.cardprint.printing.CardRegion
 import com.novelrealm.mobile.core.data.cardprint.printing.CardScene
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
+import com.novelrealm.mobile.core.designsystem.spacing.NrReadingGeometry
 import com.novelrealm.mobile.feature.quote.forge.ForgeAction
 import com.novelrealm.mobile.feature.quote.forge.ForgeTool
 import kotlin.math.abs
 
-private val PAGE_DISTANCE = 64.dp
+private val PAGE_DISTANCE = NrReadingGeometry.pageDistance
 private const val PAGE_VELOCITY = 800f
 
 /**

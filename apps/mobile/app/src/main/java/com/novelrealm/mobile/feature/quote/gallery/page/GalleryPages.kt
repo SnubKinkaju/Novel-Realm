@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BrokenImage
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -27,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -36,16 +34,19 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import coil3.compose.AsyncImage
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonBlock
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
-import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.network.resolveImageUrl
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryItem
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryUiState
@@ -95,7 +96,7 @@ private fun CardPage(state: GalleryUiState, page: Int, card: GalleryItem.Card, m
         when {
             image != null -> Image(image, quoteDescription,
                 Modifier.aspectRatio(image.width.toFloat() / image.height).then(edge), contentScale = ContentScale.Fit)
-            page in state.prints -> Icon(Icons.Outlined.BrokenImage, unavailableDescription,
+            page in state.prints -> NrIcon(NrIconSpec(Icons.Outlined.BrokenImage, unavailableDescription),
                 Modifier.size(NrSize.iconState))
             else -> CardSkeleton(state.aspect(page), page == state.index, edge)
         }

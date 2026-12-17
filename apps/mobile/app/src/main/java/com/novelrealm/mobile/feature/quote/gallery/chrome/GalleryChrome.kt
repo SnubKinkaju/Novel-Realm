@@ -14,8 +14,6 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -29,6 +27,7 @@ import com.novelrealm.mobile.core.designsystem.editor.NrDestination
 import com.novelrealm.mobile.core.designsystem.editor.NrDestinationSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
@@ -53,10 +52,10 @@ internal fun GalleryTopBar(state: GalleryUiState, onAction: (GalleryAction) -> U
         NrIconButton(NrIconButtonSpec(stringResource(R.string.common_close), Icons.Outlined.Close),
             { onAction(GalleryAction.Close) })
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            NrText(NrTextRole.Item, title, options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis))
             CompositionLocalProvider(LocalContentColor provides materialAppearance().colors.inkMuted) {
-                Text(detail, style = MaterialTheme.typography.labelMedium, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis)
+                NrText(NrTextRole.Meta, detail,
+                    options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis))
             }
         }
 

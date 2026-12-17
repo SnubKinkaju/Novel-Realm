@@ -1,26 +1,16 @@
 package com.novelrealm.mobile.feature.quote.stage
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.cardprint.drafting.CardEdit
 import com.novelrealm.mobile.core.data.cardprint.printing.CardFit
 import com.novelrealm.mobile.core.data.quotecard.CardRatio
-import com.novelrealm.mobile.core.designsystem.shape.NrShape
-import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.core.designsystem.text.NrText
-import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.button.NrPillButton
+import com.novelrealm.mobile.core.designsystem.button.NrPillSize
+import com.novelrealm.mobile.core.designsystem.button.NrPillSpec
+import com.novelrealm.mobile.core.designsystem.button.NrPillStyle
 import com.novelrealm.mobile.feature.quote.forge.ForgeAction
 import com.novelrealm.mobile.feature.quote.forge.ForgeTool
 
@@ -33,7 +23,6 @@ import com.novelrealm.mobile.feature.quote.forge.ForgeTool
 internal fun StageChip(context: StageContext, modifier: Modifier = Modifier) {
     val state = context.state
     val fit = state.fit as? CardFit.Overflow ?: return
-    val colors = context.appearance.colors
     val portrait = stringResource(R.string.quote_stage_portrait_label)
     val shorten = stringResource(R.string.quote_stage_shorten_label)
     val story = fit.storyFits && state.card?.ratio != CardRatio.STORY
@@ -46,11 +35,6 @@ internal fun StageChip(context: StageContext, modifier: Modifier = Modifier) {
 
     if (state.rewriting || (!story && state.trimming)) return
 
-    Box(modifier.height(NrSpace.section).clip(NrShape.pill).background(colors.overlay)
-        .clickable(role = Role.Button) { actions.forEach(context.onAction) }
-        .padding(horizontal = NrSpace.md), contentAlignment = Alignment.Center) {
-        CompositionLocalProvider(LocalContentColor provides colors.onMedia) {
-            NrText(NrTextRole.Label, if (story) portrait else shorten)
-        }
-    }
+    NrPillButton(NrPillSpec(if (story) portrait else shorten, NrPillStyle.Overlay, size = NrPillSize.Dense),
+        { actions.forEach(context.onAction) }, modifier)
 }

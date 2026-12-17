@@ -32,6 +32,7 @@ import com.novelrealm.mobile.core.data.cardprint.printing.CardPainter
 import com.novelrealm.mobile.core.data.cardprint.printing.CardScene
 import com.novelrealm.mobile.core.data.quotecard.CardLayer
 import com.novelrealm.mobile.core.data.quotecard.LayerPlacement
+import com.novelrealm.mobile.core.designsystem.color.NrPigment
 import com.novelrealm.mobile.core.designsystem.haptics.NrHaptics
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
@@ -188,8 +189,8 @@ private fun BlockOutlines(scene: CardScene, moving: () -> LiveBlock?, accent: Co
         val story = scene.arrangement.story
 
         if (live != null && story != null) {
-            drawRect(Color.Black.copy(alpha = Opacity.scrim), Offset.Zero, Size(size.width, story.top * ratio))
-            drawRect(Color.Black.copy(alpha = Opacity.scrim), Offset(0f, story.bottom * ratio),
+            drawRect(NrPigment.black.copy(alpha = Opacity.scrim), Offset.Zero, Size(size.width, story.top * ratio))
+            drawRect(NrPigment.black.copy(alpha = Opacity.scrim), Offset(0f, story.bottom * ratio),
                 Size(size.width, size.height - story.bottom * ratio))
         }
 

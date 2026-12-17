@@ -14,7 +14,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.HideImage
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -26,15 +25,19 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.core.graphics.toColorInt
-import com.novelrealm.mobile.core.data.cardprint.drafting.CardEdit
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.cardprint.drafting.CardEdit
 import com.novelrealm.mobile.core.data.quotecard.CardTint
 import com.novelrealm.mobile.core.data.quotecard.PictureSource
 import com.novelrealm.mobile.core.data.quotecard.QuoteCard
+import com.novelrealm.mobile.core.designsystem.color.NrPigment
 import com.novelrealm.mobile.core.designsystem.editor.NrSwatch
 import com.novelrealm.mobile.core.designsystem.editor.NrSwatchSpec
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.feature.quote.forge.CoverStatus
 import com.novelrealm.mobile.feature.quote.forge.ForgeAction
 import com.novelrealm.mobile.feature.quote.forge.RetryTarget
@@ -94,7 +97,7 @@ private fun coverChoice(swatches: PictureSwatches, cover: ImageBitmap?): Backdro
     val chosen = swatches.card.picture.source == PictureSource.COVER && usable
     val retry = stringResource(R.string.quote_backdrop_retry_cover_label)
     val coverLabel = stringResource(R.string.quote_backdrop_cover_label)
-    val spec = NrSwatchSpec(if (failed) retry else coverLabel, chosen, usable, picture = true)
+    val spec = NrSwatchSpec(if (failed) retry else coverLabel, chosen, dimmed = !usable, picture = true)
     val tap = {
         swatches.guard {
             when {
@@ -108,9 +111,10 @@ private fun coverChoice(swatches: PictureSwatches, cover: ImageBitmap?): Backdro
     return BackdropChoice("cover", spec, {
         when {
             cover != null -> Image(cover, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            failed -> Icon(Icons.Outlined.Refresh, null)
-            coverless -> Icon(Icons.Outlined.HideImage, null)
-            else -> Box(Modifier.fillMaxSize().background(Color(state.swatches.palette.firstOrNull() ?: 0)))
+            failed -> NrIcon(NrIconSpec(Icons.Outlined.Refresh, null))
+            coverless -> NrIcon(NrIconSpec(Icons.Outlined.HideImage, null))
+            else -> Box(Modifier.fillMaxSize().background(state.swatches.palette.firstOrNull()?.let(NrPigment::argb)
+                ?: NrPigment.transparent))
         }
     }, tap)
 }
@@ -123,7 +127,7 @@ private fun photoChoice(swatches: PictureSwatches, photo: ImageBitmap?, onPickPh
     val choosePhoto = stringResource(R.string.quote_backdrop_choose_photo_label)
     val photoLabel = stringResource(R.string.quote_backdrop_photo_label)
     val spec = NrSwatchSpec(if (photo == null) choosePhoto else photoLabel, chosen && swatches.enabled,
-        swatches.enabled, picture = true)
+        dimmed = !swatches.enabled, picture = true)
     val tap = {
         swatches.guard {
             if (photo != null && !chosen) {
@@ -135,7 +139,7 @@ private fun photoChoice(swatches: PictureSwatches, photo: ImageBitmap?, onPickPh
     }
 
     return BackdropChoice("photo", spec, {
-        if (photo == null) Icon(Icons.Outlined.AddPhotoAlternate, null)
+        if (photo == null) NrIcon(NrIconSpec(Icons.Outlined.AddPhotoAlternate, null))
         else Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }, tap)
 }
@@ -145,7 +149,8 @@ private fun tintChoices(context: StageContext): List<BackdropChoice> {
     val state = context.state
     val card = state.card ?: return emptyList()
     val colors = state.scenes.current?.scene?.frame?.catalogue?.colors
-    val palette = state.swatches.palette.map(::Color)
+    val palette = state.swatches.palette.map(NrPigment::argb)
+    val fallback = materialAppearance().colors
     val fixed = listOf(
         Triple(CardTint.PAPER, stringResource(R.string.quote_backdrop_paper_label), colors?.paper?.let(::parsed)),
         Triple(CardTint.NIGHT, stringResource(R.string.quote_backdrop_night_label), colors?.night?.let(::parsed)),
@@ -157,12 +162,12 @@ private fun tintChoices(context: StageContext): List<BackdropChoice> {
 
     val auto = BackdropChoice(CardTint.AUTO.name, NrSwatchSpec(
         stringResource(R.string.quote_backdrop_auto_label), card.look.tint == CardTint.AUTO), {
-        SplitCircle(palette.getOrElse(0) { Color.DarkGray }, palette.getOrElse(1) { Color.Gray })
+        SplitCircle(palette.getOrElse(0) { fallback.outlineStrong }, palette.getOrElse(1) { fallback.outline })
     }) { context.onAction(ForgeAction.Edit(CardEdit.Tint(CardTint.AUTO))) }
 
     return listOf(auto) + fixed.map { (tint, label, color) ->
-        BackdropChoice(tint.name, NrSwatchSpec(label, card.look.tint == tint, color != null), {
-            Box(Modifier.fillMaxSize().background(color ?: Color.Gray))
+        BackdropChoice(tint.name, NrSwatchSpec(label, card.look.tint == tint, dimmed = color == null), {
+            Box(Modifier.fillMaxSize().background(color ?: fallback.outline))
         }) { if (color != null) context.onAction(ForgeAction.Edit(CardEdit.Tint(tint))) }
     }
 }
@@ -176,4 +181,4 @@ private fun SplitCircle(first: Color, second: Color) {
     }
 }
 
-private fun parsed(hex: String) = Color(hex.toColorInt())
+private fun parsed(hex: String) = NrPigment.argb(hex.toColorInt())

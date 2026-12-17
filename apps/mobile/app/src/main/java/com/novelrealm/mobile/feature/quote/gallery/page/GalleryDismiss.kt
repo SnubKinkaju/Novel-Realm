@@ -1,9 +1,6 @@
 package com.novelrealm.mobile.feature.quote.gallery.page
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -47,7 +44,7 @@ internal fun rememberDismiss(enabled: Boolean, motion: NrMotion, onClose: () -> 
         scope.launch { offset.snapTo((offset.value + delta).coerceAtLeast(0f)) }
     }
 
-    val back = if (motion == NrMotion.Full) spring(1f, Spring.StiffnessMedium) else snap<Float>()
+    val back = motion.returnSpring<Float>()
     val modifier = Modifier
         .draggable(drag, Orientation.Vertical, enabled, onDragStopped = { velocity ->
             if (offset.value > threshold || velocity > DISMISS_VELOCITY) onClose() else offset.animateTo(0f, back)

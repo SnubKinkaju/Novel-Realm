@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,7 +28,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import com.novelrealm.mobile.core.data.cardprint.drafting.CardEdit
 import com.novelrealm.mobile.core.data.cardprint.drafting.shownText
@@ -38,8 +35,8 @@ import com.novelrealm.mobile.core.data.cardprint.printing.CardPainter
 import com.novelrealm.mobile.core.data.cardprint.printing.CardScene
 import com.novelrealm.mobile.core.data.quotecard.CardLayer
 import com.novelrealm.mobile.core.data.quotecard.QuoteCard
+import com.novelrealm.mobile.core.designsystem.field.NrCanvasInput
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
-import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.feature.quote.forge.ForgeAction
 import com.novelrealm.mobile.feature.quote.stage.SceneCanvas
 import com.novelrealm.mobile.feature.quote.stage.StageContext
@@ -100,12 +97,12 @@ internal fun RewriteStage(context: StageContext, modifier: Modifier = Modifier) 
 /** The field the keyboard types into, out of sight; it keeps the words within the length of a quote. */
 @Composable
 private fun HiddenField(value: TextFieldValue, onValueChange: (TextFieldValue) -> Unit, modifier: Modifier = Modifier) {
-    BasicTextField(value, { typed ->
+    NrCanvasInput(value, { typed ->
         val text = typed.text.take(QuoteCard.MAX_LENGTH)
 
         onValueChange(typed.copy(text = text, selection = TextRange(typed.selection.start.coerceAtMost(text.length),
             typed.selection.end.coerceAtMost(text.length))))
-    }, modifier.size(NrSpace.hair).alpha(0f), keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences))
+    }, modifier)
 }
 
 /** The caret on the card, where the selection ends, blinking and held lit while the reader types or moves it. */

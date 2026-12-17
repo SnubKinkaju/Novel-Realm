@@ -239,7 +239,7 @@ internal class ForgeViewModel(
             state.update { it.copy(looks = archive.looks) }
             rebuild()
 
-            lookNotice(command, card.look, ++notices, ::onAction)?.let { host.post(it.first, it.second) }
+            lookNotice(command, ++notices, ::onAction)?.let { host.post(it.first, it.second) }
         }
     }
 

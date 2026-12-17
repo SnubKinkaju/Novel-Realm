@@ -15,8 +15,6 @@ import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/** Notices whose id starts so make the screen buzz: a success, or a failure. */
-internal const val CONFIRMED = "ok-"
 internal const val REJECTED = "fail-"
 private val WRITE_FAILED = UiText.Resource(R.string.quote_share_image_write_failed_message)
 
@@ -70,7 +68,6 @@ internal class ForgeSharing(
 
         run(SendTarget.GALLERY) {
             exporter.gallery(card, host.text(), uri)
-            notify(CONFIRMED, UiText.Resource(R.string.quote_share_image_saved_message))
         }
     }
 
@@ -81,12 +78,8 @@ internal class ForgeSharing(
             SendTarget.STORY -> exporter.story(card, text).let { intent ->
                 host.update { it.copy(launch = ForgeLaunch(intent)) }
             }
-            SendTarget.GALLERY -> exporter.gallery(card, text, null).also {
-                notify(CONFIRMED, UiText.Resource(R.string.quote_share_image_gallery_saved_message))
-            }
-            SendTarget.COPY -> exporter.copy(card, text, page).also {
-                notify(CONFIRMED, UiText.Resource(R.string.quote_share_image_copied_message))
-            }
+            SendTarget.GALLERY -> exporter.gallery(card, text, null)
+            SendTarget.COPY -> exporter.copy(card, text, page)
             SendTarget.MORE, SendTarget.PUBLISH -> exporter.more(card, text).let { intent ->
                 host.update { it.copy(launch = ForgeLaunch(intent)) }
             }
@@ -99,17 +92,17 @@ internal class ForgeSharing(
             try {
                 block()
             } catch (_: IOException) {
-                notify(REJECTED, WRITE_FAILED)
+                writeFailed()
             } catch (_: SecurityException) {
-                notify(REJECTED, WRITE_FAILED)
+                writeFailed()
             } finally {
                 host.update { it.copy(sending = null) }
             }
         }
     }
 
-    private fun notify(kind: String, message: UiText, action: UiText? = null, undo: (() -> Unit)? = null) {
+    private fun writeFailed() {
         notices++
-        host.post(NrNotice("${kind}share-$notices", message, action), undo)
+        host.post(NrNotice("${REJECTED}share-$notices", WRITE_FAILED), null)
     }
 }
