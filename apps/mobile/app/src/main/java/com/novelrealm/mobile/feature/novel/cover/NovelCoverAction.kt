@@ -12,7 +12,7 @@ sealed interface NovelCoverAction {
     data class Edit(val image: Uri) : NovelCoverAction
     data object DeleteCustomCover : NovelCoverAction
     data object AddToLibraryFirst : NovelCoverAction
-    data object ShareStarted : NovelCoverAction
+    data class ShareResult(val opened: Boolean) : NovelCoverAction
     data class NoticeDone(val id: String) : NovelCoverAction
 }
 

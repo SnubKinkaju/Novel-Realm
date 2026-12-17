@@ -13,7 +13,7 @@
 package com.novelrealm.mobile.feature.novel.cover
 
 import android.graphics.Bitmap
-import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
@@ -29,6 +29,7 @@ import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.di.appContainer
 import java.io.IOException
+import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -54,31 +55,32 @@ class NovelCoverViewModel(
 
     fun onAction(action: NovelCoverAction) {
         when (action) {
-            NovelCoverAction.Share -> run(SHARE_FAILED) { bitmap ->
+            NovelCoverAction.Share -> run(R.string.novel_cover_share_failed_message) { bitmap ->
                 val intent = media.share(CardShipment(listOf(bitmap), null, ""))
 
                 local.update { it.copy(send = intent) }
             }
-            is NovelCoverAction.Save -> run(SAVE_FAILED) { bitmap -> save(bitmap, action.document) }
+            is NovelCoverAction.Save -> run(R.string.novel_cover_save_failed_message) { bitmap ->
+                media.save(listOf(bitmap), null, action.document)
+                notify(R.string.novel_cover_saved_message)
+            }
             is NovelCoverAction.Edit -> edit { novel -> covers.edit(novel, action.image) }
             NovelCoverAction.DeleteCustomCover -> edit { novel ->
                 covers.delete(novel)
                 true
             }
-            NovelCoverAction.AddToLibraryFirst -> notify(ADD_FIRST)
-            NovelCoverAction.ShareStarted -> local.update { it.copy(send = null) }
+            NovelCoverAction.AddToLibraryFirst -> notify(R.string.novel_cover_add_first_message)
+            is NovelCoverAction.ShareResult -> {
+                local.update { it.copy(send = null) }
+
+                if (!action.opened) notify(R.string.novel_cover_share_failed_message)
+            }
             is NovelCoverAction.NoticeDone -> local.update { state ->
                 state.copy(notices = state.notices.filterNot { it.id == action.id })
             }
         }
     }
 
-    private suspend fun save(bitmap: Bitmap, document: Uri?) {
-        media.save(listOf(bitmap), null, document)
-        notify(SAVED)
-    }
-
-    /** Mihon's editCover and deleteCustomCover: [block] changes the cover, and a notice says how it went. */
     private fun edit(block: suspend (Novel) -> Boolean) {
         val novel = uiState.value.novel ?: return
 
@@ -91,12 +93,12 @@ class NovelCoverViewModel(
                 false
             }
 
-            notify(if (done) UPDATED else UPDATE_FAILED)
+            notify(if (done) R.string.novel_cover_updated_message else R.string.novel_cover_update_failed_message)
         }
     }
 
     /** Loads the cover the novel shows, its custom cover first, then runs [block] on it; a failure says [failure]. */
-    private fun run(failure: NrNotice, block: suspend (Bitmap) -> Unit) {
+    private fun run(@StringRes failure: Int, block: suspend (Bitmap) -> Unit) {
         val cover = uiState.value.novel?.asNovelCover() ?: return
 
         viewModelScope.launch {
@@ -119,19 +121,14 @@ class NovelCoverViewModel(
         }
     }
 
-    private fun notify(notice: NrNotice) = local.update { it.copy(notices = it.notices + notice) }
+    private fun notify(@StringRes message: Int) {
+        val notice = NrNotice(UUID.randomUUID().toString(), UiText.Resource(message), withDismissAction = true)
+
+        local.update { it.copy(notices = it.notices + notice) }
+    }
 
     companion object {
         private val STOP_TIMEOUT = 5.seconds
-        private val SAVED = NrNotice("cover-saved", UiText.Resource(R.string.novel_cover_saved_message))
-        private val SAVE_FAILED = NrNotice("cover-save-failed",
-            UiText.Resource(R.string.novel_cover_save_failed_message))
-        private val SHARE_FAILED = NrNotice("cover-share-failed",
-            UiText.Resource(R.string.novel_cover_share_failed_message))
-        private val UPDATED = NrNotice("cover-updated", UiText.Resource(R.string.novel_cover_updated_message))
-        private val UPDATE_FAILED = NrNotice("cover-update-failed",
-            UiText.Resource(R.string.novel_cover_update_failed_message))
-        private val ADD_FIRST = NrNotice("cover-add-first", UiText.Resource(R.string.novel_cover_add_first_message))
 
         fun factory(novelId: Long) = viewModelFactory {
             initializer {

@@ -11,7 +11,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +24,8 @@ import com.novelrealm.mobile.core.designsystem.badge.NrBadgeSpec
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrIconKind
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
@@ -61,7 +62,7 @@ internal fun CoverSelection(modifier: Modifier = Modifier, owner: NrAppearance =
     Box(modifier.size(NrSize.iconAction).background(colors.accentFill,
         NrShape.circle).border(NrLayout.focusStroke, colors.onMedia, NrShape.circle),
             contentAlignment = Alignment.Center) {
-        Icon(Icons.Outlined.Check, null, Modifier.size(NrSize.iconMeta), tint = colors.onAccentFill)
+        NrIcon(NrIconSpec(Icons.Outlined.Check, null), Modifier.size(NrSize.iconMeta), tint = colors.onAccentFill)
     }
 }
 
@@ -76,7 +77,7 @@ internal fun LibraryHeart(inLibrary: Boolean, onToggle: (() -> Unit)?, modifier:
         NrIconButton(NrIconButtonSpec(label, icon, NrIconKind.Tonal, checked = inLibrary), onToggle, modifier, owner =
             owner)
     } else if (inLibrary) {
-        Icon(icon, label, modifier.background(colors.overlay, NrShape.circle).padding(NrSpace.xs)
+        NrIcon(NrIconSpec(icon, label), modifier.background(colors.overlay, NrShape.circle).padding(NrSpace.xs)
             .size(NrSize.iconMeta), tint = colors.onMedia)
     }
 }

@@ -19,15 +19,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -40,11 +37,15 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.color.NrPigment
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens
@@ -108,8 +109,8 @@ fun ResumeHero(hero: ResumeHeroSpec, onResume: () -> Unit, modifier: Modifier = 
         Column(Modifier.fillMaxWidth().heightIn(min = minimum).padding(NrSpace.lg),
             verticalArrangement = Arrangement.SpaceBetween) {
             Column(verticalArrangement = Arrangement.spacedBy(NrSpace.xs)) {
-                Text(hero.book.title, color = ink, style = MaterialTheme.typography.headlineMedium)
-                Text(hero.chapter, color = ink, style = MaterialTheme.typography.bodyMedium)
+                NrText(NrTextRole.Headline, hero.book.title, options = NrTextOptions(color = ink))
+                NrText(NrTextRole.Secondary, hero.chapter, options = NrTextOptions(color = ink))
             }
 
             owner.ResumeFooter(fraction, Modifier.fillMaxWidth().padding(top = NrSpace.lg))
@@ -119,12 +120,12 @@ fun ResumeHero(hero: ResumeHeroSpec, onResume: () -> Unit, modifier: Modifier = 
 
 @Composable
 private fun PanoramaShade(key: String, largeType: Boolean, modifier: Modifier = Modifier) {
-    val tone = lerp(coverTone(key), Color.Black, SHADE_MIX)
+    val tone = lerp(coverTone(key), NrPigment.black, SHADE_MIX)
     val endAlpha = if (largeType) SHADE_MIX else ART_SHADE
     val stops = listOf(tone.copy(alpha = TEXT_SHADE), tone.copy(alpha = SHADE_MIX), tone.copy(alpha = endAlpha))
     val horizontal = if (LocalLayoutDirection.current == LayoutDirection.Ltr) stops else stops.reversed()
     Box(modifier.background(Brush.horizontalGradient(horizontal))
-        .background(Brush.verticalGradient(listOf(Color.Transparent, tone.copy(alpha = SHADE_MIX)))))
+        .background(Brush.verticalGradient(listOf(NrPigment.transparent, tone.copy(alpha = SHADE_MIX)))))
 }
 
 @Composable
@@ -132,7 +133,8 @@ private fun NrAppearance.ResumeFooter(fraction: Float?, modifier: Modifier = Mod
     val colors = this.colors
     val scheme = MaterialTheme.colorScheme
     Row(modifier, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Filled.PlayArrow, null, Modifier.size(NrSize.iconState).background(colors.onMedia, NrShape.circle)
+        NrIcon(NrIconSpec(Icons.Filled.PlayArrow, null),
+            Modifier.size(NrSize.iconState).background(colors.onMedia, NrShape.circle)
             .padding(NrSpace.xs), tint = NrSharedTokens.Light.ink)
 
         fraction?.let {

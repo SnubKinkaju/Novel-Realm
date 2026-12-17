@@ -22,6 +22,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -60,6 +61,7 @@ import com.novelrealm.mobile.core.designsystem.menu.NrMenuSpec
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelCover
@@ -87,22 +89,25 @@ fun NovelCoverPanel(novelId: Long, onDismiss: () -> Unit, modifier: Modifier = M
             } else {
                 NovelCover(novel.asNovelCover(), stringResource(R.string.novel_cover_description),
                     Modifier.fillMaxWidth().align(Alignment.Center).padding(NrSpace.lg),
-                    CoverFrame(shape = MaterialTheme.shapes.extraSmall, fallbackTitle = novel.title,
+                    CoverFrame(shape = NrShape.tiny, fallbackTitle = novel.title,
                         artworkKey = "${novel.id}"))
             }
 
-            Row(Modifier.fillMaxWidth().align(Alignment.BottomCenter).navigationBarsPadding().padding(NrSpace.sm)) {
-                NrIconButton(NrIconButtonSpec(stringResource(R.string.common_close), Icons.Outlined.Close), onDismiss)
-                Spacer(Modifier.weight(1f))
-                NrIconButton(NrIconButtonSpec(stringResource(R.string.common_share), Icons.Outlined.Share),
-                    { viewModel.onAction(NovelCoverAction.Share) })
-                NrIconButton(NrIconButtonSpec(stringResource(R.string.common_save), Icons.Outlined.Save), save)
-                EditCoverButton(state, viewModel::onAction)
+            Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) {
+                NrSnackbarHost(NrNoticeQueue(state.notices) { id, _ ->
+                    viewModel.onAction(NovelCoverAction.NoticeDone(id))
+                })
+
+                Row(Modifier.fillMaxWidth().padding(NrSpace.sm)) {
+                    NrIconButton(NrIconButtonSpec(stringResource(R.string.common_close), Icons.Outlined.Close),
+                        onDismiss)
+                    Spacer(Modifier.weight(1f))
+                    NrIconButton(NrIconButtonSpec(stringResource(R.string.common_share), Icons.Outlined.Share),
+                        { viewModel.onAction(NovelCoverAction.Share) })
+                    NrIconButton(NrIconButtonSpec(stringResource(R.string.common_save), Icons.Outlined.Save), save)
+                    EditCoverButton(state, viewModel::onAction)
+                }
             }
-
-            val notices = NrNoticeQueue(state.notices) { id, _ -> viewModel.onAction(NovelCoverAction.NoticeDone(id)) }
-
-            NrSnackbarHost(notices, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
         }
     }
 }
@@ -177,15 +182,16 @@ private fun CoverShare(state: NovelCoverUiState, onAction: (NovelCoverAction) ->
     val context = LocalContext.current
     val latest by rememberUpdatedState(onAction)
 
-    SideEffect {
+    SideEffect(state.send) {
         val intent = state.send ?: return@SideEffect
 
-        try {
+        val opened = try {
             context.startActivity(intent)
+            true
         } catch (_: ActivityNotFoundException) {
-            Unit
+            false
         }
 
-        latest(NovelCoverAction.ShareStarted)
+        latest(NovelCoverAction.ShareResult(opened))
     }
 }
