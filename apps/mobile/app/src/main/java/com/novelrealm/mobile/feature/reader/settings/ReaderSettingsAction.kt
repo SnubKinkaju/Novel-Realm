@@ -12,5 +12,7 @@ sealed interface ReaderSettingsAction {
 
     data class Spoilers(val mode: SpoilerMode) : ReaderSettingsAction
 
+    data class PrivateReading(val enabled: Boolean) : ReaderSettingsAction
+
     data object Back : ReaderSettingsAction
 }

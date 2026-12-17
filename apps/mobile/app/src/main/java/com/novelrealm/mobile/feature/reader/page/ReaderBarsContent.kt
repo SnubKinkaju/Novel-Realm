@@ -27,15 +27,11 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -51,10 +47,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarTitle
@@ -64,13 +60,13 @@ import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
-import com.novelrealm.mobile.core.designsystem.menu.NrMenu
+import com.novelrealm.mobile.core.designsystem.menu.NrMenuButton
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
-import com.novelrealm.mobile.core.designsystem.menu.NrMenuSpec
 import com.novelrealm.mobile.core.designsystem.placeholder.NrProgress
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeleton
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.slider.NrSeekBar
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrSurface
@@ -80,7 +76,8 @@ import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
-import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.ui.opening.openInBrowser
+import com.novelrealm.mobile.core.ui.opening.sharePage
 import com.novelrealm.mobile.feature.reader.chapter.ReaderAction
 import kotlinx.coroutines.delay
 
@@ -91,6 +88,7 @@ internal data class ReaderBarsContent(
     val hasPrevious: Boolean,
     val hasNext: Boolean,
     val surface: Color,
+    val pageUrl: String? = null,
 )
 
 private const val FULL_PERCENT = 100f
@@ -132,26 +130,32 @@ internal fun NrAppearance.ReaderTopBar(
                 NrIconButton(NrIconButtonSpec(stringResource(R.string.reader_bar_settings_description),
                     Icons.Outlined.Tune),
                     { onAction(ReaderAction.ToggleSettings) }, owner = appearance)
-                appearance.ReaderOverflow(onAction)
+                ReaderOverflow(content.pageUrl, onAction)
             }))
         }
     }
 }
 
-/** Mihon’s overflow of the reader, where its “Share” sits: here “Send in a message” for the chapter. */
+/** External actions require the chapter page. Sending a message uses the community link instead. */
 @Composable
-private fun NrAppearance.ReaderOverflow(onAction: (ReaderAction) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    val send = NrMenuItemSpec(stringResource(R.string.reader_bar_send_message_description), {
-        open = false
-        onAction(ReaderAction.SendTo)
-    }, Icons.AutoMirrored.Outlined.Send)
+private fun ReaderOverflow(pageUrl: String?, onAction: (ReaderAction) -> Unit) {
+    val context = LocalContext.current
+    val items = listOfNotNull(
+        pageUrl?.let { url ->
+            NrMenuItemSpec(stringResource(R.string.reader_site_open_webview_label), {
+                onAction(ReaderAction.OpenWebView(url))
+            })
+        },
+        pageUrl?.let { url ->
+            NrMenuItemSpec(stringResource(R.string.webview_open_in_browser_label), { context.openInBrowser(url) })
+        },
+        pageUrl?.let { url ->
+            NrMenuItemSpec(stringResource(R.string.common_share), { context.sharePage(url) })
+        },
+        NrMenuItemSpec(stringResource(R.string.reader_bar_send_message_description), { onAction(ReaderAction.SendTo) }),
+    )
 
-    NrMenu(NrMenuSpec(open, listOf(send)), { open = false }) {
-        NrIconButton(NrIconButtonSpec(stringResource(R.string.reader_bar_more_options_description),
-            Icons.Outlined.MoreVert), { open = true },
-            owner = this@ReaderOverflow)
-    }
+    NrMenuButton(items, label = stringResource(R.string.reader_bar_more_options_description))
 }
 
 /**
@@ -183,10 +187,8 @@ internal fun NrAppearance.ReaderBottomBar(
                 appearance.ChapterArrow(next = false, enabled =
                     content.hasPrevious) { onAction(ReaderAction.OpenPrevious) }
                 // The position stays the reader's: a drag seeks, and the slider shows where the reader lands.
-                val seek = remember { SliderState() }
-                seek.value = percentFraction(percent())
-                Slider(seek, { onAction(ReaderAction.Seek(it)) },
-                    Modifier.weight(1f).semantics { contentDescription = progressDescription })
+                NrSeekBar(progressDescription, percentFraction(percent()), { onAction(ReaderAction.Seek(it)) },
+                    Modifier.weight(1f))
                 appearance.ChapterArrow(next = true, enabled = content.hasNext) { onAction(ReaderAction.OpenNext) }
             }
 

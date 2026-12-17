@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.SocialPreferencesRequest
 import com.novelrealm.client.model.SpoilerMode
 import com.novelrealm.mobile.core.data.account.MemberRepository
+import com.novelrealm.mobile.core.preference.settings.BasePreferences
 import com.novelrealm.mobile.core.preference.reader.ReaderPreferences
 import com.novelrealm.mobile.core.preference.reader.ReaderSettings
 import com.novelrealm.mobile.core.network.ApiResult
@@ -30,6 +31,7 @@ private const val STOP_TIMEOUT_MILLIS = 5_000L
 class ReaderSettingsViewModel(
     private val preferences: ReaderPreferences,
     private val members: MemberRepository,
+    private val base: BasePreferences,
 ) : ViewModel() {
 
     private var sequence = 0L
@@ -37,15 +39,16 @@ class ReaderSettingsViewModel(
     private val spoilers = MutableStateFlow<SpoilerMode?>(null)
 
     val uiState: StateFlow<ReaderSettingsUiState> =
-        combine(preferences.settingsChanges(), reset, spoilers) { settings, previous, mode ->
+        combine(preferences.settingsChanges(), reset, spoilers, base.incognitoMode.changes()) {
+            settings, previous, mode, privateReading ->
             val resetId = previous?.first?.takeIf { settings == ReaderSettings.DEFAULT }
 
-            ReaderSettingsUiState(settings, resetId, mode)
+            ReaderSettingsUiState(settings, resetId, mode, privateReading)
         }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            initialValue = ReaderSettingsUiState(preferences.settings()),
+            initialValue = ReaderSettingsUiState(preferences.settings(), privateReading = base.incognitoMode.get()),
         )
 
     init {
@@ -70,6 +73,7 @@ class ReaderSettingsViewModel(
             }
             is ReaderSettingsAction.ResolveReset -> resolve(action)
             is ReaderSettingsAction.Spoilers -> chooseSpoilers(action.mode)
+            is ReaderSettingsAction.PrivateReading -> base.incognitoMode.set(action.enabled)
             ReaderSettingsAction.Back -> Unit
         }
     }
@@ -100,7 +104,8 @@ class ReaderSettingsViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val container = appContainer()
-                ReaderSettingsViewModel(container.readerPreferences, container.memberRepository)
+                ReaderSettingsViewModel(container.readerPreferences, container.memberRepository,
+                    container.basePreferences)
             }
         }
     }

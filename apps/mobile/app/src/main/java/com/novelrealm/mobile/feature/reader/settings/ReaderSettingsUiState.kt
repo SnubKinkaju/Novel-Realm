@@ -7,6 +7,7 @@ import com.novelrealm.mobile.core.preference.reader.ReaderSettings
 data class ReaderSettingsUiState(
     val preferences: ReaderSettings = ReaderSettings.DEFAULT, val resetId: Long? = null,
     val spoilers: SpoilerMode? = null,
+    val privateReading: Boolean = false,
 ) {
     val isDefault: Boolean
         get() = preferences == ReaderSettings.DEFAULT

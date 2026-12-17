@@ -68,6 +68,8 @@ class ReaderProgressWriter(
         val (chapterId, position) = pending ?: return
 
         pending = null
+
+        if (repository.incognito) return
         repository.launch(generation) { savePosition(chapterId, position) }
     }
 
