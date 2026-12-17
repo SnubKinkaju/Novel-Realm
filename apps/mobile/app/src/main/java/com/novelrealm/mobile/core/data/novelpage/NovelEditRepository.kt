@@ -26,7 +26,7 @@ class NovelEditRepository internal constructor(
     private val clock: Clock = Clock.System,
 ) {
 
-    /** Mihon's heart: out of the library at once, or in unless a duplicate or the categories are to ask. */
+    /** Removes a confirmed favorite or adds a novel after the duplicate and category checks. */
     suspend fun toggleFavorite(novel: Novel, checkDuplicate: Boolean = true): ToggleFavorite.Result {
         val result = interactors.toggleFavorite.await(novel, checkDuplicate)
 
@@ -53,8 +53,6 @@ class NovelEditRepository internal constructor(
         return interactors.getCategories.await().filterNot(Category::isSystemCategory)
             .mapAsCheckboxChoice { it.id in holding }
     }
-
-    suspend fun categoryIds(novelId: Long): List<Long> = interactors.getCategories.await(novelId).map { it.id }
 
     suspend fun setCategories(novelId: Long, categoryIds: List<Long>) =
         interactors.setNovelCategories.await(novelId, categoryIds)

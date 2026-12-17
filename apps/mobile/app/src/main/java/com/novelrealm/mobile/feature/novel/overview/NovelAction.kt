@@ -5,28 +5,31 @@ import com.novelrealm.mobile.core.data.novelpage.ChapterFlagChange
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences.ChapterSwipe
 import com.novelrealm.mobile.core.ui.download.ChapterDownloadTap
-import com.novelrealm.mobile.feature.novel.download.DownloadAmount
-import com.novelrealm.mobile.feature.novel.selection.SelectionChange
+import com.novelrealm.mobile.core.ui.download.DownloadAmount
 
 /** What the page of a novel asks of its view model. */
 sealed interface NovelAction {
-    data object Favorite : NovelAction
-    data object AddDespiteDuplicates : NovelAction
-    data object EditCategories : NovelAction
-    data class SetCategories(val categoryIds: List<Long>) : NovelAction
+    sealed interface LibraryEdit : NovelAction
+
+    data object Favorite : LibraryEdit
+    data class ConfirmRemoval(val deleteDownloads: Boolean) : LibraryEdit
+    data object AddDespiteDuplicates : LibraryEdit
+    data object EditCategories : LibraryEdit
+    data class SetCategories(val categoryIds: List<Long>) : LibraryEdit
+
     data object Refresh : NovelAction
     data object Retry : NovelAction
     data class SetFetchInterval(val days: Int) : NovelAction
     data class ShowDialog(val dialog: NovelDialog?) : NovelAction
     data class NoticeDone(val id: String, val result: NrNoticeResult) : NovelAction
-    data class Select(val change: SelectionChange) : NovelAction
+    data class Select(val chapterId: Long, val selected: Boolean, val fromLongPress: Boolean) : NovelAction
     data class SelectAll(val select: Boolean) : NovelAction
     data object InvertSelection : NovelAction
     data class MarkSelectedRead(val read: Boolean) : NovelAction
     data class BookmarkSelected(val bookmarked: Boolean) : NovelAction
     data object MarkPreviousRead : NovelAction
     data object DownloadSelected : NovelAction
-    data object DeleteSelected : NovelAction
+    data class DeleteSelected(val chapterIds: Set<Long>) : NovelAction
 
     /** A tap on the download indicator of [chapter]. */
     data class DownloadChapter(val chapter: Chapter, val tap: ChapterDownloadTap) : NovelAction

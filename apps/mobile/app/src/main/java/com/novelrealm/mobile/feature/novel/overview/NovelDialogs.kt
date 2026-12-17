@@ -5,6 +5,9 @@ import com.novelrealm.mobile.core.ui.category.ChangeCategoryActions
 import com.novelrealm.mobile.core.ui.category.ChangeCategoryDialog
 import com.novelrealm.mobile.core.ui.category.DuplicateNovelActions
 import com.novelrealm.mobile.core.ui.category.DuplicateNovelDialog
+import com.novelrealm.mobile.core.ui.category.RemoveNovelActions
+import com.novelrealm.mobile.core.ui.category.RemoveNovelDialog
+import com.novelrealm.mobile.core.ui.category.RemoveNovelPrompt
 import com.novelrealm.mobile.feature.novel.chapterfilter.ChapterSettingsActions
 import com.novelrealm.mobile.feature.novel.chapterfilter.ChapterSettingsDialog
 import com.novelrealm.mobile.feature.novel.cover.NovelCoverPanel
@@ -26,6 +29,8 @@ internal fun NovelDialogs(state: NovelUiState, onAction: (NovelAction) -> Unit, 
             onAction(NovelAction.SetFetchInterval(it))
         }
         NovelDialog.Cover -> NovelCoverPanel(novel.id, dismiss)
+        is NovelDialog.Remove -> RemoveNovelDialog(RemoveNovelPrompt(hasDownloads = dialog.hasDownloads),
+            RemoveNovelActions(dismiss) { _, files -> onAction(NovelAction.ConfirmRemoval(files)) })
         is NovelDialog.Categories -> ChangeCategoryDialog(dialog.choices, ChangeCategoryActions(dismiss,
             navigation.onEditCategories) { include, _ -> onAction(NovelAction.SetCategories(include)) })
         is NovelDialog.Duplicates -> DuplicateNovelDialog(dialog.duplicates, DuplicateNovelActions(dismiss,

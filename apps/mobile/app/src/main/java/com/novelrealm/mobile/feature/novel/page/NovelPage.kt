@@ -33,6 +33,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import com.novelrealm.mobile.core.data.chapter.ChapterPosition
+import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
@@ -43,6 +45,10 @@ import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.core.designsystem.spacing.isTabletLayout
 import com.novelrealm.mobile.core.ui.opening.Opening
 import com.novelrealm.mobile.core.ui.opening.ReportOpened
+import com.novelrealm.mobile.core.ui.selection.ChapterCommands
+import com.novelrealm.mobile.core.ui.selection.ChapterSelection
+import com.novelrealm.mobile.core.ui.selection.ChapterSelectionBar
+import com.novelrealm.mobile.core.ui.selection.SelectedChapter
 import com.novelrealm.mobile.feature.novel.bars.NovelBarFacts
 import com.novelrealm.mobile.feature.novel.bars.NovelTopBar
 import com.novelrealm.mobile.feature.novel.bars.ResumeActions
@@ -50,8 +56,6 @@ import com.novelrealm.mobile.feature.novel.bars.ResumeBar
 import com.novelrealm.mobile.feature.novel.bars.ResumeTarget
 import com.novelrealm.mobile.feature.novel.chapters.ChapterListItem
 import com.novelrealm.mobile.feature.novel.overview.NovelAction
-import com.novelrealm.mobile.feature.novel.selection.ChapterSelectionBar
-import com.novelrealm.mobile.feature.novel.selection.SelectionCommands
 import kotlinx.coroutines.launch
 
 private const val CHAPTER_PANE_SHARE = 0.5f
@@ -99,7 +103,15 @@ internal fun NovelPage(page: NovelPageInput, modifier: Modifier = Modifier) {
 @Composable
 private fun NovelBottomBar(page: NovelPageInput, list: LazyListState, barInset: () -> Int, twoPanes: Boolean) {
     val state = page.state
-    val selected = remember(state.list, state.selection) { state.list.chapters.filter { it.id in state.selection } }
+    val selection = remember(state.list, state.selection) {
+        ChapterSelection(state.list.chapters.filter { it.id in state.selection }.map {
+            val download = state.list.downloadStates[it.id]
+
+            SelectedChapter(it.id, it.bookmark, it.read, started = it.position != ChapterPosition.START,
+                downloaded = download == Download.State.DOWNLOADED, failed = download == Download.State.ERROR)
+        })
+    }
+
     val next = state.list.next
     val placement = if (twoPanes) {
         Modifier.fillMaxWidth().wrapContentWidth(Alignment.End).fillMaxWidth(CHAPTER_PANE_SHARE)
@@ -108,17 +120,17 @@ private fun NovelBottomBar(page: NovelPageInput, list: LazyListState, barInset: 
     }
 
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-        if (next != null && selected.isEmpty()) {
+        if (next != null && selection.ids.isEmpty()) {
             ResumeBar(ResumeTarget(next, state.list.started), ResumeActions({ page.navigation.onOpenChapter(next.id) },
                 rememberLocator(page, list, barInset)), placement)
         }
 
-        ChapterSelectionBar(selected, state.list.downloadStates, SelectionCommands(
+        ChapterSelectionBar(selection, ChapterCommands(
             onBookmark = { page.onAction(NovelAction.BookmarkSelected(it)) },
             onMarkRead = { page.onAction(NovelAction.MarkSelectedRead(it)) },
             onMarkPreviousRead = { page.onAction(NovelAction.MarkPreviousRead) },
             onDownload = { page.onAction(NovelAction.DownloadSelected) }.takeIf { state.site?.stub != true },
-            onDelete = { page.onAction(NovelAction.DeleteSelected) }))
+            onDelete = { page.onAction(NovelAction.DeleteSelected(it.toSet())) }))
     }
 }
 

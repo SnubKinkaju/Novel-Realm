@@ -12,7 +12,6 @@ import com.novelrealm.mobile.feature.novel.overview.NovelAction
 import com.novelrealm.mobile.feature.novel.overview.NovelDialog
 import com.novelrealm.mobile.feature.novel.overview.NovelNavigation
 import com.novelrealm.mobile.feature.novel.overview.NovelUiState
-import com.novelrealm.mobile.feature.novel.selection.SelectionChange
 
 /** What the page draws and where it leads: the view model's state and actions, and the destinations. */
 internal class NovelPageInput(
@@ -44,7 +43,7 @@ internal fun novelPageActions(page: () -> NovelPageInput): NovelPageActions {
         NovelRowsActions(
             ChapterRowActions(onOpen = { page().navigation.onOpenChapter(it.id) },
                 onSelect = { chapter, selected, fromLongPress ->
-                    act(NovelAction.Select(SelectionChange(chapter.id, selected, fromLongPress)))
+                    act(NovelAction.Select(chapter.id, selected, fromLongPress))
                 },
                 onSwipe = { chapter, swipe -> act(NovelAction.Swipe(chapter, swipe)) },
                 onDownload = { chapter, tap -> act(NovelAction.DownloadChapter(chapter, tap)) }),
