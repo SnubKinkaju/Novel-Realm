@@ -147,12 +147,42 @@ class LibraryViewModelTest {
         assertEquals(listOf(river.id), dialog.novelIds)
         assertEquals(listOf(true, false), dialog.initialSelection.map { it is CheckboxChoice.State.Checked })
 
-        viewModel.onAction(LibraryAction.SetCategories(include = listOf(winter.id), exclude = emptyList()))
+        viewModel.onAction(LibraryAction.SetCategories(dialog.novelIds, listOf(winter.id), emptyList()))
         runCurrent()
 
         assertEquals(listOf("River"), viewModel.uiState.value.titles("Winter"))
         assertEquals(listOf("River"), viewModel.uiState.value.titles("Summer"))
         assertNull(viewModel.uiState.value.dialog)
+    }
+
+    @Test
+    fun aMoveConfirmedOnceTheDialogClosedStillMovesTheNovels() = runTest {
+        val testbed = testbed()
+        val river = testbed.fixture.novel("River")
+
+        testbed.categoryRepository.insertAll(listOf(NewCategory("Summer", 0), NewCategory("Winter", 0)))
+
+        val (summer, winter) = testbed.categories().let { it.getValue("Summer") to it.getValue("Winter") }
+
+        testbed.novelCategoryRepository.setNovelCategories(river.id, listOf(summer.id))
+
+        val viewModel = testbed.viewModel()
+        shown(viewModel)
+
+        viewModel.onAction(LibraryAction.ToggleSelection(summer.id, river.id))
+        viewModel.onAction(LibraryAction.OpenChangeCategory)
+
+        val dialog = viewModel.uiState.value.dialog as LibraryDialog.ChangeCategory
+
+        // The dialog closes itself, then confirms.
+        viewModel.onAction(LibraryAction.CloseDialog)
+        viewModel.onAction(LibraryAction.SetCategories(dialog.novelIds, listOf(winter.id), listOf(summer.id)))
+        runCurrent()
+
+        val categories = testbed.novelCategoryRepository.getCategoriesByNovelId(river.id).map { it.name }
+
+        assertEquals(listOf("Winter"), categories)
+        assertEquals(listOf("River"), viewModel.uiState.value.titles("Winter"))
     }
 
     @Test

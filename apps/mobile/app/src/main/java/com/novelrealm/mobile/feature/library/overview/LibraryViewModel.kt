@@ -99,7 +99,7 @@ class LibraryViewModel(
             LibraryAction.ShowSettings -> dialog.value = LibraryDialog.SettingsSheet
             LibraryAction.OpenChangeCategory -> openChangeCategoryDialog()
             LibraryAction.CloseDialog -> dialog.value = null
-            is LibraryAction.SetCategories -> setCategories(action.include, action.exclude)
+            is LibraryAction.SetCategories -> setCategories(action)
             is LibraryAction.MarkRead -> markReadSelection(action.read)
             LibraryAction.RemoveSelection -> removeSelection()
             is LibraryAction.NoticeEnded -> notices.end(action.id, action.performed)
@@ -151,13 +151,12 @@ class LibraryViewModel(
         dialog.value = LibraryDialog.ChangeCategory(items.map { it.id }, choices)
     }
 
-    private fun setCategories(include: List<Long>, exclude: List<Long>) {
-        val moved = (dialog.value as? LibraryDialog.ChangeCategory)?.novelIds.orEmpty()
-        val items = moved.mapNotNull { uiState.value.libraryData.favoritesById[it] }
+    private fun setCategories(action: LibraryAction.SetCategories) {
+        val items = action.novelIds.mapNotNull { uiState.value.libraryData.favoritesById[it] }
 
         dialog.value = null
         clearSelection()
-        viewModelScope.launch { batch.setCategories(items, include, exclude) }
+        viewModelScope.launch { batch.setCategories(items, action.include, action.exclude) }
     }
 
     private fun markReadSelection(read: Boolean) {

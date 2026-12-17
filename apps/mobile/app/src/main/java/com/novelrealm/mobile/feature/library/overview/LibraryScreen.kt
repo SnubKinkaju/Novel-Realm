@@ -132,7 +132,7 @@ private fun LibraryDialogs(state: LibraryUiState, navigation: LibraryNavigation,
             ChangeCategoryActions(close, {
                 onAction(LibraryAction.ClearSelection)
                 navigation.onEditCategories()
-            }) { include, exclude -> onAction(LibraryAction.SetCategories(include, exclude)) })
+            }) { include, exclude -> onAction(LibraryAction.SetCategories(dialog.novelIds, include, exclude)) })
         null -> Unit
     }
 }

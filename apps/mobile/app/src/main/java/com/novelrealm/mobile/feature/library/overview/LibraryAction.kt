@@ -25,8 +25,12 @@ sealed interface LibraryAction {
 
     data object CloseDialog : LibraryAction
 
-    /** The categories the dialog gave for the novels it moves: those to add them to, then those to take them out of. */
-    data class SetCategories(val include: List<Long>, val exclude: List<Long>) : LibraryAction
+    /**
+     * The categories the dialog gave for the novels it moves, [novelIds]: those to add them to, then those to take them
+     * out of. The novels travel with the action, since the dialog closes before it confirms.
+     */
+    data class SetCategories(val novelIds: List<Long>, val include: List<Long>, val exclude: List<Long>) :
+        LibraryAction
 
     data class MarkRead(val read: Boolean) : LibraryAction
 
