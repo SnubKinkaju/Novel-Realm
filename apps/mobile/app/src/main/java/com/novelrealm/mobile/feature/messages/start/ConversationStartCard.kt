@@ -1,7 +1,5 @@
 package com.novelrealm.mobile.feature.messages.start
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,37 +7,38 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.platform.LocalConfiguration
-import com.novelrealm.mobile.core.designsystem.text.resolve
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.CommonNovelsResponse
 import com.novelrealm.client.model.DirectMemberResponse
 import com.novelrealm.client.model.MemberProfileResponse
 import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSize
 import com.novelrealm.mobile.core.designsystem.avatar.NrOverlapSpec
 import com.novelrealm.mobile.core.designsystem.avatar.NrOverlapStack
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrDivider
+import com.novelrealm.mobile.core.designsystem.surface.NrSurface
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceTint
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import com.novelrealm.mobile.core.ui.novel.CoverFrame
@@ -49,9 +48,9 @@ import java.time.ZoneId
 import java.util.Locale
 
 private const val CONTEXT_LINES = 2
-private val CoverSize = DpSize(28.dp, 40.dp)
-private val CoverOverlap = 10.dp
-private val CoverCorner = RoundedCornerShape(NrSpace.xs)
+private val CoverSize = NrSocialGeometry.sharedCover
+private val CoverOverlap = NrSocialGeometry.coverOverlap
+private val CoverCorner = NrShape.tiny
 private val CardGap = NrSpace.md + NrSpace.hair
 
 /** Who the conversation is with, at the very start of its history: the face, the context, the novels in common. */
@@ -70,15 +69,16 @@ internal fun ConversationStartCard(spec: StartCardSpec, onProfile: () -> Unit, m
 
     Column(modifier.fillMaxWidth().padding(start = NrSpace.lg, end = NrSpace.lg, top = NrSpace.sm,
         bottom = NrSpace.xl)) {
-        Column(Modifier.fillMaxWidth().clip(NrShape.large).background(fill)
-            .clickable(onClickLabel = profileDescription, role = Role.Button,
-                onClick = onProfile).semantics(mergeDescendants = true) {}.padding(NrLayout.cardInset),
-            verticalArrangement = Arrangement.spacedBy(CardGap)) {
-            PeerLine(spec)
+        val card = NrSurfaceSpec(tint = NrSurfaceTint(fill, colors.onSurface), clickLabel = profileDescription)
 
-            if (common != null) {
-                NrDivider()
-                CommonLine(common, fill)
+        NrSurface(card, Modifier.fillMaxWidth(), onProfile) {
+            Column(Modifier.padding(NrLayout.cardInset), verticalArrangement = Arrangement.spacedBy(CardGap)) {
+                PeerLine(spec)
+
+                if (common != null) {
+                    NrDivider()
+                    CommonLine(common, fill)
+                }
             }
         }
     }
@@ -98,17 +98,18 @@ private fun PeerLine(spec: StartCardSpec) {
         UserAvatar(spec.peer.avatar(), NrAvatarSize.feature)
 
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NrSpace.xs)) {
-            Text(spec.peer.pseudo, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            NrText(NrTextRole.Section, spec.peer.pseudo,
+                options = NrTextOptions(fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis))
 
             if (context.isNotEmpty()) {
-                Text(contextText, color = colors.onSurfaceVariant, maxLines = CONTEXT_LINES,
-                    overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+                NrText(NrTextRole.Meta, contextText,
+                    options = NrTextOptions(color = colors.onSurfaceVariant, maxLines = CONTEXT_LINES,
+                        overflow = TextOverflow.Ellipsis))
             }
         }
 
-        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(NrSize.iconInline),
-            colors.onSurfaceVariant)
+        NrIcon(NrIconSpec(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null), Modifier.size(NrSize.iconInline),
+            tint = colors.onSurfaceVariant)
     }
 }
 
@@ -124,9 +125,10 @@ private fun CommonLine(common: CommonNovelsResponse, ring: Color) {
         }
 
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NrSpace.hair)) {
-            Text(commonCount(common.count).resolve(), style = MaterialTheme.typography.labelLarge, maxLines = 1)
-            Text(commonTitles(common).resolve(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+            NrText(NrTextRole.Label, commonCount(common.count).resolve(), options = NrTextOptions(maxLines = 1))
+            NrText(NrTextRole.Meta, commonTitles(common).resolve(),
+                options = NrTextOptions(color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis))
         }
     }
 }

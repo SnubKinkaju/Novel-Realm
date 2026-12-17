@@ -76,7 +76,6 @@ internal class MailboxViewModel(
             is MailboxAction.Search -> search(action.value)
             is MailboxAction.Change -> change(action)
             is MailboxAction.MarkRead -> markRead(action.chat)
-            is MailboxAction.Resolve -> resolve(action)
             else -> requests.run(action)
         }
     }
@@ -176,7 +175,7 @@ internal class MailboxViewModel(
             when (val result = repository.update(chat.id, action.command.patch(!previous))) {
                 is ApiResult.Success -> {
                     state.update {
-                        if (it.query == mailbox.query) it.changed(result.data, action.command, previous)
+                        if (it.query == mailbox.query) it.changed(result.data, action.command)
                             .copy(writeError = null) else it
                     }
 
@@ -196,20 +195,6 @@ internal class MailboxViewModel(
 
         viewModelScope.launch {
             if (repository.read(chat.id, last.id) is ApiResult.Error) load()
-        }
-    }
-
-    private fun resolve(action: MailboxAction.Resolve) {
-        val op = state.value.notices.find { it.id == action.id } ?: return
-        state.update { it.copy(notices = it.notices - op) }
-
-        if (action.undo && op.kind == MailboxNoticeKind.Archive) viewModelScope.launch {
-            writes.withLock {
-                when (val result = repository.update(op.chatId, MailboxCommand.Archive.patch(op.previous))) {
-                    is ApiResult.Success -> load()
-                    is ApiResult.Error -> state.update { it.copy(writeError = result.wording()) }
-                }
-            }
         }
     }
 
@@ -251,11 +236,11 @@ private class MailboxRequests(private val repositories: MailboxRequestRepositori
             val result = repositories.conversations.decide(chat.id, true)
 
             update {
-                val done = it.copy(answering = it.answering - chat.id)
-
-                if (result is ApiResult.Error) done.copy(writeError = result.wording())
-                else done.copy(rows = done.rows.filterNot { row -> row.id == chat.id },
-                    notices = done.notices + MailboxUndo(chat.id, false, MailboxNoticeKind.Accepted))
+                if (result is ApiResult.Error) {
+                    it.copy(answering = it.answering - chat.id, writeError = result.wording())
+                } else {
+                    it.accepted(chat.id)
+                }
             }
         }
     }
@@ -288,9 +273,7 @@ private class MailboxRequests(private val repositories: MailboxRequestRepositori
             when (val result = repositories.directory.block(chat.member.id)) {
                 is ApiResult.Success -> {
                     current = null
-                    update { it.copy(safety = null, rows = it.rows.filterNot { row -> row.id == chat.id },
-                        notices = it.notices + MailboxUndo(chat.id, false, MailboxNoticeKind.Blocked,
-                            chat.member.pseudo)) }
+                    update { it.blocked(chat.id) }
                 }
                 is ApiResult.Error -> {
                     current = safety

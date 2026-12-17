@@ -54,9 +54,6 @@ internal sealed interface MessageSessionAction {
     data object Stop : MessageSessionAction
     data class Remove(val removal: ConversationRemoval) : MessageSessionAction
     data class Resolve(val id: String, val result: NrNoticeResult) : MessageSessionAction
-
-    /** A note for the lists from a screen that is closing, such as « Vous avez bloqué Margaux. ». */
-    data class Note(val message: UiText) : MessageSessionAction
 }
 
 /** Lives as long as the activity: the unread counts, deliveries, and the removals waiting for their snackbar. */
@@ -87,9 +84,6 @@ internal class MessageSessionViewModel(
                 removals.resolve(action.id, action.result == NrNoticeResult.Performed)
                 state.update { it.copy(notes = it.notes.filterNot { note -> note.id == action.id }) }
             }
-            is MessageSessionAction.Note -> state.update {
-                it.copy(notes = it.notes + NrNotice(UUID.randomUUID().toString(), action.message))
-            }
         }
     }
 
@@ -102,7 +96,11 @@ internal class MessageSessionViewModel(
         val result = if (removal.refuse) conversationRepository.decide(removal.conversationId, false)
             else conversationRepository.delete(removal.conversationId)
 
-        if (result is ApiResult.Error) onAction(MessageSessionAction.Note(result.wording()))
+        if (result is ApiResult.Error) {
+            val notice = NrNotice(UUID.randomUUID().toString(), result.wording())
+
+            state.update { it.copy(notes = it.notes + notice) }
+        }
 
         refreshUnread()
     }
