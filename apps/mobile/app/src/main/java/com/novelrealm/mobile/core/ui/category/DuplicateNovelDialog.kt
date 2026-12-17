@@ -26,12 +26,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Brush
@@ -45,11 +42,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,21 +52,27 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.badge.Badge
 import com.novelrealm.mobile.core.designsystem.badge.BadgeGroup
-import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
-import com.novelrealm.mobile.core.designsystem.preference.TextPreferenceWidget
+import com.novelrealm.mobile.core.designsystem.button.NrButton
+import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
+import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.sheet.AdaptiveSheet
-import com.novelrealm.mobile.core.designsystem.spacing.padding
+import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
+import com.novelrealm.mobile.core.designsystem.spacing.NrNovelGeometry
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.surface.NrDivider
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.ContentAlpha
 import com.novelrealm.mobile.core.ui.novel.NovelCover
 
-private val CARD_WIDTH = 150.dp
-private val DETAIL_ICON_SIZE = 16.dp
-private val SHEET_PADDING = 24.dp
-private val BUTTON_MIN_HEIGHT = 56.dp
 private const val TITLE_LINES = 2
 
 /**
@@ -83,35 +82,27 @@ private const val TITLE_LINES = 2
 @Composable
 fun DuplicateNovelDialog(duplicates: List<DuplicateNovelCard>, actions: DuplicateNovelActions,
     modifier: Modifier = Modifier) {
-    val sides = Modifier.padding(horizontal = SHEET_PADDING)
+    val sides = Modifier.padding(horizontal = NrLayout.sheetInset)
 
     AdaptiveSheet(onDismissRequest = actions.onDismissRequest, modifier = modifier) {
-        Column(Modifier.padding(vertical = SHEET_PADDING).verticalScroll(rememberScrollState()).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.medium)) {
-            Text(stringResource(R.string.ui_duplicate_title), sides.padding(top = MaterialTheme.padding.small),
-                style = MaterialTheme.typography.headlineMedium)
-            Text(stringResource(R.string.ui_duplicate_message), sides, style = MaterialTheme.typography.bodyMedium)
+        Column(Modifier.padding(vertical = NrLayout.sheetInset).verticalScroll(rememberScrollState()).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(NrSpace.lg)) {
+            NrText(NrTextRole.Headline, stringResource(R.string.ui_duplicate_title), sides.padding(top = NrSpace.sm))
+            NrText(NrTextRole.Secondary, stringResource(R.string.ui_duplicate_message), sides)
 
             Row(Modifier.height(IntrinsicSize.Max).horizontalScroll(rememberScrollState()).then(sides),
-                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small)) {
+                horizontalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
                 duplicates.forEach { DuplicateNovelItem(it, actions, Modifier.fillMaxHeight()) }
             }
 
-            Column(sides) {
-                HorizontalDivider()
-                TextPreferenceWidget(stringResource(R.string.ui_duplicate_add_label), Modifier.clip(CircleShape),
-                    PreferenceOptions(icon = Icons.Rounded.Add)) {
-                    actions.onDismissRequest()
-                    actions.onConfirm()
-                }
-            }
+            NrDivider(sides)
+            NrButton(NrButtonSpec(stringResource(R.string.ui_duplicate_add_label), icon = Icons.Rounded.Add), {
+                actions.onDismissRequest()
+                actions.onConfirm()
+            }, sides.fillMaxWidth())
 
-            OutlinedButton(actions.onDismissRequest, sides.padding(bottom = MaterialTheme.padding.medium)
-                .heightIn(min = BUTTON_MIN_HEIGHT).fillMaxWidth()) {
-                Text(stringResource(R.string.common_cancel),
-                    Modifier.padding(vertical = MaterialTheme.padding.extraSmall),
-                    color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyLarge)
-            }
+            NrButton(NrButtonSpec(stringResource(R.string.common_cancel), NrButtonKind.Secondary),
+                actions.onDismissRequest, sides.padding(bottom = NrSpace.lg).fillMaxWidth())
         }
     }
 }
@@ -143,24 +134,25 @@ data class DuplicateNovelActions(
 @Composable
 private fun DuplicateNovelItem(duplicate: DuplicateNovelCard, actions: DuplicateNovelActions,
     modifier: Modifier = Modifier) {
-    Column(modifier.width(CARD_WIDTH).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surface)
+    Column(modifier.width(NrNovelGeometry.comparisonCover).clip(NrShape.medium)
+        .background(MaterialTheme.colorScheme.surface)
         .combinedClickable(onLongClick = { actions.onOpenNovel(duplicate.id) }, onClick = {
             actions.onDismissRequest()
             actions.onMigrate(duplicate.id)
         })
-        .padding(MaterialTheme.padding.small)) {
+        .padding(NrSpace.sm)) {
         Box {
             NovelCover(duplicate.coverUrl, duplicate.title, Modifier.fillMaxWidth())
-            BadgeGroup(Modifier.padding(4.dp).align(Alignment.TopStart)) {
+            BadgeGroup(Modifier.padding(NrSpace.xs).align(Alignment.TopStart)) {
                 Badge(pluralStringResource(R.plurals.ui_chapter_total_count, duplicate.chapterCount.toInt(),
                     duplicate.chapterCount.toInt()))
             }
         }
 
-        Spacer(Modifier.height(MaterialTheme.padding.extraSmall))
+        Spacer(Modifier.height(NrSpace.xs))
 
-        Text(duplicate.title, style = MaterialTheme.typography.titleSmall, overflow = TextOverflow.Ellipsis,
-            maxLines = TITLE_LINES)
+        NrText(NrTextRole.Item, duplicate.title,
+            options = NrTextOptions(overflow = TextOverflow.Ellipsis, maxLines = TITLE_LINES))
 
         if (!duplicate.author.isNullOrBlank()) DetailRow(duplicate.author, Icons.Rounded.Person, TITLE_LINES)
 
@@ -176,23 +168,23 @@ private fun DuplicateNovelItem(duplicate: DuplicateNovelCard, actions: Duplicate
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             if (!duplicate.source.installed) {
-                Icon(Icons.Filled.Warning, null, Modifier.size(DETAIL_ICON_SIZE),
+                NrIcon(NrIconSpec(Icons.Filled.Warning, size = NrSize.iconMeta),
                     tint = MaterialTheme.colorScheme.error)
             }
 
-            Text(duplicate.source.name, style = MaterialTheme.typography.labelSmall, overflow = TextOverflow.Ellipsis,
-                maxLines = 1)
+            NrText(NrTextRole.Caption, duplicate.source.name,
+                options = NrTextOptions(overflow = TextOverflow.Ellipsis, maxLines = 1))
         }
     }
 }
 
 @Composable
 private fun DetailRow(text: String, icon: ImageVector, maxLines: Int = 1) {
-    Row(Modifier.alpha(ContentAlpha.SECONDARY).padding(top = MaterialTheme.padding.extraSmall),
-        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+    Row(Modifier.alpha(ContentAlpha.SECONDARY).padding(top = NrSpace.xs),
+        horizontalArrangement = Arrangement.spacedBy(NrSpace.xs),
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, Modifier.size(DETAIL_ICON_SIZE))
-        Text(text, style = MaterialTheme.typography.bodySmall, overflow = TextOverflow.Ellipsis, maxLines = maxLines)
+        NrIcon(NrIconSpec(icon, size = NrSize.iconMeta))
+        NrText(NrTextRole.Detail, text, options = NrTextOptions(overflow = TextOverflow.Ellipsis, maxLines = maxLines))
     }
 }
 
