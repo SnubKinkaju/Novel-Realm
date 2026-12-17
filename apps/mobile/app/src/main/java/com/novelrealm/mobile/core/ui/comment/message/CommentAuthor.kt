@@ -5,12 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,9 +19,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.gesture.compactTouchTarget
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
@@ -48,46 +51,28 @@ internal fun CommentHeaderLine(
     val meta = foreground.copy(alpha = META_ALPHA)
 
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = comment.pseudo.orEmpty().ifBlank { stringResource(R.string.ui_comment_reader_label) },
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = if (comment.mine) MaterialTheme.colorScheme.primary else foreground.copy(alpha = AUTHOR_ALPHA),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
+        NrText(NrTextRole.Label,
+            comment.pseudo.orEmpty().ifBlank { stringResource(R.string.ui_comment_reader_label) }, Modifier
                 .weight(1f, fill = false)
-                .opensProfile(comment.userId, RoundedCornerShape(4.dp), onOpenUser),
-        )
+                .opensProfile(comment.userId, NrShape.tiny, onOpenUser),
+            NrTextOptions(fontWeight = FontWeight.SemiBold,
+                color = if (comment.mine) MaterialTheme.colorScheme.primary else foreground.copy(alpha = AUTHOR_ALPHA),
+                maxLines = 1, overflow = TextOverflow.Ellipsis))
 
         if (replyTo != null) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = foreground.copy(alpha = REPLY_ARROW_ALPHA),
-                modifier = Modifier.size(16.dp),
-            )
+            NrIcon(NrIconSpec(Icons.AutoMirrored.Filled.KeyboardArrowRight, null), Modifier.size(NrSpace.lg),
+                tint = foreground.copy(alpha = REPLY_ARROW_ALPHA))
 
-            Text(
-                text = replyTo,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Medium,
-                color = meta,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
+            NrText(NrTextRole.Label, replyTo, Modifier.weight(1f, fill = false),
+                NrTextOptions(fontWeight = FontWeight.Medium, color = meta, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis))
         }
 
-        Text(
-            text = META_SEPARATOR + relativeTimeLabel(comment.createdAt,
+        NrText(NrTextRole.Meta, META_SEPARATOR + relativeTimeLabel(comment.createdAt,
                 formatter = rememberDateFormatter()).resolve() +
 
                 if (comment.edited) META_SEPARATOR + stringResource(R.string.ui_comment_edited_label) else "",
-            style = MaterialTheme.typography.labelMedium,
-            color = meta,
-            maxLines = 1,
-        )
+            options = NrTextOptions(color = meta, maxLines = 1))
     }
 }
 

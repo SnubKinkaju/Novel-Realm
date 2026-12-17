@@ -1,11 +1,9 @@
 package com.novelrealm.mobile.core.ui.mention
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -15,6 +13,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import com.novelrealm.client.model.MentionResponse
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 
 private const val USER_LINK_TAG_PREFIX = "user:"
 
@@ -25,15 +26,14 @@ data class MentionedText(val body: String, val mentions: List<MentionResponse>)
 fun MentionText(
     text: MentionedText,
     style: TextStyle,
-    modifier: Modifier = Modifier,
+    accent: Color = MaterialTheme.colorScheme.primary,
     onMentionClick: ((Long) -> Unit)? = null,
 ) {
-    val accent = MaterialTheme.colorScheme.primary
     val annotated = remember(text, accent, onMentionClick) {
         annotateMentions(text, accent, onMentionClick)
     }
 
-    Text(text = annotated, style = style, modifier = modifier)
+    NrText(NrTextRole.Inherit, annotated, options = NrTextOptions(style = style))
 }
 
 private fun annotateMentions(

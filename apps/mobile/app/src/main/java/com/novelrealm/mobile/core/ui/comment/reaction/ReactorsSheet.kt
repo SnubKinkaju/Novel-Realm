@@ -11,7 +11,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
@@ -21,8 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.sp
 import com.novelrealm.client.model.ReactorResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyContent
@@ -36,13 +33,16 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.tabs.CountedTab
 import com.novelrealm.mobile.core.designsystem.tabs.ScrollableTabRow
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.NrEmojiType
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import kotlinx.coroutines.launch
 
 // Every tab shows in the same height, so the sheet does not resize when a tab holds fewer reactions.
 private const val LIST_SCREEN_FRACTION = 0.5f
-private val RowEmojiStyle = TextStyle(fontSize = 22.sp, lineHeight = 26.sp)
 
 /** Who reacted to a message, as the sheet shows it: [reactors] is null while it loads. */
 @Immutable
@@ -131,6 +131,7 @@ private fun ReactorRow(reactor: ReactorResponse, showEmoji: Boolean, onOpenUser:
     NrListRow(
         row,
         leading = { UserAvatar(AvatarIdentity(reactor.userId, reactor.pseudo, reactor.avatarUrl), NrSize.touch) },
-        trailing = if (showEmoji) ({ Text(reactor.emoji, style = RowEmojiStyle) }) else null,
+        trailing = if (showEmoji) ({ NrText(NrTextRole.Inherit, reactor.emoji,
+            options = NrTextOptions(style = NrEmojiType.reactor)) }) else null,
     )
 }

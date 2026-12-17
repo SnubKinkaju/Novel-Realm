@@ -12,7 +12,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -21,6 +20,9 @@ import androidx.compose.ui.text.font.FontWeight
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
@@ -64,13 +66,10 @@ internal fun NrAppearance.RollingCount(count: Long, color: Color, active: Boolea
         label = "rollingCount",
     ) { shown ->
         if (shown > 0) {
-            Text(
-                text = compactCount(shown, LocalConfiguration.current.locales[0]).resolve(),
-                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                color = color,
-                modifier = Modifier.padding(start = NrSpace.xs),
-            )
+            NrText(NrTextRole.Inherit, compactCount(shown, LocalConfiguration.current.locales[0]).resolve(),
+                Modifier.padding(start = NrSpace.xs), NrTextOptions(
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal, color = color))
         }
     }
 }

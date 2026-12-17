@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -33,13 +31,18 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.gesture.compactTouchTarget
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
@@ -51,7 +54,7 @@ private const val NEXT_PAGE = 10
 private const val CHEVRON_EXPANDED_DEGREES = 180f
 private const val CHEVRON_COLLAPSED_DEGREES = 0f
 
-private val ElbowRadius = 10.dp
+private val ElbowRadius = NrSocialGeometry.replyInset
 private val ReplyElbowY = RowTopPadding + ReplyAvatarSize / 2
 private val ToggleElbowY = ActionHeight / 2
 
@@ -166,21 +169,12 @@ private fun RepliesToggle(paging: ReplyPaging, onToggle: () -> Unit, modifier: M
             .clickable(onClick = onToggle)
             .padding(end = NrSpace.md),
     ) {
-        Text(
-            text = paging.label.resolve(),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = accent,
-        )
+        NrText(NrTextRole.Label, paging.label.resolve(),
+            options = NrTextOptions(fontWeight = FontWeight.SemiBold, color = accent))
 
         Spacer(Modifier.width(NrSpace.hair))
-        Icon(
-            imageVector = Icons.Filled.KeyboardArrowDown,
-            contentDescription = null,
-            tint = accent,
-            modifier = Modifier
+        NrIcon(NrIconSpec(Icons.Filled.KeyboardArrowDown, null), Modifier
                 .size(NrSize.iconCompact)
-                .rotate(chevronRotation),
-        )
+                .rotate(chevronRotation), tint = accent)
     }
 }

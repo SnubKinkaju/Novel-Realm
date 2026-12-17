@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -36,21 +35,24 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.highlight.rememberArrivalFlash
 import com.novelrealm.mobile.core.designsystem.motion.rememberEntrance
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
+import com.novelrealm.mobile.core.designsystem.theme.commentBody
+import com.novelrealm.mobile.core.ui.comment.actions.ActionPadding
 import com.novelrealm.mobile.core.ui.comment.actions.CommentActionRow
 import com.novelrealm.mobile.core.ui.comment.actions.CommentActionRowSpec
-import com.novelrealm.mobile.core.ui.comment.actions.ActionPadding
 import com.novelrealm.mobile.core.ui.comment.reaction.CommentReactionSummary
 import com.novelrealm.mobile.core.ui.comment.reaction.ReactionSlot
 import com.novelrealm.mobile.core.ui.comment.reaction.reactionTarget
+import com.novelrealm.mobile.core.ui.comment.thread.ThreadComment
+import com.novelrealm.mobile.core.ui.comment.thread.ThreadEditor
 import com.novelrealm.mobile.core.ui.discussion.SpoilerGuard
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.core.ui.gif.CommentGif
@@ -58,8 +60,6 @@ import com.novelrealm.mobile.core.ui.gif.GifHeart
 import com.novelrealm.mobile.core.ui.mention.MentionText
 import com.novelrealm.mobile.core.ui.mention.MentionedText
 import com.novelrealm.mobile.core.ui.visibility.onContentVisible
-import com.novelrealm.mobile.core.ui.comment.thread.ThreadComment
-import com.novelrealm.mobile.core.ui.comment.thread.ThreadEditor
 
 private const val PRESSED_SCALE = 0.985f
 private const val PRESSED_HIGHLIGHT_ALPHA = 0.05f
@@ -69,10 +69,8 @@ private const val TOMBSTONE_AVATAR_ALPHA = 0.07f
 private const val TOMBSTONE_TEXT_ALPHA = 0.45f
 private const val BODY_TEXT_ALPHA = 0.9f
 
-private val BodyFontSize = 15.sp
-private val BodyLineHeight = 21.sp
-private val AvatarGap = 12.dp
-private val EntranceOffset = 18.dp
+private val AvatarGap = NrSpace.md
+private val EntranceOffset = NrSocialGeometry.entryOffset
 
 /** How one message is painted inside its thread. */
 internal data class CommentAppearance(
@@ -128,7 +126,7 @@ internal fun NrAppearance.CommentBody(
 private fun DeletedComment(appearance: CommentAppearance) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(horizontal = appearance.contentInset, vertical = 8.dp),
+        modifier = Modifier.padding(horizontal = appearance.contentInset, vertical = NrSpace.sm),
     ) {
         Box(
             modifier = Modifier
@@ -138,12 +136,9 @@ private fun DeletedComment(appearance: CommentAppearance) {
         )
 
         Spacer(Modifier.width(AvatarGap))
-        Text(
-            text = stringResource(R.string.ui_comment_deleted_message),
-            style = MaterialTheme.typography.bodySmall,
-            fontStyle = FontStyle.Italic,
-            color = appearance.foreground.copy(alpha = TOMBSTONE_TEXT_ALPHA),
-        )
+        NrText(NrTextRole.Detail, stringResource(R.string.ui_comment_deleted_message),
+            options = NrTextOptions(fontStyle = FontStyle.Italic,
+                color = appearance.foreground.copy(alpha = TOMBSTONE_TEXT_ALPHA)))
     }
 }
 
@@ -274,17 +269,15 @@ private fun NrAppearance.CommentContent(comment: ThreadComment, foreground: Colo
         if (comment.body.isNotBlank()) {
             MentionText(
                 text = MentionedText(comment.body, comment.mentions),
-                style = MaterialTheme.typography.bodyMedium.copy(
+                style = MaterialTheme.typography.commentBody.copy(
                     color = foreground.copy(alpha = BODY_TEXT_ALPHA),
-                    fontSize = BodyFontSize,
-                    lineHeight = BodyLineHeight,
                 ),
                 onMentionClick = onOpenUser,
             )
         }
 
         comment.gif?.let { gif ->
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(NrSpace.sm))
             CommentGif(gif, owner = this@CommentContent, heart = gifHeart)
         }
     }

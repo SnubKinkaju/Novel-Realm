@@ -20,9 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PersonSearch
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -40,11 +38,17 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.ConversationRole
 import com.novelrealm.client.model.MentionSuggestionResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
@@ -103,22 +107,14 @@ internal fun MentionSuggestionItem(
 
         Spacer(Modifier.width(MentionPickerStyle.AvatarGap))
         Column(verticalArrangement = Arrangement.Center, modifier = Modifier.weight(1f)) {
-            Text(
-                text = pseudo,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            NrText(NrTextRole.Body, pseudo,
+                options = NrTextOptions(fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis))
 
             if (role != null) {
-                Text(
-                    text = role,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = MentionPickerStyle.ROLE_ALPHA),
-                    maxLines = 1,
-                )
+                NrText(NrTextRole.Meta, role, options = NrTextOptions(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = MentionPickerStyle.ROLE_ALPHA),
+                        maxLines = 1))
             }
         }
     }
@@ -148,7 +144,7 @@ internal fun MentionSkeletonRows(modifier: Modifier = Modifier) {
             ) {
                 Spacer(Modifier.size(MentionPickerStyle.AvatarSize).clip(CircleShape).background(shade))
                 Spacer(Modifier.width(MentionPickerStyle.AvatarGap))
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(NrSocialGeometry.lineGap)) {
                     SkeletonBar(width = MentionPickerStyle.SkeletonPseudoWidth, color = shade)
                     SkeletonBar(width = MentionPickerStyle.SkeletonRoleWidth, color = shade)
                 }
@@ -176,18 +172,11 @@ internal fun MentionNoMatch(modifier: Modifier = Modifier) {
             .heightIn(min = MentionPickerStyle.RowHeight)
             .padding(horizontal = MentionPickerStyle.RowPadding),
     ) {
-        Icon(
-            imageVector = Icons.Outlined.PersonSearch,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
-        )
+        NrIcon(NrIconSpec(Icons.Outlined.PersonSearch, null), Modifier.size(NrSpace.xl),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant)
 
         Spacer(Modifier.width(MentionPickerStyle.AvatarGap))
-        Text(
-            text = stringResource(R.string.ui_mention_no_match_empty),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        NrText(NrTextRole.Secondary, stringResource(R.string.ui_mention_no_match_empty),
+            options = NrTextOptions(color = MaterialTheme.colorScheme.onSurfaceVariant))
     }
 }

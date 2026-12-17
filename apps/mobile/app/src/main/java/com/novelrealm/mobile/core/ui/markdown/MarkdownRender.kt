@@ -22,7 +22,6 @@ import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -40,7 +39,6 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.mikepenz.markdown.compose.LocalBulletListHandler
 import com.mikepenz.markdown.compose.Markdown
 import com.mikepenz.markdown.compose.components.markdownComponents
@@ -66,6 +64,8 @@ import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.model.markdownAnnotatorConfig
 import com.mikepenz.markdown.model.parseMarkdown
 import com.mikepenz.markdown.utils.getUnescapedTextInNode
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
@@ -205,21 +205,21 @@ private fun markdownTypography(): MarkdownTypography {
 
 private val markdownPadding = object : MarkdownPadding {
     override val alert: MarkdownAlertPadding = markdownAlertPadding()
-    override val block: Dp = 2.dp
-    override val blockQuote: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
+    override val block: Dp = NrSpace.hair
+    override val blockQuote: PaddingValues = PaddingValues(horizontal = NrSpace.lg, vertical = NrSpace.none)
     override val blockQuoteBar: PaddingValues.Absolute = PaddingValues.Absolute(
-        left = 4.dp,
-        top = 2.dp,
-        right = 4.dp,
-        bottom = 2.dp,
+        left = NrSpace.xs,
+        top = NrSpace.hair,
+        right = NrSpace.xs,
+        bottom = NrSpace.hair,
     )
 
-    override val blockQuoteText: PaddingValues = PaddingValues(vertical = 4.dp)
-    override val codeBlock: PaddingValues = PaddingValues(8.dp)
-    override val list: Dp = 0.dp
-    override val listIndent: Dp = 8.dp
-    override val listItemBottom: Dp = 0.dp
-    override val listItemTop: Dp = 0.dp
+    override val blockQuoteText: PaddingValues = PaddingValues(vertical = NrSpace.xs)
+    override val codeBlock: PaddingValues = PaddingValues(NrSpace.sm)
+    override val list: Dp = NrSpace.none
+    override val listIndent: Dp = NrSpace.sm
+    override val listItemBottom: Dp = NrSpace.none
+    override val listItemTop: Dp = NrSpace.none
 }
 
 private val markdownComponents = markdownComponents(
@@ -290,8 +290,7 @@ private fun markdownInlineContent(): DefaultMarkdownInlineContent {
                 placeholder = Placeholder(width = size, height = size,
                     placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter),
                 children = {
-                    Icon(imageVector = Icons.Outlined.Image, contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary)
+                    NrIcon(NrIconSpec(Icons.Outlined.Image, null), tint = MaterialTheme.colorScheme.primary)
                 },
             ),
         ),

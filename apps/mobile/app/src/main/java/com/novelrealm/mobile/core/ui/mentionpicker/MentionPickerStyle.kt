@@ -7,8 +7,6 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 
 internal object MentionPickerStyle {
     val Shape = NrShape.medium
-    val ShadowElevation = NrSpace.sm
-    val TonalElevation = NrSpace.none
     val BorderWidth = NrLayout.hairline
     const val BORDER_ALPHA = 0.12f
 
