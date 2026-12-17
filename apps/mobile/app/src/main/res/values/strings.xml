@@ -66,7 +66,6 @@
     <!-- Stands for the member reading, as an author name. -->
     <string name="common_you">You</string>
     <!-- Shown instead of a muted member’s name. -->
-    <string name="common_muted_member_label">Muted reader</string>
     <string name="common_notifications_title">Notifications</string>
     <!-- Name of the Library tab and screen. -->
     <string name="common_library_title">Library</string>
@@ -133,7 +132,6 @@
     <string name="kit_menu_actions_title">Actions</string>
     <string name="kit_page_refresh_label">Refresh</string>
     <!-- Spoken by TalkBack. -->
-    <string name="kit_snackbar_dismiss_description">Dismiss message</string>
     <!-- Spoken by TalkBack. -->
     <string name="kit_sort_descending_state">Descending</string>
     <!-- Spoken by TalkBack. -->
@@ -258,11 +256,11 @@
     <string name="ui_person_hide_description">Hide suggestion</string>
     <string name="ui_person_suggestions_title">Suggestions for you</string>
     <string name="ui_person_see_all_label">See all</string>
-    <string name="ui_shelf_choice_title">Choose shelf</string>
-    <string name="ui_shelf_choice_empty">You don’t have any shelves yet.</string>
-    <string name="ui_shelf_destination_none_label">No shelf</string>
+    <string name="ui_shelf_choice_title">Choose category</string>
+    <string name="ui_shelf_choice_empty">You don’t have any categories yet.</string>
+    <string name="ui_shelf_destination_none_label">No category</string>
     <string name="ui_shelf_destination_ask_label">Always ask</string>
-    <string name="ui_category_edit_label">Edit shelves</string>
+    <string name="ui_category_edit_label">Edit categories</string>
     <string name="ui_duplicate_title">Possible duplicates</string>
     <string name="ui_duplicate_message">You have novels in your library with a similar name.\n\nSelect one to migrate from, or add this one anyway.</string>
     <string name="ui_duplicate_add_label">Add anyway</string>
@@ -492,9 +490,9 @@
     <string name="ui_reading_status_reading_label">Reading</string>
     <string name="ui_reading_status_paused_label">On hold</string>
     <string name="ui_reading_status_completed_label">Completed</string>
-    <!-- Confirms the selected shelves. -->
+    <!-- Confirms the selected categories. -->
     <string name="ui_shelf_confirm_label">OK</string>
-    <string name="ui_shelf_destination_title">Destination shelf</string>
+    <string name="ui_shelf_destination_title">Destination category</string>
     <string name="ui_library_layout_compact_label">Compact grid</string>
     <string name="ui_library_layout_spacious_label">Spacious grid</string>
     <string name="ui_library_layout_covers_label">Cover-only grid</string>
@@ -524,17 +522,13 @@
     <string name="ui_post_forbidden_message">Post declined.</string>
     <string name="ui_post_interrupted_message">Publishing was interrupted.</string>
     <string name="ui_post_unknown_message">Couldn’t publish.</string>
-    <string name="ui_member_unfollowed_message">Unfollowed</string>
-    <string name="ui_member_muted_message">Reader muted</string>
-    <string name="ui_member_hidden_message">Suggestion hidden</string>
     <!-- %1$s is the member’s name. -->
-    <string name="ui_member_unblocked_message">\@%1$s unblocked</string>
     <string name="ui_comment_removed_message">Comment deleted</string>
-    <string name="ui_shelf_name_taken_message">A shelf already has that name.</string>
-    <string name="ui_shelf_deleted_message">This shelf was deleted.</string>
-    <string name="ui_shelf_placement_changed_message">Shelf placement changed. Can’t undo.</string>
+    <string name="ui_shelf_name_taken_message">A category already has that name.</string>
+    <string name="ui_shelf_deleted_message">This category was deleted.</string>
+    <string name="ui_shelf_placement_changed_message">Category placement changed. Can’t undo.</string>
     <string name="ui_shelf_book_missing_message">This novel is no longer in your library.</string>
-    <string name="ui_shelf_novel_changed_message">This novel’s shelf placement changed.</string>
+    <string name="ui_shelf_novel_changed_message">This novel’s category placement changed.</string>
     <!-- Badge on an animated image. Keep the label short. -->
     <string name="ui_gif_label">GIF</string>
     <string name="ui_read_label">read</string>
@@ -837,9 +831,8 @@
     <string name="explore_unpin_description">Unpin</string>
     <string name="explore_hide_source_label">Hide</string>
     <string name="explore_sources_empty">No sources. Add extensions in the Extensions tab.</string>
-    <string name="explore_sources_filtered_empty">No source shows. The filter hides them, by language or one by one.</string>
+    <string name="explore_sources_filtered_empty">No sources match your filters.</string>
     <string name="explore_source_not_installed_message">Source not installed: %1$s</string>
-    <string name="explore_removed_from_library_message">Removed from library</string>
     <string name="explore_open_webview_label">Open in WebView</string>
     <string name="explore_extensions_added_header">Added</string>
     <string name="explore_extension_add_label">Add</string>
@@ -851,7 +844,7 @@
     <string name="explore_extension_broken_label">Unavailable</string>
     <!-- Mihon's « Orphaned »: an extension the member added that left the index of the extensions. -->
     <string name="explore_extension_obsolete_label">Orphaned</string>
-    <string name="explore_extensions_empty">No extensions in the chosen languages.</string>
+    <string name="explore_extensions_empty">No extensions match your filters.</string>
     <!-- Spoken by TalkBack on the button of an added extension that opens its details, Mihon's settings button. -->
     <string name="explore_extension_settings_description">Settings</string>
     <!-- Spoken by TalkBack on the button of an extension that cannot be read, which opens its details. -->
@@ -866,7 +859,6 @@
     <string name="explore_extension_enable_all_label">Enable all</string>
     <string name="explore_extension_disable_all_label">Disable all</string>
     <string name="explore_extension_clear_cookies_label">Clear cookies</string>
-    <string name="explore_extension_cookies_cleared_message">Cookies cleared</string>
     <string name="explore_extension_obsolete_message">This site left the extension index. It may no longer work properly. Removing it is recommended.</string>
     <string name="explore_extension_needs_update_message">This site needs a newer version of the app. Update the app to read it, or remove it.</string>
     <string name="explore_extension_broken_message">The file of this site can’t be read. A refresh of the extensions may bring it back. Otherwise, remove it.</string>
@@ -1013,7 +1005,7 @@
     <string name="feed_novel_chapter_author_line">Ch. %1$d · %2$s</string>
     <!-- Spoken hint explaining how to link a novel to a post. -->
     <string name="feed_link_novel_hint">Tap once to link the last chapter you read. You can change the chapter or link the whole novel from the card.</string>
-    <string name="feed_reply_reported_message">Reply reported</string>
+    <string name="feed_post_hidden_message">Post hidden</string>
     <string name="feed_post_deleted_message">Post deleted</string>
     <string name="feed_like_failed_message">Couldn’t save your like.</string>
     <string name="feed_reply_deleted_message">Reply deleted</string>
@@ -1031,8 +1023,6 @@
     <string name="feed_block_confirm">Block %1$s?</string>
     <string name="feed_block_consequence">You’ll no longer follow each other.</string>
     <string name="feed_share_failed_message">Couldn’t share the post.</string>
-    <string name="feed_images_saved_message">Images saved to gallery</string>
-    <string name="feed_image_saved_message">Image saved to gallery</string>
     <string name="feed_save_image_failed_message">Couldn’t save the image. Free up some space and try again.</string>
     <string name="feed_no_share_target_message">No apps can receive this post.</string>
     <!-- %1$s: the shared post text. %2$s: the author’s name. -->
@@ -1072,14 +1062,9 @@
     <string name="feed_abandon_post_description">Discard post</string>
     <string name="feed_following_empty_message">Posts from readers you follow will appear here.</string>
     <string name="feed_refresh_failed_message">Couldn’t refresh the Feed.</string>
-    <string name="feed_pin_succeeded_message">Pinned to your profile</string>
     <string name="feed_delete_failed_message">Couldn’t delete the post.</string>
-    <string name="feed_post_hidden_message">Post hidden</string>
     <!-- %1$s: the member’s name. -->
-    <string name="feed_member_muted_message">%1$s is muted</string>
-    <string name="feed_report_succeeded_message">Thanks. The post has been reported.</string>
     <!-- %1$s: the member’s name. -->
-    <string name="feed_member_blocked_message">%1$s is blocked</string>
     <string name="feed_action_failed_message">The action failed. Try again.</string>
     <string name="feed_post_unavailable_message">Post unavailable</string>
 
@@ -1110,7 +1095,6 @@
     <string name="history_chapter_time_subtitle">%1$s – %2$s</string>
     <string name="history_remove_title">Remove</string>
     <string name="history_remove_message">This will remove the read date of this chapter. Are you sure?</string>
-    <string name="history_cleared_message">History deleted</string>
     <string name="history_clear_failed_message">Couldn’t clear the history.</string>
     <!-- Shown when the chapter after a reading cannot be found in the phone's database. -->
     <string name="history_no_next_chapter_message">Next chapter not found</string>
@@ -1178,10 +1162,10 @@
 
     <string name="library_no_matches_empty">No matches found</string>
     <string name="library_empty">Your library is empty</string>
-    <string name="library_shelf_empty">This shelf is empty</string>
+    <string name="library_shelf_empty">This category is empty</string>
     <string name="library_default_shelf_label">Default</string>
     <string name="library_connection_retry_message">Check your connection and try again.</string>
-    <string name="library_shelves_unavailable_title">Shelves unavailable</string>
+    <string name="library_shelves_unavailable_title">Categories unavailable</string>
     <string name="library_unavailable_title">Library unavailable</string>
     <!-- %1$s: the date and time of the last sync. -->
     <string name="library_last_sync_message">Last synced on %1$s.</string>
@@ -1190,34 +1174,32 @@
         <item quantity="one">Use no more than %1$d character.</item>
         <item quantity="other">Use no more than %1$d characters.</item>
     </plurals>
-    <string name="library_shelf_name_taken_error">A shelf already has this name.</string>
-    <string name="library_shelf_add_title">Add a shelf</string>
-    <string name="library_shelf_rename_title">Rename shelf</string>
+    <string name="library_shelf_name_taken_error">A category already has this name.</string>
+    <string name="library_shelf_add_title">Add a category</string>
+    <string name="library_shelf_rename_title">Rename category</string>
     <string name="library_shelf_add_label">Add</string>
     <string name="library_shelf_rename_label">Rename</string>
     <string name="library_shelf_name_label">Name</string>
     <string name="library_shelf_required">Required</string>
-    <string name="library_shelf_deleted_message">Shelf deleted</string>
-    <string name="library_manage_shelves_label">Manage shelves</string>
-    <!-- Empty state for members who have not made a shelf yet. -->
-    <string name="library_shelf_manager_empty">You don’t have any shelves yet. Tap the “+” button to create one and organize your library.</string>
-    <string name="library_shelf_delete_title">Delete shelf</string>
-    <!-- %1$s: the shelf name. -->
+    <string name="library_shelf_deleted_message">Category deleted</string>
+    <string name="library_manage_shelves_label">Manage categories</string>
+    <!-- Empty state for members who have not made a category yet. -->
+    <string name="library_shelf_manager_empty">You don’t have any categories yet. Tap the “+” button to create one and organize your library.</string>
+    <string name="library_shelf_delete_title">Delete category</string>
+    <!-- %1$s: the category name. -->
     <string name="library_shelf_delete_confirm">Delete “%1$s”?</string>
-    <!-- Spoken by the control that moves a shelf earlier in the list. -->
+    <!-- Spoken by the control that moves a category earlier in the list. -->
     <string name="library_shelf_move_up_description">Move up</string>
-    <!-- Spoken by the control that moves a shelf later in the list. -->
+    <!-- Spoken by the control that moves a category later in the list. -->
     <string name="library_shelf_move_down_description">Move down</string>
-    <!-- Spoken by the control that renames a shelf. -->
-    <string name="library_shelf_rename_description">Rename shelf</string>
-    <string name="library_selection_file_label">Set shelf</string>
+    <!-- Spoken by the control that renames a category. -->
+    <string name="library_shelf_rename_description">Rename category</string>
+    <string name="library_selection_file_label">Set category</string>
     <string name="library_selection_remove_label">Remove from library</string>
     <string name="library_refresh_label">Update library</string>
     <string name="library_open_random_label">Open a random novel</string>
-    <string name="library_update_shelf_label">Update shelf</string>
+    <string name="library_update_shelf_label">Update category</string>
     <string name="library_updating_library_message">Updating library</string>
-    <string name="library_updating_shelf_message">Updating shelf</string>
-    <string name="library_update_running_message">An update is already running</string>
     <string name="library_new_novels_title">New novels</string>
     <string name="library_selection_changed_message">Your selection changed. Try again.</string>
     <!-- %1$s: the novel title. %2$d: the chapter number. %3$d: the reading progress percentage. -->
@@ -1238,15 +1220,15 @@
     <string name="library_display_language_label">Language</string>
     <!-- Button under a library search with no match. The query is in quotes. -->
     <string name="library_global_search_label">Search “%1$s” in every source</string>
-    <string name="library_no_next_chapter_message">No next chapter</string>
-    <string name="library_random_empty_message">No novel to pick from</string>
+    <string name="library_no_next_chapter_message">Next chapter not found</string>
+    <string name="library_random_empty_message">No entries found in this category</string>
     <!-- Accessibility label of a cover's resume button. The title is in quotes. -->
     <string name="library_resume_novel_description">Resume “%1$s”</string>
-    <string name="library_shelf_reorder_description">Move shelf</string>
-    <!-- Number of shelves of the library. Keep the count in every form. -->
+    <string name="library_shelf_reorder_description">Move category</string>
+    <!-- Number of categories of the library. Keep the count in every form. -->
     <plurals name="settings_library_shelves_count">
-        <item quantity="one">%1$d shelf</item>
-        <item quantity="other">%1$d shelves</item>
+        <item quantity="one">%1$d category</item>
+        <item quantity="other">%1$d categories</item>
     </plurals>
     <!-- Tab label, kept short. -->
     <string name="library_sort_label">Sort</string>
@@ -1264,15 +1246,10 @@
         <item quantity="one">%1$d novel</item>
         <item quantity="other">%1$d novels</item>
     </plurals>
-    <!-- Number of novels moved to shelves. Keep the count in every form. -->
+    <!-- Number of novels moved to categories. Keep the count in every form. -->
     <plurals name="library_moved_novels_message">
         <item quantity="one">%1$d novel moved</item>
         <item quantity="other">%1$d novels moved</item>
-    </plurals>
-    <!-- Number of novels removed from the library. Keep the count in every form. -->
-    <plurals name="library_removed_novels_message">
-        <item quantity="one">%1$d novel removed</item>
-        <item quantity="other">%1$d novels removed</item>
     </plurals>
     <string name="library_display_badges_heading">Badges</string>
     <!-- Setting label, kept short. -->
@@ -1283,7 +1260,7 @@
     <string name="library_display_resume_button_label">Resume button</string>
     <string name="library_display_tabs_heading">Tabs</string>
     <!-- Setting label, kept short. -->
-    <string name="library_display_category_tabs_label">Show shelf tabs</string>
+    <string name="library_display_category_tabs_label">Show category tabs</string>
     <!-- Setting label, kept short. -->
     <string name="library_display_tab_counts_label">Show item counts</string>
     <!-- Label for the number of columns or items in each row. -->
@@ -1301,7 +1278,6 @@
     <!-- %1$s: the member’s search query. -->
     <string name="member_no_reader_for_query">No readers for “%1$s”</string>
     <!-- %1$s: the reader’s display name. -->
-    <string name="member_follows_you_message">%1$s follows you now</string>
     <!-- Tab label. -->
     <string name="member_known_tab_label">In common</string>
     <!-- Tab label. -->
@@ -1411,8 +1387,6 @@
     <!-- Spoken by TalkBack on the conversation info button. -->
     <string name="messages_conversation_info_description">Conversation info</string>
     <string name="messages_conversation_title">Conversation</string>
-    <string name="messages_conversation_archive_message">Conversation archived</string>
-    <string name="messages_conversation_unarchive_message">Conversation unarchived</string>
     <string name="messages_feedback_conversation_unavailable">This conversation is unavailable.</string>
     <string name="messages_feedback_too_many_requests">Too many requests. Try again later.</string>
     <string name="messages_feedback_offline_label">Offline</string>
@@ -1504,16 +1478,11 @@
     <string name="messages_mailbox_unmute_label">Turn notifications on</string>
     <string name="messages_mailbox_pin_label">Pin</string>
     <string name="messages_mailbox_unpin_label">Unpin</string>
-    <string name="messages_mailbox_request_accepted_message">Request accepted</string>
     <!-- Member blocked confirmation. %1$s is the member’s handle. -->
-    <string name="messages_mailbox_member_blocked_message">You blocked %1$s.</string>
-    <string name="messages_mailbox_open_notice_label">Open</string>
     <string name="messages_entry_request_declined_message">Request declined</string>
     <string name="messages_entry_conversation_deleted_message">Conversation deleted</string>
-    <string name="messages_thread_copied_message">Message copied</string>
     <string name="messages_thread_passage_unavailable_message">Passage unavailable</string>
     <!-- A member block confirmation. %1$s is the member’s handle. -->
-    <string name="messages_thread_member_blocked_message">You blocked %1$s.</string>
     <string name="messages_bubble_deleted_message">Message deleted</string>
     <string name="messages_thread_too_old_message">Message is too old</string>
     <string name="messages_status_sending">Sending…</string>
@@ -1677,12 +1646,12 @@
     <!-- Spoken by the control that adds a chapter bookmark. -->
     <string name="novel_chapter_add_bookmark_label">Add bookmark</string>
     <string name="novel_refresh_failed_message">Couldn’t refresh. Check your connection.</string>
-    <!-- %1$s: the shelf name. -->
+    <!-- %1$s: the category name. -->
     <string name="novel_removed_from_shelf_message">Removed from “%1$s”</string>
-    <!-- Number of shelves from which the novel was removed. Keep the count in every form. -->
+    <!-- Number of categories from which the novel was removed. Keep the count in every form. -->
     <plurals name="novel_removed_from_shelves_message">
-        <item quantity="one">Novel removed from %1$d shelf</item>
-        <item quantity="other">Novel removed from %1$d shelves</item>
+        <item quantity="one">Novel removed from %1$d category</item>
+        <item quantity="other">Novel removed from %1$d categories</item>
     </plurals>
     <!-- Spoken by the warning before the name of a source whose extension the member did not add. -->
     <string name="novel_source_not_installed_description">Source not installed</string>
@@ -1699,8 +1668,8 @@
     <string name="novel_rate_label">Rate</string>
     <!-- %1$.1f: the novel rating. Keep one decimal place. -->
     <string name="novel_reviews_rating_label">Reviews · %1$.1f</string>
-    <!-- Spoken by the shelf management button. -->
-    <string name="novel_manage_shelves_description">Manage shelves</string>
+    <!-- Spoken by the category management button. -->
+    <string name="novel_manage_shelves_description">Manage categories</string>
     <string name="novel_description_empty">No description</string>
     <!-- Spoken by the control that hides the full novel description. -->
     <string name="novel_description_collapse_description">Collapse description</string>
@@ -1712,7 +1681,7 @@
     <string name="novel_genre_label">Genre</string>
     <string name="novel_chapter_search_hint">Chapter number or title</string>
     <string name="novel_refresh_label">Refresh</string>
-    <string name="novel_manage_shelves_label">Manage shelves</string>
+    <string name="novel_manage_shelves_label">Manage categories</string>
     <string name="novel_reading_status_label">Reading status</string>
     <string name="novel_search_chapter_label">Search chapters</string>
     <string name="novel_bookmark_chapter_label">Bookmark chapter</string>
@@ -1738,16 +1707,12 @@
         <item quantity="one">Missing %1$d chapter</item>
         <item quantity="other">Missing %1$d chapters</item>
     </plurals>
-    <string name="novel_removed_from_library_message">Removed from library</string>
-    <string name="novel_delete_downloads_message">Delete downloaded chapters?</string>
     <string name="novel_no_chapters_message">No chapters found</string>
     <string name="novel_edit_notes_label">Edit notes</string>
     <string name="novel_notes_placeholder">Enjoyed the part where…</string>
-    <string name="novel_cover_saved_message">Cover saved</string>
     <string name="novel_cover_save_failed_message">Couldn’t save the cover</string>
     <string name="novel_cover_share_failed_message">Couldn’t share the cover</string>
     <string name="novel_cover_edit_label">Edit cover</string>
-    <string name="novel_cover_updated_message">Cover updated</string>
     <string name="novel_cover_update_failed_message">Couldn’t update the cover</string>
     <string name="novel_cover_add_first_message">Please add the novel to your library before doing this</string>
     <string name="novel_interval_title">Smart update</string>
@@ -1937,7 +1902,7 @@
     <!-- %1$s: member display name. -->
     <string name="profile_reported_notice_message">You can no longer see @%1$s’s quotes and activity.</string>
     <string name="profile_settings_label">Settings</string>
-    <string name="profile_shared_shelves_label">Shared shelves</string>
+    <string name="profile_shared_shelves_label">Shared categories</string>
     <string name="profile_show_tab_label">Show on my profile</string>
     <string name="profile_statistics_label">Stats</string>
     <string name="profile_unblock_label">Unblock</string>
@@ -1948,8 +1913,8 @@
     <plurals name="profile_like_count"><item quantity="one">%1$d like</item><item quantity="other">%1$d likes</item></plurals>
     <!-- %1$d: replies. -->
     <plurals name="profile_reply_count"><item quantity="one">%1$d reply</item><item quantity="other">%1$d replies</item></plurals>
-    <!-- %1$d: shared shelves. -->
-    <plurals name="profile_shared_shelf_count"><item quantity="one">%1$d shared shelf</item><item quantity="other">%1$d shared shelves</item></plurals>
+    <!-- %1$d: shared categories. -->
+    <plurals name="profile_shared_shelf_count"><item quantity="one">%1$d shared category</item><item quantity="other">%1$d shared categories</item></plurals>
     <string name="profile_stats_this_year">This year</string>
     <string name="profile_stats_since_start">All time</string>
     <string name="profile_stats_empty_period">No reading during this period</string>
@@ -2016,8 +1981,8 @@
     <string name="profile_showcase_empty_choose">No novels to choose from</string>
     <string name="profile_showcase_empty_search">No novels found</string>
     <string name="profile_showcase_save_label">Save</string>
-    <!-- TalkBack action on a shared shelf. -->
-    <string name="profile_showcase_shelf_open_description">Open shelf</string>
+    <!-- TalkBack action on a shared category. -->
+    <string name="profile_showcase_shelf_open_description">Open category</string>
     <!-- %1$d: number of novels. -->
     <plurals name="profile_showcase_novel_count"><item quantity="one">%1$d novel</item><item quantity="other">%1$d novels</item></plurals>
     <string name="profile_showcase_order_help">They appear at the top of your profile in this order.</string>
@@ -2031,7 +1996,7 @@
     <string name="profile_showcase_replace_prompt">Choose which novel “%1$s” should replace.</string>
     <!-- %1$s: novel title. -->
     <string name="profile_showcase_replace_description">Replace %1$s</string>
-    <string name="profile_shelf_empty">Shelf is empty</string>
+    <string name="profile_shelf_empty">Category is empty</string>
     <string name="profile_quote_share_failed">Couldn’t share the card.</string>
     <string name="profile_quote_pin_failed">Couldn’t pin the quote.</string>
     <string name="profile_quote_removed_message">Quote deleted</string>
@@ -2068,13 +2033,11 @@
     <!-- Position in the gallery. %1$d: current item; %2$d: item count. -->
     <string name="quote_gallery_position_label">%1$d / %2$d</string>
     <!-- Snackbar message after an image is saved from the quote gallery. -->
-    <string name="quote_gallery_saved_message">Image saved to gallery</string>
     <!-- Snackbar message when an image from the quote gallery could not be saved. -->
     <string name="quote_gallery_save_failed_message">Couldn’t save the image. Free up some space and try again.</string>
     <!-- Snackbar message when a quote card could not be shared. -->
     <string name="quote_gallery_share_failed_message">Couldn’t share the card.</string>
     <!-- Snackbar message after a quote card style is saved. -->
-    <string name="quote_style_saved_message">Style saved</string>
     <!-- Snackbar message after a saved quote card style is removed. -->
     <string name="quote_style_removed_message">Style removed</string>
     <!-- Snackbar message when the selected background photo could not be opened. -->
@@ -2082,11 +2045,8 @@
     <!-- Snackbar message when the quote card could not be saved. -->
     <string name="quote_card_save_failed_message">Couldn’t save the card.</string>
     <!-- Snackbar message after an image is saved. -->
-    <string name="quote_share_image_saved_message">Image saved</string>
     <!-- Snackbar message after an image is saved to the gallery. -->
-    <string name="quote_share_image_gallery_saved_message">Image saved to gallery</string>
     <!-- Snackbar message after an image is copied. -->
-    <string name="quote_share_image_copied_message">Image copied</string>
     <!-- Snackbar message when an image could not be saved because storage is unavailable. -->
     <string name="quote_share_image_write_failed_message">Couldn’t save the image. Free up some space and try again.</string>
     <!-- Short label in the quote card editor. -->
@@ -2108,7 +2068,6 @@
     <!-- Short label in the quote card editor. -->
     <string name="quote_forge_redo_label">Redo</string>
     <!-- Message passed back to the screen after the quote card is saved. -->
-    <string name="quote_forge_card_saved_message">Card saved</string>
     <!-- Short label in the quote card editor. -->
     <string name="quote_backdrop_retry_cover_label">Retry cover</string>
     <!-- Short label in the quote card editor. -->
@@ -2387,6 +2346,8 @@
     <!-- Slider value in sp. %1$d: formatted value. -->
     <string name="reader_settings_text_size_value">%1$d sp</string>
     <!-- Heading for display preferences. -->
+    <string name="reader_private_label">Private reading</string>
+    <string name="reader_private_summary">Your progress, reading time and history won’t be saved. Bookmarks and social activity still work. Sites can still see requests.</string>
     <string name="reader_settings_display_heading">Display</string>
     <!-- Label for the reading background choices. -->
     <string name="reader_settings_background_label">Reading background</string>
@@ -2642,9 +2603,7 @@
     <string name="settings_manufacturer_restrictions_message">Some manufacturers stop background apps. Don’t kill my app! explains how to prevent this.</string>
     <string name="settings_network_title">Networking</string>
     <string name="settings_clear_cookies_label">Clear cookies</string>
-    <string name="settings_cookies_cleared_message">Cookies cleared</string>
     <string name="settings_clear_webview_data_label">Clear WebView data</string>
-    <string name="settings_webview_data_cleared_message">WebView data cleared</string>
     <string name="settings_clear_failed_message">Error occurred while clearing</string>
     <string name="settings_doh_label">DNS over HTTPS (DoH)</string>
     <string name="settings_doh_disabled_label">Disabled</string>
@@ -2658,7 +2617,6 @@
     <string name="webview_refresh_label">Refresh</string>
     <string name="webview_open_in_browser_label">Open in browser</string>
     <string name="webview_clear_cookies_label">Clear cookies</string>
-    <string name="webview_cookies_cleared_message">Cookies cleared</string>
     <string name="webview_cloudflare_title">Cloudflare check</string>
     <string name="webview_cloudflare_message">Complete the check on this page, then go back and try again.</string>
     <string name="webview_unavailable_title">WebView is required</string>
@@ -2694,7 +2652,7 @@
     <string name="settings_appearance_title">Appearance</string>
     <string name="settings_appearance_summary">Theme, date format</string>
     <string name="settings_library_title">Library</string>
-    <string name="settings_library_summary">Display, destination shelf, sorting</string>
+    <string name="settings_library_summary">Display, destination category, sorting</string>
     <string name="settings_reader_title">Reader</string>
     <string name="settings_reader_summary">Background, font, layout, discussions</string>
     <string name="settings_downloads_summary">Wi-Fi, removal, automatic downloads</string>
@@ -2722,8 +2680,8 @@
     <string name="settings_message_preview_label">Show message preview</string>
     <string name="settings_library_display_title">Display</string>
     <string name="settings_library_display_mode_label">Display mode</string>
-    <string name="settings_shelves_title">Shelves</string>
-    <string name="settings_shelf_sort_summary">Keep sorting settings separate for each shelf</string>
+    <string name="settings_shelves_title">Categories</string>
+    <string name="settings_shelf_sort_summary">Keep sorting settings separate for each category</string>
     <string name="settings_library_update_title">Global update</string>
     <string name="settings_library_update_interval_label">Automatic updates</string>
     <string name="settings_library_update_off_label">Off</string>
@@ -2736,14 +2694,14 @@
     <string name="settings_library_update_wifi_label">Only on Wi-Fi</string>
     <string name="settings_library_update_unmetered_label">Only on unmetered network</string>
     <string name="settings_library_update_charging_label">When charging</string>
-    <string name="settings_library_update_shelves_label">Shelves</string>
-    <!-- %1$s: the names of the shelves the update includes. -->
+    <string name="settings_library_update_shelves_label">Categories</string>
+    <!-- %1$s: the names of the categories the update includes. -->
     <string name="settings_library_update_include_summary">Include: %1$s</string>
-    <!-- %1$s: the names of the shelves the update excludes. -->
+    <!-- %1$s: the names of the categories the update excludes. -->
     <string name="settings_library_update_exclude_summary">Exclude: %1$s</string>
     <string name="settings_library_update_all_shelves_label">All</string>
     <string name="settings_library_update_no_shelf_label">None</string>
-    <string name="settings_library_update_shelves_details">Novels on excluded shelves will not be updated even if they are also on included shelves.</string>
+    <string name="settings_library_update_shelves_details">Novels in excluded categories will not be updated even if they are also in included categories.</string>
     <string name="settings_library_update_metadata_label">Automatically refresh metadata</string>
     <string name="settings_library_update_metadata_summary">Check for new cover and details when updating library</string>
     <string name="settings_library_update_smart_label">Smart update</string>
@@ -2759,7 +2717,7 @@
     <string name="settings_profile_visibility_label">Profile visibility</string>
     <string name="settings_profile_visibility_summary">Comments, statistics, shared library</string>
     <string name="settings_members_title">Members</string>
-    <string name="settings_shared_shelves_title">Shared shelves</string>
+    <string name="settings_shared_shelves_title">Shared categories</string>
     <string name="settings_storage_internal_label">Internal storage</string>
     <!-- Storage values. %1$s: available size; %2$s: total size. -->
     <string name="settings_storage_available_total_message">Available: %1$s / Total: %2$s</string>
@@ -2779,9 +2737,9 @@
     <string name="settings_remove_after_read_fourth_label">Fourth to last read chapter</string>
     <string name="settings_remove_after_read_fifth_label">Fifth to last read chapter</string>
     <string name="settings_remove_bookmarked_label">Allow deleting bookmarked chapters</string>
-    <string name="settings_remove_excluded_shelves_label">Excluded shelves</string>
+    <string name="settings_remove_excluded_shelves_label">Excluded categories</string>
     <string name="settings_download_new_unread_only_label">Only download unread chapters</string>
-    <string name="settings_download_new_shelves_details">Novels on excluded shelves will not be downloaded even if they are also on included shelves.</string>
+    <string name="settings_download_new_shelves_details">Novels in excluded categories will not be downloaded even if they are also in included categories.</string>
     <string name="settings_download_ahead_title">Download ahead</string>
     <string name="settings_download_ahead_label">Auto download while reading</string>
     <string name="settings_download_ahead_disabled_label">Disabled</string>
@@ -2791,11 +2749,6 @@
     <string name="settings_chapter_cache_used_message">Used: %1$s</string>
     <string name="settings_chapter_cache_auto_clear_label">Clear chapter cache on app launch</string>
     <!-- After the chapter cache was cleared. %1$d: the files deleted. -->
-    <plurals name="settings_chapter_cache_cleared_message">
-        <item quantity="one">Cache cleared, %1$d file deleted</item>
-        <item quantity="other">Cache cleared, %1$d files deleted</item>
-    </plurals>
-    <string name="settings_downloads_deleted_message">Downloads deleted</string>
     <!-- Number of downloaded chapters, under the storage gauge. %1$d: the chapters. -->
     <plurals name="settings_downloaded_chapters_count">
         <item quantity="one">%1$d chapter downloaded</item>
@@ -2804,7 +2757,6 @@
 
     <!-- updates -->
 
-    <string name="updates_refresh_label">Refresh library</string>
     <string name="updates_empty">No recent updates</string>
     <!-- State of an update chapter saved as a bookmark. -->
     <string name="updates_bookmarked_state">Bookmarked</string>
@@ -2861,8 +2813,8 @@
     <string name="error_api_image_unreadable">Unreadable image (JPG or PNG).</string>
     <string name="error_api_image_too_large">Image too large.</string>
     <string name="error_api_stale_selection">The selection has changed. Refresh it.</string>
-    <string name="error_api_category_not_empty">The contents of the shelf have changed.</string>
-    <string name="error_api_category_selection_required">Choose the shelves.</string>
+    <string name="error_api_category_not_empty">The contents of the category have changed.</string>
+    <string name="error_api_category_selection_required">Choose the categories.</string>
     <string name="error_api_invalid_selection">The selection is invalid.</string>
     <string name="error_api_request_invalid">Invalid request.</string>
     <string name="error_api_authentication_required">Sign in to continue.</string>
@@ -3058,7 +3010,7 @@
         <item quantity="other">Choose up to %1$d novels.</item>
     </plurals>
     <string name="error_api_unknown_accent">Unknown color.</string>
-    <string name="error_api_shelves_not_distinct">Choose distinct shelves from your library.</string>
+    <string name="error_api_shelves_not_distinct">Choose distinct categories from your library.</string>
     <string name="error_api_novels_not_distinct">Choose distinct novels.</string>
     <string name="error_api_novel_unavailable">This novel is unavailable.</string>
     <string name="error_api_invalid_comment_cursor">The comment cursor is invalid.</string>
@@ -3180,7 +3132,6 @@
     <string name="clear_database_keep_read_label">Keep the novels with read chapters</string>
     <string name="clear_database_confirm_title">Delete these novels?</string>
     <string name="clear_database_confirm_message">The novels of the chosen sources that are not in your library are deleted from this phone, with their chapters and their history.</string>
-    <string name="clear_database_done_message">Database cleared</string>
     <string name="clear_database_empty_title">Nothing to clear</string>
     <string name="clear_database_empty_message">Every novel on this phone is in your library.</string>
     <!-- %1$d is the number of novels. -->
