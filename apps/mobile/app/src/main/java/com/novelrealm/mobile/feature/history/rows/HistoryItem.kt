@@ -22,10 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,25 +31,22 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.history.HistoryWithRelations
 import com.novelrealm.mobile.core.data.novel.fetchable
+import com.novelrealm.mobile.core.designsystem.button.NrIconButton
+import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrNovelGeometry
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.spacing.padding
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.novel.COVER_RATIO_BOOK
 import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelCover
 import java.math.BigDecimal
-
-private val HistoryItemHeight = 96.dp
-
-/** A tap on a row of History. */
-sealed interface HistoryRowTap {
-    data class Resume(val history: HistoryWithRelations) : HistoryRowTap
-    data class Cover(val novelId: Long) : HistoryRowTap
-    data class Delete(val history: HistoryWithRelations) : HistoryRowTap
-    data class Favorite(val novelId: Long) : HistoryRowTap
-}
 
 /**
  * A reading as Mihon's HistoryItem: the cover, which opens the novel, the title and the chapter with the time it was
@@ -63,13 +57,13 @@ internal fun HistoryItem(history: HistoryWithRelations, readAt: String, onTap: (
     modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.history_resume_description)) {
         onTap(HistoryRowTap.Resume(history))
-    }.height(HistoryItemHeight).padding(horizontal = MaterialTheme.padding.medium,
+    }.height(NrNovelGeometry.historyRow).padding(horizontal = MaterialTheme.padding.medium,
         vertical = MaterialTheme.padding.small), verticalAlignment = Alignment.CenterVertically) {
-        val frame = CoverFrame(COVER_RATIO_BOOK, MaterialTheme.shapes.extraSmall, fallbackTitle = history.title,
+        val frame = CoverFrame(COVER_RATIO_BOOK, NrShape.tiny, fallbackTitle = history.title,
             artworkKey = history.novelId.toString())
 
         NovelCover(history.coverData.fetchable(), stringResource(R.string.history_cover_description, history.title),
-            Modifier.fillMaxHeight().clip(MaterialTheme.shapes.extraSmall).clickable(role = Role.Button,
+            Modifier.fillMaxHeight().clip(NrShape.tiny).clickable(role = Role.Button,
                 onClickLabel = stringResource(R.string.common_open_novel)) {
                 onTap(HistoryRowTap.Cover(history.novelId))
             }, frame)
@@ -77,22 +71,20 @@ internal fun HistoryItem(history: HistoryWithRelations, readAt: String, onTap: (
         Column(Modifier.weight(1f).padding(start = MaterialTheme.padding.medium, end = MaterialTheme.padding.small)) {
             val style = MaterialTheme.typography.bodyMedium
 
-            Text(history.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                style = style)
-            Text(historySubtitle(history.chapterNumber, readAt), Modifier.padding(top = 4.dp), style = style)
+            NrText(NrTextRole.Inherit, history.title,
+                options = NrTextOptions(fontWeight = FontWeight.SemiBold, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis, style = style))
+            NrText(NrTextRole.Inherit, historySubtitle(history.chapterNumber, readAt),
+                Modifier.padding(top = NrSpace.xs), NrTextOptions(style = style))
         }
 
         if (!history.coverData.isNovelFavorite) {
-            IconButton(onClick = { onTap(HistoryRowTap.Favorite(history.novelId)) }) {
-                Icon(Icons.Rounded.Favorite, stringResource(R.string.history_add_to_library_description),
-                    tint = MaterialTheme.colorScheme.onSurface)
-            }
+            NrIconButton(NrIconButtonSpec(stringResource(R.string.history_add_to_library_description),
+                Icons.Rounded.Favorite), { onTap(HistoryRowTap.Favorite(history.novelId)) })
         }
 
-        IconButton(onClick = { onTap(HistoryRowTap.Delete(history)) }) {
-            Icon(Icons.Rounded.DeleteOutline, stringResource(R.string.common_delete),
-                tint = MaterialTheme.colorScheme.onSurface)
-        }
+        NrIconButton(NrIconButtonSpec(stringResource(R.string.common_delete), Icons.Rounded.DeleteOutline),
+            { onTap(HistoryRowTap.Delete(history)) })
     }
 }
 

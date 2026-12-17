@@ -34,7 +34,6 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -157,15 +156,18 @@ class HistoryViewModelTest {
     fun aFailedReadIsShownAndTheNextSearchReadsAgain() = runTest {
         lateinit var create: String
         val shelf = shelf { create = dropHistoryView() }
-        val failed = shelf.viewModel.uiState.first { it.loadFailed }
+        val failed = shelf.viewModel.uiState.first { it.list != null && it.notices.isNotEmpty() }
+        val notice = failed.notices.single()
 
-        assertNull(failed.list)
+        assertTrue(failed.list.orEmpty().isEmpty())
+        assertEquals(UiText.Resource(R.string.history_load_failed_message), notice.message)
+        shelf.viewModel.onAction(HistoryAction.NoticeShown(notice.id))
 
         shelf.fixture.driver.execute(null, create, 0)
         shelf.viewModel.onAction(HistoryAction.Search("river"))
 
         assertEquals(listOf("A River"), shelf.viewModel.readings { it.size == 1 }.map { it.title })
-        assertFalse(shelf.viewModel.uiState.value.loadFailed)
+        assertTrue(shelf.viewModel.uiState.value.notices.isEmpty())
     }
 
     @Test
@@ -208,6 +210,7 @@ class HistoryViewModelTest {
         shelf.viewModel.onAction(HistoryAction.Remove(river, everything = true))
 
         assertEquals(emptyList<HistoryWithRelations>(), shelf.viewModel.readings { it.isEmpty() })
+        assertTrue(shelf.viewModel.uiState.value.notices.isEmpty())
     }
 
     @Test
@@ -221,7 +224,24 @@ class HistoryViewModelTest {
         val cleared = shelf.viewModel.uiState.first { it.list?.isEmpty() == true && it.notices.isNotEmpty() }
 
         assertEquals(UiText.Resource(R.string.history_cleared_message), cleared.notices.single().message)
+        assertNull(cleared.notices.single().actionLabel)
         assertNull(cleared.dialog)
+    }
+
+    @Test
+    fun resumingAnEmptyHistoryReplacesTheClearConfirmation() = runTest {
+        val model = shelf().viewModel
+        model.readings { it.size == 2 }
+        model.onAction(HistoryAction.RemoveAll)
+
+        val cleared = model.uiState.first { it.list?.isEmpty() == true && it.notices.isNotEmpty() }.notices.single()
+        model.onAction(HistoryAction.ResumeLast)
+
+        val latest = model.uiState.first { state -> state.notices.any { it.id != cleared.id } }
+        model.onAction(HistoryAction.NoticeShown(cleared.id))
+
+        assertEquals(UiText.Resource(R.string.history_no_next_chapter_message), latest.notices.single().message)
+        assertEquals(latest.notices, model.uiState.value.notices)
     }
 
     @Test

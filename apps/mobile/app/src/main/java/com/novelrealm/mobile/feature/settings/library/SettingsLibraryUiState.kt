@@ -3,6 +3,7 @@ package com.novelrealm.mobile.feature.settings.library
 import androidx.compose.runtime.Immutable
 import com.novelrealm.mobile.core.data.category.Category
 import com.novelrealm.mobile.core.preference.library.LibraryDisplayMode
+import com.novelrealm.mobile.core.preference.library.LibraryPreferences.ChapterSwipe
 
 /** The category a novel entering the library joins: the dialog's choice while [ask], else [defaultCategory]. */
 @Immutable
@@ -24,12 +25,19 @@ data class LibraryUpdateChoice(
 )
 
 @Immutable
+data class ChapterSwipeChoices(
+    val toStart: ChapterSwipe = ChapterSwipe.ToggleBookmark,
+    val toEnd: ChapterSwipe = ChapterSwipe.ToggleRead,
+)
+
+@Immutable
 data class SettingsLibraryUiState(
     val categories: List<Category> = emptyList(),
     val displayMode: LibraryDisplayMode = LibraryDisplayMode.default,
     val categoryDefault: CategoryDefault = CategoryDefault(),
     val categorizedDisplay: Boolean = false,
     val update: LibraryUpdateChoice = LibraryUpdateChoice(),
+    val swipes: ChapterSwipeChoices = ChapterSwipeChoices(),
 )
 
 sealed interface SettingsLibraryAction {
@@ -39,6 +47,10 @@ sealed interface SettingsLibraryAction {
     data class SetDefaultCategory(val choice: String) : SettingsLibraryAction
 
     data class SetCategorizedDisplay(val enabled: Boolean) : SettingsLibraryAction
+
+    data class SetSwipeToStart(val swipe: ChapterSwipe) : SettingsLibraryAction
+
+    data class SetSwipeToEnd(val swipe: ChapterSwipe) : SettingsLibraryAction
 
     data class SetUpdateInterval(val hours: Int) : SettingsLibraryAction
 

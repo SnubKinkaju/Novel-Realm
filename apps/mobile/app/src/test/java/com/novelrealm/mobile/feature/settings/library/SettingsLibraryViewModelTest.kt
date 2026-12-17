@@ -4,6 +4,7 @@ import com.novelrealm.mobile.core.data.category.NewCategory
 import com.novelrealm.mobile.core.data.library.LibraryTestbed
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences
+import com.novelrealm.mobile.core.preference.library.LibraryPreferences.ChapterSwipe
 import com.novelrealm.mobile.core.preference.library.LibrarySort
 import com.novelrealm.mobile.feature.library.pipeline.sort
 import com.novelrealm.mobile.testing.MainDispatcherRule
@@ -74,6 +75,23 @@ class SettingsLibraryViewModelTest {
         assertEquals(setOf("1") to setOf("0"), preferences.updateCategories.get() to
             preferences.updateCategoriesExclude.get())
         assertTrue(viewModel.uiState.value.update.refreshMetadata)
+    }
+
+    @Test
+    fun eachSwipeKeepsItsOwnChoice() = runTest {
+        val (testbed, viewModel) = shown()
+        val preferences = testbed.libraryPreferences
+
+        assertEquals(ChapterSwipeChoices(ChapterSwipe.ToggleBookmark, ChapterSwipe.ToggleRead),
+            viewModel.uiState.value.swipes)
+
+        viewModel.onAction(SettingsLibraryAction.SetSwipeToStart(ChapterSwipe.Download))
+        viewModel.onAction(SettingsLibraryAction.SetSwipeToEnd(ChapterSwipe.Disabled))
+        runCurrent()
+
+        assertEquals(ChapterSwipe.Download, preferences.swipeToStartAction.get())
+        assertEquals(ChapterSwipe.Disabled, preferences.swipeToEndAction.get())
+        assertEquals(ChapterSwipeChoices(ChapterSwipe.Download, ChapterSwipe.Disabled), viewModel.uiState.value.swipes)
     }
 
     @Test
