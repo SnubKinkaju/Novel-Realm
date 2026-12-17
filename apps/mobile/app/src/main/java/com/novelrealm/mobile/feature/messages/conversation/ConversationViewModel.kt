@@ -15,13 +15,11 @@ import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
 import com.novelrealm.mobile.core.data.messages.MessageRepository
 import com.novelrealm.mobile.core.data.messages.MessagingLiveRepository
-import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
 import com.novelrealm.mobile.di.appContainer
-import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.messages.chrome.wording
 import com.novelrealm.mobile.feature.messages.draft.ConversationOutbox
 import com.novelrealm.mobile.feature.messages.thread.ConversationAddress
@@ -103,7 +101,7 @@ internal class ConversationViewModel(
             is ConversationAction.Mention, ConversationAction.CancelContext -> outbox.compose(action)
             is ConversationAction.Mute -> preferences(PreferencesRequest(muted = action.value))
             is ConversationAction.Pin -> preferences(PreferencesRequest(pinned = action.value))
-            is ConversationAction.Archive -> archive(action.value)
+            is ConversationAction.Archive -> preferences(PreferencesRequest(archived = action.value))
             ConversationAction.ClearAttachment -> outbox.clearAttachment()
             else -> viewModelScope.launch {
                 commands.run(action)
@@ -113,19 +111,12 @@ internal class ConversationViewModel(
         }
     }
 
-    /** A plain snackbar ends here, its « Annuler » replaying its undo; a removal's goes to the commands. */
+    /** Only the deferred removals still offer an undo action. */
     private fun resolveNotice(action: ConversationAction.ResolveNotice) {
         val notice = state.value.notices.firstOrNull { it.id == action.id }
 
-        if (notice == null) {
-            viewModelScope.launch { commands.run(action) }
-
-            return
-        }
-
-        state.update { it.copy(notices = it.notices - notice) }
-
-        if (action.result == NrNoticeResult.Performed) notice.undo?.let(::onAction)
+        if (notice == null) viewModelScope.launch { commands.run(action) }
+        else state.update { it.copy(notices = it.notices - notice) }
     }
 
     private fun start() {
@@ -178,7 +169,7 @@ internal class ConversationViewModel(
     private fun decide(accept: Boolean) {
         val id = state.value.chat?.id ?: return
 
-        if (!accept) state.update { it.copy(exit = ConversationExit(refuse = true)) }
+        if (!accept) state.update { it.copy(exit = ConversationExit.Refuse) }
 
         if (!accept || state.value.busy) return
 
@@ -196,25 +187,15 @@ internal class ConversationViewModel(
         }
     }
 
-    private fun preferences(change: PreferencesRequest, done: () -> Unit = {}) {
+    private fun preferences(change: PreferencesRequest) {
         val id = state.value.chat?.id ?: return
 
         viewModelScope.launch {
             when (val result = conversations.update(id, change)) {
-                is ApiResult.Success -> {
-                    state.update { it.copy(chat = result.data) }
-                    done()
-                }
+                is ApiResult.Success -> state.update { it.copy(chat = result.data) }
                 is ApiResult.Error -> notify(result.wording())
             }
         }
-    }
-
-    private fun archive(value: Boolean) = preferences(PreferencesRequest(archived = value)) {
-        val message = if (value) R.string.messages_conversation_archive_message
-        else R.string.messages_conversation_unarchive_message
-        state.update { it.copy(notices = it.notices + ConversationNotice(UiText.Resource(message),
-            ConversationAction.Archive(!value))) }
     }
 
     private fun notify(message: UiText) = state.update { it.copy(notices = it.notices + ConversationNotice(message)) }

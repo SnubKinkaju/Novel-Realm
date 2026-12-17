@@ -9,7 +9,6 @@ import com.novelrealm.client.model.MemberProfileResponse
 import com.novelrealm.client.model.MessagingReach
 import com.novelrealm.client.model.QuoteAnchorResponse
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
-import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
@@ -21,16 +20,13 @@ import java.util.UUID
 /** A message leaving the timeline: hidden for the viewer, or withdrawn for both. */
 internal data class MessageRemoval(val messageId: Long, val everyone: Boolean)
 
-/** A snackbar of the conversation, with the action its button takes back when there is one. */
-internal data class ConversationNotice(val message: UiText, val undo: ConversationAction? = null,
-    val actionLabel: UiText? = UiText.Resource(R.string.common_undo).takeIf { undo != null },
-    val id: String = UUID.randomUUID().toString()) {
-    val notice get() = NrNotice(id, message, actionLabel)
+/** Pending removals carry their own undo control, separate from ordinary notices. */
+internal data class ConversationNotice(val message: UiText, val id: String = UUID.randomUUID().toString()) {
+    val notice get() = NrNotice(id, message)
 }
 
-/** Where the conversation sends the reader away: back to the list, with a note for it when there is one. */
-internal data class ConversationExit(val note: UiText? = null, val delete: Boolean = false,
-    val refuse: Boolean = false)
+/** Only deletion and refusal leave a pending operation for the mailbox to undo. */
+internal enum class ConversationExit { Delete, Refuse, Blocked }
 
 internal data class ConversationUiState(
     val chat: DirectConversationResponse? = null,
@@ -95,7 +91,7 @@ internal fun ConversationUiState.settled(action: ConversationAction): Conversati
     ConversationAction.AnchorOpened -> copy(anchor = null)
     ConversationAction.FieldFocused -> copy(focusField = false)
     ConversationAction.Jumped -> copy(jumpTo = null)
-    ConversationAction.DeleteConversation -> copy(exit = ConversationExit(delete = true))
+    ConversationAction.DeleteConversation -> copy(exit = ConversationExit.Delete)
     is ConversationAction.RevealTime -> copy(revealedTime = action.id.takeUnless { it == revealedTime })
     else -> this
 }

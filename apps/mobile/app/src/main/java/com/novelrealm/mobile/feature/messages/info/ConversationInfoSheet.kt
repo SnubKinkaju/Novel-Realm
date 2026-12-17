@@ -17,24 +17,28 @@ import androidx.compose.material.icons.outlined.OutlinedFlag
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Unarchive
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import com.novelrealm.client.model.ConversationStatus
 import com.novelrealm.client.model.DirectConversationResponse
+import com.novelrealm.mobile.core.designsystem.choice.NrChoiceRow
+import com.novelrealm.mobile.core.designsystem.choice.NrSwitchRow
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.row.NrListRow
 import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheet
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheetSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
 import com.novelrealm.mobile.feature.messages.conversation.ConversationUiState
@@ -129,18 +133,17 @@ private fun PeerRow(chat: DirectConversationResponse, open: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(NrSpace.md), verticalAlignment = Alignment.CenterVertically) {
         UserAvatar(chat.member.avatar(), NrSize.touch)
         Column {
-            Text(chat.member.pseudo, color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.titleSmall)
-            Text(profileLabel, color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.bodyMedium)
+            NrText(NrTextRole.Item, chat.member.pseudo,
+                options = NrTextOptions(color = MaterialTheme.colorScheme.onSurface))
+            NrText(NrTextRole.Secondary, profileLabel,
+                options = NrTextOptions(color = MaterialTheme.colorScheme.primary))
         }
     }
 }
 
 @Composable
 private fun ToggleRow(title: String, icon: ImageVector, checked: Boolean, change: (Boolean) -> Unit) {
-    NrListRow(NrRowSpec(title, onClick = { change(!checked) }), leading = { RowIcon(icon, false) },
-        trailing = { Switch(checked, null) })
+    NrSwitchRow(NrChoiceRow(title, leading = { RowIcon(icon, false) }), checked, change)
 }
 
 @Composable
@@ -152,5 +155,6 @@ private fun InfoRow(title: String, icon: ImageVector, onClick: () -> Unit, destr
 private fun RowIcon(icon: ImageVector, destructive: Boolean) {
     val colors = MaterialTheme.colorScheme
 
-    Icon(icon, null, Modifier.size(NrSize.iconAction), if (destructive) colors.error else colors.onSurfaceVariant)
+    NrIcon(NrIconSpec(icon, null), Modifier.size(NrSize.iconAction),
+        tint = if (destructive) colors.error else colors.onSurfaceVariant)
 }

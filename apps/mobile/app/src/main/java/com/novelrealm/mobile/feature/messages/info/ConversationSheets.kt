@@ -76,18 +76,19 @@ internal fun rememberOverlayState(): OverlayState {
     return remember { OverlayState({ key }, { key = it }) }
 }
 
-/** Copies a message's text, with the confirming haptic and the snackbar « Message copié ». */
+/** The clipboard handles visible feedback. Keep the confirming tick after the write succeeds. */
 @Composable
-internal fun rememberCopy(send: (ConversationAction) -> Unit): (String) -> Unit {
+internal fun rememberCopy(): (String) -> Unit {
     val clipboard = LocalClipboard.current
     val label = stringResource(com.novelrealm.mobile.R.string.messages_compose_message_hint)
     val scope = rememberCoroutineScope()
     val haptics = rememberNrHaptics()
 
     return { text ->
-        scope.launch { clipboard.setClipEntry(ClipData.newPlainText(label, text).toClipEntry()) }
-        haptics.confirm()
-        send(ConversationAction.Copied(text))
+        scope.launch {
+            clipboard.setClipEntry(ClipData.newPlainText(label, text).toClipEntry())
+            haptics.confirm()
+        }
     }
 }
 

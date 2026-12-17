@@ -11,7 +11,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +24,9 @@ import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import com.novelrealm.mobile.feature.messages.preview.avatar
 
@@ -42,15 +44,14 @@ internal fun ConversationHeader(chat: DirectConversationResponse, typing: Boolea
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
             UserAvatar(peer.avatar(), NrSize.iconState)
             Column {
-                Text(peer.pseudo, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleSmall)
+                NrText(NrTextRole.Item, peer.pseudo,
+                    options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis))
 
                 when {
-                    typing -> Text(stringResource(R.string.messages_conversation_typing_state), color = colors.primary,
-                        style = MaterialTheme.typography.labelMedium)
-                    chat.muted -> Text(stringResource(R.string.messages_conversation_muted_state),
-                        color = colors.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelMedium)
+                    typing -> NrText(NrTextRole.Meta, stringResource(R.string.messages_conversation_typing_state),
+                        options = NrTextOptions(color = colors.primary))
+                    chat.muted -> NrText(NrTextRole.Meta, stringResource(R.string.messages_conversation_muted_state),
+                        options = NrTextOptions(color = colors.onSurfaceVariant))
                 }
             }
         }

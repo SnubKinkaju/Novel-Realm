@@ -87,17 +87,20 @@ internal fun ConversationScreen(navigation: ConversationNavigation, modifier: Mo
     }
 }
 
-/** Hands the list what the conversation leaves to it: a deletion or a refusal with its undo, or a note. */
+/** Deletions and refusals wait for the mailbox undo period. A confirmed block has already taken effect. */
 private fun leave(exit: ConversationExit, state: ConversationUiState, session: MessageSessionViewModel,
     back: () -> Unit) {
-    val id = state.chat?.id
+    val pending = state.chat?.let { exit.pendingRemoval(it.id) }
 
-    if (id != null && (exit.delete || exit.refuse)) {
-        session.onAction(MessageSessionAction.Remove(ConversationRemoval(id, refuse = exit.refuse)))
-    }
+    pending?.let { session.onAction(MessageSessionAction.Remove(it)) }
 
-    exit.note?.let { session.onAction(MessageSessionAction.Note(it)) }
     back()
+}
+
+internal fun ConversationExit.pendingRemoval(id: Long): ConversationRemoval? = when (this) {
+    ConversationExit.Delete -> ConversationRemoval(id, refuse = false)
+    ConversationExit.Refuse -> ConversationRemoval(id, refuse = true)
+    ConversationExit.Blocked -> null
 }
 
 @Composable
@@ -105,7 +108,7 @@ private fun ConversationContent(state: ConversationUiState, nav: ConversationNav
     send: (ConversationAction) -> Unit, palette: ReactionPalette) {
     val overlay = rememberOverlayState()
     val focus = remember { FocusRequester() }
-    val copy = rememberCopy(send)
+    val copy = rememberCopy()
     val hearts = GifFavoriteHearts(state.gifFavorites) { send(ConversationAction.ToggleGifFavorite(it)) }
     val events = BubbleEvents(send, nav, palette, { overlay.open(ConversationOverlay.Emoji(it.id)) },
         { overlay.open(ConversationOverlay.Reactors(it.id)) }, copy, hearts)

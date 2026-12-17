@@ -31,11 +31,9 @@ internal class ConversationCommands(private val updates: ConversationUpdates,
         val chat = updates.snapshot().chat ?: return
 
         when (action) {
-            ConversationAction.Block -> block(chat.member.id, chat.member.pseudo)
+            ConversationAction.Block -> block(chat.member.id)
             is ConversationAction.Remove -> defer(chat.id, MessageRemoval(action.id, action.everyone))
             is ConversationAction.React -> react(action)
-            is ConversationAction.Copied -> updates.notify(ConversationNotice(
-                UiText.Resource(R.string.messages_thread_copied_message)))
             is ConversationAction.OpenReport -> updates.submit { it.copy(reportStep = ReportStep(action.messageId)) }
             ConversationAction.DismissReport -> updates.submit { it.copy(reportStep = null) }
             is ConversationAction.Report -> report(chat.id, action.reason)
@@ -63,11 +61,10 @@ internal class ConversationCommands(private val updates: ConversationUpdates,
         }
     }
 
-    private suspend fun block(memberId: Long, pseudo: String) {
+    private suspend fun block(memberId: Long) {
         updates.submit { it.copy(blocking = true) }
         complete(directory.block(memberId)) {
-            updates.submit { state -> state.copy(exit = ConversationExit(note = UiText.Resource(
-                R.string.messages_thread_member_blocked_message, listOf(pseudo)))) }
+            updates.submit { state -> state.copy(exit = ConversationExit.Blocked) }
         }
 
         updates.submit { it.copy(blocking = false) }
