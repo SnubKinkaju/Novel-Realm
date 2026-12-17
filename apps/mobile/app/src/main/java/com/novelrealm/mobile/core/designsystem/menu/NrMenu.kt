@@ -9,11 +9,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -38,7 +41,6 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Popup
@@ -77,7 +79,7 @@ fun NrAppearance.NrMenu(menu: NrMenuSpec, onDismissRequest: () -> Unit, modifier
     Box(modifier) {
         Box(Modifier.focusRequester(focus)) { anchor() }
 
-        if (menu.expanded) this@NrMenu.MenuWindow(menu, onDismissRequest)
+        this@NrMenu.MenuWindow(menu, onDismissRequest)
     }
 }
 
@@ -86,8 +88,16 @@ private fun NrAppearance.MenuWindow(menu: NrMenuSpec, close: () -> Unit) {
     val appearance = this
 
     val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    val density = LocalDensity.current
-    val large = density.fontScale >= 1.8f || height < 360.dp
+    val large = LocalDensity.current.fontScale >= MenuGeometry.LARGE_TYPE || height < MenuGeometry.compactHeight
+
+    // Keep the Material dropdown composed until its exit animation finishes.
+    if (!large && menu.preview == null) {
+        StandardMenu(menu, close)
+
+        return
+    }
+
+    if (!menu.expanded) return
 
     if (large) {
         Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -99,7 +109,7 @@ private fun NrAppearance.MenuWindow(menu: NrMenuSpec, close: () -> Unit) {
                         owner = appearance)
                 }
 
-                appearance.MenuItems(menu, close, Modifier.fillMaxWidth())
+                MenuItems(menu, close, Modifier.fillMaxWidth())
             }
         }
     } else {
@@ -108,7 +118,7 @@ private fun NrAppearance.MenuWindow(menu: NrMenuSpec, close: () -> Unit) {
 }
 
 @Composable
-private fun NrAppearance.MenuItems(menu: NrMenuSpec, close: () -> Unit, modifier: Modifier = Modifier) {
+private fun MenuItems(menu: NrMenuSpec, close: () -> Unit, modifier: Modifier = Modifier) {
     val focus = remember { FocusRequester() }
     val manager = LocalFocusManager.current
     val first = menu.actions.indexOfFirst { it.enabled }
@@ -122,7 +132,7 @@ private fun NrAppearance.MenuItems(menu: NrMenuSpec, close: () -> Unit, modifier
             Key.DirectionUp -> manager.moveFocus(FocusDirection.Previous)
             else -> false
         }
-    }.verticalScroll(rememberScrollState()).padding(vertical = NrSpace.xs)) {
+    }.verticalScroll(rememberScrollState()).padding(vertical = NrSpace.sm)) {
         menu.preview?.let {
             it()
             NrDivider()
@@ -130,13 +140,10 @@ private fun NrAppearance.MenuItems(menu: NrMenuSpec, close: () -> Unit, modifier
 
         menu.actions.forEachIndexed { index, action ->
             val initial = if (index == first) Modifier.focusRequester(focus) else Modifier
-            this@MenuItems.NrMenuRow(action, close, initial)
+            NrMenuRow(action, close, initial)
         }
     }
 }
-
-@Deprecated("Use NrMenuItemSpec", ReplaceWith("NrMenuItemSpec"))
-typealias NrMenuAction = NrMenuItemSpec
 
 @Composable
 private fun NrAppearance.AnchoredMenu(menu: NrMenuSpec, close: () -> Unit) {
@@ -148,8 +155,45 @@ private fun NrAppearance.AnchoredMenu(menu: NrMenuSpec, close: () -> Unit) {
     val position = remember(margin) { NrMenuPosition(margin) }
     Popup(position, onDismissRequest = close, properties = PopupProperties(focusable = true)) {
         appearance.NrMenuPanel {
-            appearance.MenuItems(menu, close, Modifier.widthIn(min = 192.dp, max = 288.dp)
-                .heightIn(max = (height - NrSpace.section).coerceAtLeast(0.dp)))
+            MenuItems(menu, close, Modifier
+                .widthIn(MenuGeometry.previewMinWidth, MenuGeometry.previewMaxWidth)
+                .heightIn(max = (height - NrSpace.section).coerceAtLeast(NrSpace.none)))
         }
+    }
+}
+
+/** Standard actions share a compact menu. Preview content and large type use their own layouts. */
+@Composable
+private fun StandardMenu(menu: NrMenuSpec, close: () -> Unit) {
+    val title = menu.title ?: stringResource(R.string.kit_menu_options_title)
+    val focus = remember { FocusRequester() }
+    val first = menu.actions.indexOfFirst { it.enabled }
+
+    NrDropdown(menu.expanded, close, Modifier.semantics { paneTitle = title }) {
+        SideEffect(menu.expanded, first) { if (menu.expanded && first >= 0) focus.requestFocus() }
+        menu.actions.forEachIndexed { index, item ->
+            val initial = if (index == first) Modifier.focusRequester(focus) else Modifier
+
+            NrMenuRow(item.copy(icon = null), close, initial)
+        }
+    }
+}
+
+/** A common anchor and width for toolbar, sheet and chapter menus, including menus opened from the bottom. */
+@Composable
+fun NrDropdown(open: Boolean, close: () -> Unit, modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    DropdownMenu(expanded = open, onDismissRequest = close, modifier = modifier.width(MenuGeometry.width),
+        offset = MenuGeometry.offset, content = content)
+}
+
+@Composable
+fun NrMenuButton(actions: List<NrMenuItemSpec>, modifier: Modifier = Modifier,
+    label: String = stringResource(R.string.common_more_options_description),
+    icon: ImageVector = Icons.Rounded.MoreVert) {
+    var open by remember { mutableStateOf(false) }
+
+    NrMenu(NrMenuSpec(open, actions, label), { open = false }, modifier) {
+        NrIconButton(NrIconButtonSpec(label, icon), { open = true })
     }
 }

@@ -5,28 +5,22 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -56,25 +50,25 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
-import com.novelrealm.mobile.core.designsystem.shape.NrShape
-import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
-import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Opacity
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialColors
+import com.novelrealm.mobile.core.designsystem.menu.MenuGeometry
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
+import com.novelrealm.mobile.core.designsystem.menu.NrMenuRow
+import com.novelrealm.mobile.core.designsystem.menu.previewMenuSurface
+import com.novelrealm.mobile.core.designsystem.surface.NrSurface
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 
 private const val CLOSED_SCALE = 0.8f
 private const val LIFTED_SCALE = 0.02f
 private const val TALLEST_COPY = 0.4f
-
-/** The card of actions spans two to three cells of the grid, as wide as its longest label within them. */
-private const val CARD_MIN_CELLS = 2
-private const val CARD_MAX_CELLS = 3
+private const val FOCUS_MENU_GAPS = 3
 
 /**
  * The actions a long press offers on an item, under an optional [header] such as the time a message was sent, and the
@@ -207,8 +201,13 @@ private fun FocusLayout(frame: FocusFrame, content: @Composable () -> Unit) {
         val copy = measurables[0].measure(Constraints(maxWidth = frame.bounds.width.toInt(),
             maxHeight = (window * TALLEST_COPY).toInt()))
         val bar = measurables[1].measure(loose)
-        val card = measurables[2].measure(loose)
         val above = if (bar.height > 0) bar.height + frame.gap else 0
+        val safeHeight = window - frame.top - frame.bottom
+        val card = measurables[2].measure(loose.copy(
+            maxWidth = (constraints.maxWidth - 2 * frame.edge).coerceAtLeast(0),
+            maxHeight = focusMenuHeight(safeHeight, copy.height, above, frame.gap),
+        ))
+
         val top = frame.bounds.top.toInt()
         val shift = fitShift(top - above, top + copy.height + frame.gap + card.height,
             frame.top + frame.gap, window - frame.bottom - frame.gap)
@@ -235,37 +234,20 @@ private fun sideX(frame: FocusFrame, end: Boolean, width: Int, window: Int): Int
     return wanted.coerceIn(frame.edge, (window - frame.edge - width).coerceAtLeast(frame.edge))
 }
 
+/** Leave a gap above the lifted group, one above the actions, and one above the navigation bar. */
+internal fun focusMenuHeight(safeHeight: Int, copy: Int, accessory: Int, gap: Int): Int =
+    (safeHeight - copy - accessory - gap * FOCUS_MENU_GAPS).coerceAtLeast(0)
+
 @Composable
 private fun FocusCard(spec: NrFocusMenuSpec, dismiss: () -> Unit) {
-    Surface(Modifier.widthIn(NrSize.gridMin * CARD_MIN_CELLS, NrSize.gridMin * CARD_MAX_CELLS), NrShape.large,
-        MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = NrElevation.menu) {
-        Column(Modifier.width(IntrinsicSize.Max)) {
+    NrSurface(previewMenuSurface, Modifier.widthIn(MenuGeometry.previewMinWidth, MenuGeometry.previewMaxWidth)) {
+        Column(Modifier.width(IntrinsicSize.Max).verticalScroll(rememberScrollState()).padding(vertical = NrSpace.sm)) {
             spec.header?.let {
-                Text(it, Modifier.padding(horizontal = NrSpace.lg, vertical = NrSpace.md),
-                    MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                NrText(NrTextRole.Meta, it, Modifier.padding(horizontal = NrSpace.lg, vertical = NrSpace.md),
+                    NrTextOptions(color = MaterialTheme.colorScheme.onSurfaceVariant))
             }
 
-            spec.actions.forEach { action ->
-                FocusAction(action) {
-                    dismiss()
-                    action.onClick()
-                }
-            }
+            spec.actions.forEach { action -> NrMenuRow(action, dismiss) }
         }
     }
 }
-
-@Composable
-private fun FocusAction(action: NrMenuItemSpec, pick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val ink = if (action.destructive) colors.error else colors.onSurface
-
-    Row(Modifier.fillMaxWidth().heightIn(min = NrSize.touch).clickable(enabled = action.enabled, onClick = pick)
-        .padding(horizontal = NrSpace.lg).alpha(if (action.enabled) 1f else Opacity.disabledInk),
-        verticalAlignment = Alignment.CenterVertically) {
-        action.icon?.let { Icon(it, null, Modifier.size(NrSize.iconInline), tint = ink) }
-        Spacer(Modifier.width(NrSpace.md))
-        Text(action.label, color = ink, style = MaterialTheme.typography.bodyLarge)
-    }
-}
-
