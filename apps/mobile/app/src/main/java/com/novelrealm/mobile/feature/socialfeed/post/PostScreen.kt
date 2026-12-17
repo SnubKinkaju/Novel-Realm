@@ -46,7 +46,6 @@ import com.novelrealm.mobile.core.ui.activity.ArticleEvents
 import com.novelrealm.mobile.core.ui.activity.PostSkeleton
 import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
 import com.novelrealm.mobile.feature.socialfeed.interaction.PostAction
-import com.novelrealm.mobile.feature.socialfeed.interaction.PostModeration
 import com.novelrealm.mobile.feature.socialfeed.interaction.PostUiState
 import com.novelrealm.mobile.feature.socialfeed.interaction.PostViewModel
 import com.novelrealm.mobile.feature.socialfeed.menu.PostSharing
@@ -96,7 +95,7 @@ fun PostScreen(route: PostRoute, navigation: PostNavigation, modifier: Modifier 
 
     val bar = NrTopBarSpec(stringResource(com.novelrealm.mobile.R.string.feed_post_title), navigation.back,
         actions = { PostActionsButton(page, local) })
-    val feedback = NrScreenFeedback(notices = postNotices(page, local, send, navigation))
+    val feedback = NrScreenFeedback(notices = postNotices(page, local, send))
 
     NrScreen(NrFrame.Detail(bar, bottomBar = { ReplyBarSlot(page, local, send) }), feedback, modifier) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -219,7 +218,7 @@ private fun ThreadEffects(route: PostRoute, page: PostUiState, navigation: PostN
         }
     }
 
-    MoveWhenResumed(page.removed != null && page.removed != PostModeration.Mute) { navigation.back() }
+    MoveWhenResumed(page.removed != null) { navigation.back() }
 }
 
 /** A post that could not load or a write that failed: the reason, and « Réessayer » when it can be. */

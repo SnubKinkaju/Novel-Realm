@@ -17,9 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -31,6 +28,8 @@ import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.client.model.SocialReplyResponse
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.row.NrListRow
 import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -38,10 +37,11 @@ import com.novelrealm.mobile.core.designsystem.sheet.NrSheet
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheetSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
-import com.novelrealm.mobile.core.designsystem.theme.post
-import com.novelrealm.mobile.core.designsystem.theme.postName
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import com.novelrealm.mobile.core.ui.date.compactTimeLabel
@@ -57,7 +57,6 @@ import kotlinx.coroutines.launch
 internal fun ReplyRow(reply: SocialReplyResponse, member: (Long) -> Unit, menu: () -> Unit) {
     val author = reply.author
     val colors = materialAppearance().colors
-    val type = MaterialTheme.typography
     val profile = Modifier.clickable(
         onClickLabel = stringResource(com.novelrealm.mobile.R.string.feed_view_profile_description),
     ) { member(author.id) }
@@ -73,14 +72,16 @@ internal fun ReplyRow(reply: SocialReplyResponse, member: (Long) -> Unit, menu: 
             Modifier.clip(NrShape.circle).then(profile))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(author.pseudo, Modifier.weight(1f, fill = false).clip(NrShape.small).then(profile), colors.ink,
-                    style = type.postName, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(" · " + compactTimeLabel(reply.publishedAt, rememberDatePatterns()).resolve(),
-                    color = colors.inkMuted, style = type.post,
-                    maxLines = 1)
+                NrText(NrTextRole.PostName, author.pseudo,
+                    Modifier.weight(1f, fill = false).clip(NrShape.small).then(profile),
+                    NrTextOptions(color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis))
+                NrText(NrTextRole.Post,
+                    " · " + compactTimeLabel(reply.publishedAt, rememberDatePatterns()).resolve(),
+                    options = NrTextOptions(color = colors.inkMuted, maxLines = 1))
             }
 
-            Text(reply.body, Modifier.padding(top = NrSpace.hair), colors.ink, style = type.post)
+            NrText(NrTextRole.Post, reply.body, Modifier.padding(top = NrSpace.hair),
+                NrTextOptions(color = colors.ink))
         }
     }
 }
@@ -127,5 +128,5 @@ internal fun ReplyMenu(reply: SocialReplyResponse, onDismiss: () -> Unit, events
 
 @Composable
 private fun MenuIcon(icon: ImageVector) {
-    Icon(icon, null, Modifier.size(NrSize.iconAction))
+    NrIcon(NrIconSpec(icon, null), Modifier.size(NrSize.iconAction))
 }

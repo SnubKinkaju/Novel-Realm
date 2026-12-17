@@ -95,11 +95,8 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
             is PostAction.Moderate -> action.applyResult(moderate(action, retry)) {
                 copy(removed = action.command)
             }
-            is PostAction.Unmute -> action.applyResult(setMuted(action.author, false, retry)) {
-                copy(removed = null)
-            }
             is PostAction.ReportReply -> action.applyResult(
-                posts.reportPost(action.postId, action.reason, action.reply.id)) { reported(action.reply) }
+                posts.reportPost(action.postId, action.reason, action.reply.id)) { removing(action.reply) }
             is PostAction.Publish -> action.applyResult(posts.publishPost(action.key, action.request)) {
                 copy(published = it.id)
             }
@@ -141,7 +138,7 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
         val author = action.post.author.id
 
         return when (action.command) {
-            PostModeration.Mute -> setMuted(author, true, retry)
+            PostModeration.Mute -> mute(author, retry)
             PostModeration.Block -> relationships.change(author, MemberCommand.Block)
             PostModeration.Report -> posts.reportPost(action.post.id, action.reason ?: ReportReason.OTHER)
             PostModeration.Hide -> posts.hidePost(action.post.id, true)
@@ -149,14 +146,13 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
         }
     }
 
-    private suspend fun setMuted(author: Long, muted: Boolean, retry: Boolean): ApiResult<*> {
-        val command = if (muted) MemberCommand.Mute else MemberCommand.Unmute
-
-        if (!retry) return relationships.change(author, command)
+    private suspend fun mute(author: Long, retry: Boolean): ApiResult<*> {
+        if (!retry) return relationships.change(author, MemberCommand.Mute)
 
         return when (val profile = members.profile(author)) {
             is ApiResult.Error -> profile
-            is ApiResult.Success -> if (profile.data.muted == muted) profile else relationships.change(author, command)
+            is ApiResult.Success ->
+                if (profile.data.muted) profile else relationships.change(author, MemberCommand.Mute)
         }
     }
 

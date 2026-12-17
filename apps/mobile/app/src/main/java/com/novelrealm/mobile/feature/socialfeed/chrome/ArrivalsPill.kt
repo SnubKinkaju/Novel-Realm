@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowUpward
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,11 +25,17 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.novelrealm.client.model.SocialActorResponse
+import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.surface.NrSurface
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceRole
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Curve
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
@@ -68,14 +72,14 @@ private fun PillBody(arrivals: Arrivals) {
         arrivals.count)
     val faces = arrivals.authors.distinctBy { it.id }.take(MAX_FACES)
 
-    Surface({
-        haptics.tick()
-        arrivals.onClick()
-    }, Modifier.height(NrSize.iconState).semantics { contentDescription = label }, shape = NrShape.pill,
-        color = colors.accentFill, contentColor = colors.onAccentFill, shadowElevation = NrSpace.xs) {
+    NrSurface(NrSurfaceSpec(NrSurfaceRole.Accent, NrShape.pill, NrElevation.bar),
+        Modifier.height(NrSize.iconState).semantics { contentDescription = label }, onClick = {
+            haptics.tick()
+            arrivals.onClick()
+        }) {
         Row(Modifier.padding(horizontal = NrSpace.md), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(NrSpace.xs)) {
-            Icon(Icons.Outlined.ArrowUpward, null, Modifier.size(NrSize.iconMeta))
+            NrIcon(NrIconSpec(Icons.Outlined.ArrowUpward, null), Modifier.size(NrSize.iconMeta))
             Box {
                 faces.forEachIndexed { index, face ->
                     UserAvatar(AvatarIdentity(face.id, face.pseudo, face.avatarUrl), NrSize.iconInline,

@@ -24,7 +24,7 @@ class SuggestedReadersViewModel(handle: SavedStateHandle, relationships: Relatio
         when (action) {
             is SuggestedReadersAction.Follow -> deck.follow(action.memberId)
             is SuggestedReadersAction.Dismiss -> deck.dismiss(action.memberId)
-            is SuggestedReadersAction.NoticeHandled -> deck.resolve(action.id, action.undo)
+            is SuggestedReadersAction.NoticeHandled -> deck.resolve(action.id)
         }
     }
 

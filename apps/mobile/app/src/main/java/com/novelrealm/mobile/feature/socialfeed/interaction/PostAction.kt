@@ -12,7 +12,6 @@ sealed interface PostAction {
     data class Reply(val id: Long, val reveal: Boolean, val body: String, val before: Long? = null) : PostAction
     data class Moderate(val post: SocialPostResponse, val command: PostModeration,
         val reason: ReportReason? = null) : PostAction
-    data class Unmute(val author: Long) : PostAction
     data class ReportReply(val postId: Long, val reply: SocialReplyResponse, val reason: ReportReason) : PostAction
 
     /** A reply leaves the list at once; it reaches the server once its « Annuler » ends, or once the page is gone. */

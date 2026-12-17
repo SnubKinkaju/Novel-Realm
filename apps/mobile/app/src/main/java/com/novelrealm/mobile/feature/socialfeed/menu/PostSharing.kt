@@ -40,14 +40,6 @@ internal class PostSharing(
         scope.launch {
             if (navigation.save(post)) {
                 feedback.haptics.confirm()
-
-                val message = if (post.content?.media.orEmpty().size > 1) {
-                    R.string.feed_images_saved_message
-                } else {
-                    R.string.feed_image_saved_message
-                }
-
-                feedback.say(UiText.Resource(message))
             } else {
                 feedback.say(UiText.Resource(R.string.feed_save_image_failed_message))
             }
@@ -72,7 +64,7 @@ internal class PostSharing(
     }
 }
 
-/** How a share or a download tells the member it went: a notice, and a confirming tick when saved. */
+/** How a share or a download tells the member it went: an error notice or a confirming tick when saved. */
 internal data class PostSharingFeedback(val haptics: NrHaptics, val say: (UiText) -> Unit)
 
 @Composable

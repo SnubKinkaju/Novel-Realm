@@ -14,7 +14,6 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -24,9 +23,12 @@ import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmDialog
 import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmEvents
 import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmation
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.row.NrListRow
 import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheet
@@ -35,7 +37,6 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
-import com.novelrealm.mobile.R
 import kotlinx.coroutines.launch
 
 private data class MenuRow(val label: UiText, val icon: ImageVector, val action: () -> Unit,
@@ -66,7 +67,8 @@ internal fun PostMenuSheet(post: SocialPostResponse, events: PostMenuEvents, onD
         NrListRow(NrRowSpec(row.label.resolve(), onClick = {
                 onDismiss()
                 row.action()
-            }, destructive = row.destructive), leading = { Icon(row.icon, null, Modifier.size(NrSize.iconAction)) })
+            }, destructive = row.destructive), leading = { NrIcon(NrIconSpec(row.icon, null),
+                Modifier.size(NrSize.iconAction)) })
         }
 
         Spacer(Modifier.navigationBarsPadding().height(NrSpace.sm))
