@@ -13,23 +13,21 @@
 // refuses a name longer than the sync carries.
 package com.novelrealm.mobile.feature.library.categoryedit
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.TextFieldValue
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmDialog
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmEvents
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmation
+import com.novelrealm.mobile.core.designsystem.field.NrFieldModel
 
 /** The longest name of a category, which the server keeps for the other devices of the member. */
 internal const val MAX_CATEGORY_NAME_LENGTH = 100
@@ -47,87 +45,57 @@ internal enum class CategoryNameProblem { Required, Taken, TooLong }
 @Composable
 internal fun CategoryCreateDialog(onDismissRequest: () -> Unit, categories: List<String>,
     modifier: Modifier = Modifier, onCreate: (String) -> Unit) {
-    var name by rememberSaveable { mutableStateOf("") }
-    val problem = categoryNameProblem(name, categories)
+    val events = NameEvents(onDismissRequest, onCreate)
 
-    AlertDialog(
-        onDismissRequest = onDismissRequest,
-        modifier = modifier,
-        confirmButton = {
-            TextButton(enabled = problem == null, onClick = {
-                onCreate(name)
-                onDismissRequest()
-            }) { Text(stringResource(R.string.library_shelf_add_label)) }
-        },
-        dismissButton = { TextButton(onDismissRequest) { Text(stringResource(R.string.common_cancel)) } },
-        title = { Text(stringResource(R.string.library_shelf_add_title)) },
-        text = { NameField(name, problem) { name = it } },
-    )
+    CategoryNameDialog(null, categories, events, modifier)
 }
 
 @Composable
 internal fun CategoryRenameDialog(onDismissRequest: () -> Unit, categories: List<String>, category: String,
     onRename: (String) -> Unit) {
-    var name by rememberSaveable { mutableStateOf(category) }
-    var valueHasChanged by rememberSaveable { mutableStateOf(false) }
-    val problem = categoryNameProblem(name, categories)
+    CategoryNameDialog(category, categories, NameEvents(onDismissRequest, onRename))
+}
 
-    AlertDialog(
-        onDismissRequest = onDismissRequest,
-        confirmButton = {
-            TextButton(enabled = valueHasChanged && problem == null, onClick = {
-                onRename(name)
-                onDismissRequest()
-            }) { Text(stringResource(R.string.library_shelf_rename_label)) }
-        },
-        dismissButton = { TextButton(onDismissRequest) { Text(stringResource(R.string.common_cancel)) } },
-        title = { Text(stringResource(R.string.library_shelf_rename_title)) },
-        text = {
-            NameField(name, problem.takeIf { valueHasChanged }) {
-                valueHasChanged = name != it
-                name = it
-            }
-        },
-    )
+private data class NameEvents(val dismiss: () -> Unit, val save: (String) -> Unit)
+
+@Composable
+private fun CategoryNameDialog(category: String?, categories: List<String>, events: NameEvents,
+    modifier: Modifier = Modifier) {
+    var name by rememberSaveable(category, stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(category.orEmpty()))
+    }
+
+    val creating = category == null
+    val changed = category != name.text
+    val problem = categoryNameProblem(name.text, categories)
+    val field = NrFieldModel(name, stringResource(R.string.library_shelf_name_label),
+        help = stringResource(R.string.library_shelf_required), error = nameError(problem.takeIf { changed }))
+    val title = if (creating) R.string.library_shelf_add_title else R.string.library_shelf_rename_title
+    val action = if (creating) R.string.library_shelf_add_label else R.string.library_shelf_rename_label
+
+    NrConfirmDialog(NrConfirmation(stringResource(title), "", stringResource(action),
+        enabled = changed && problem == null, field = field),
+        NrConfirmEvents({
+            events.save(name.text)
+            events.dismiss()
+        }, events.dismiss, onInput = { name = it }), modifier)
+}
+
+@Composable
+@ReadOnlyComposable
+private fun nameError(problem: CategoryNameProblem?): String? = when (problem) {
+    CategoryNameProblem.Taken -> stringResource(R.string.library_shelf_name_taken_error)
+    CategoryNameProblem.TooLong -> pluralStringResource(R.plurals.library_shelf_name_too_long,
+        MAX_CATEGORY_NAME_LENGTH, MAX_CATEGORY_NAME_LENGTH)
+    CategoryNameProblem.Required, null -> null
 }
 
 @Composable
 internal fun CategoryDeleteDialog(onDismissRequest: () -> Unit, category: String, onDelete: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismissRequest,
-        confirmButton = {
-            TextButton({
-                onDelete()
-                onDismissRequest()
-            }) { Text(stringResource(R.string.common_delete)) }
-        },
-        dismissButton = { TextButton(onDismissRequest) { Text(stringResource(R.string.common_cancel)) } },
-        title = { Text(stringResource(R.string.library_shelf_delete_title)) },
-        text = { Text(stringResource(R.string.library_shelf_delete_confirm, category)) },
-    )
-}
-
-@Composable
-private fun NameField(name: String, problem: CategoryNameProblem?, onChange: (String) -> Unit) {
-    val focusRequester = remember { FocusRequester() }
-    val shownError = problem.takeIf { name.isNotEmpty() }
-
-    OutlinedTextField(
-        value = name,
-        onValueChange = onChange,
-        modifier = Modifier.focusRequester(focusRequester),
-        label = { Text(stringResource(R.string.library_shelf_name_label)) },
-        supportingText = {
-            Text(when (shownError) {
-                CategoryNameProblem.Taken -> stringResource(R.string.library_shelf_name_taken_error)
-                CategoryNameProblem.TooLong -> pluralStringResource(R.plurals.library_shelf_name_too_long,
-                    MAX_CATEGORY_NAME_LENGTH, MAX_CATEGORY_NAME_LENGTH)
-                CategoryNameProblem.Required, null -> stringResource(R.string.library_shelf_required)
-            })
-        },
-        isError = shownError != null,
-        singleLine = true,
-    )
-
-    SideEffect(Unit) { focusRequester.requestFocus() }
+    NrConfirmDialog(NrConfirmation(stringResource(R.string.library_shelf_delete_title),
+        stringResource(R.string.library_shelf_delete_confirm, category), stringResource(R.string.common_delete),
+        destructive = true), NrConfirmEvents({
+            onDelete()
+            onDismissRequest()
+        }, onDismissRequest))
 }

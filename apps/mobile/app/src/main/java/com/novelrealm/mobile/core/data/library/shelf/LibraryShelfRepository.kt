@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.core.data.library.shelf
 
 import com.novelrealm.mobile.core.data.category.Category
+import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.cover.CoverCache
 import com.novelrealm.mobile.core.data.download.listing.ChapterDownloads
 import com.novelrealm.mobile.core.data.novel.LibraryNovel
@@ -58,6 +59,9 @@ class LibraryShelfRepository(
 
     /** The first unread chapter of the novel in its own order, which the resume button of its cover opens. */
     suspend fun nextUnreadChapter(novelId: Long): Long? = reads.getNextChapters.await(novelId).firstOrNull()?.id
+
+    suspend fun chaptersInReadingOrder(novelId: Long): List<Chapter> =
+        reads.getNextChapters.await(novelId, onlyUnread = false)
 
     suspend fun setSort(categoryId: Long?, type: LibrarySort.Type, direction: LibrarySort.Direction) {
         edits.setSortModeForCategory.await(categoryId, type, direction)
