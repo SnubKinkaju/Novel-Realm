@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.designsystem.editor
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -11,7 +12,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -37,19 +40,24 @@ fun NrSwatch(spec: NrSwatchSpec, onClick: () -> Unit, modifier: Modifier = Modif
     val shape = if (spec.picture) NrShape.medium else NrShape.circle
     val inner = if (spec.picture) NrShape.small else NrShape.circle
 
+    val diameter = if (spec.palette == null) SWATCH else NrSize.touch
+
     Box(modifier.size(NrSize.touch).clip(shape)
-        .selectable(spec.selected, role = Role.RadioButton, onClick = onClick)
+        .selectable(spec.selected, enabled = spec.enabled, role = Role.RadioButton, onClick = onClick)
         .semantics { contentDescription = spec.description }, contentAlignment = Alignment.Center) {
-        Box(Modifier.size(SWATCH).border(NrLayout.focusStroke, ring, shape))
-        Box(Modifier.size(SWATCH).padding(NrSpace.xs).clip(inner).border(NrLayout.hairline, colors.outline, inner)
-            .alpha(if (spec.enabled) 1f else Opacity.disabledInk), contentAlignment = Alignment.Center,
-            content = content)
+        Box(Modifier.size(diameter).border(NrLayout.focusStroke, ring, shape))
+        Box(Modifier.size(diameter).padding(NrSpace.xs).clip(inner).swatchFill(spec, colors.outline, inner),
+            contentAlignment = Alignment.Center, content = content)
     }
 }
 
 /**
  * What a swatch says and how it stands: chosen, or drawn faint when it does not apply. A [picture] swatch is a rounded
- * square, so that a row can hold a picture and a colour chosen together without two alike rings.
+ * square. A [palette] fills the larger profile choice, which cannot be selected while a save is in flight.
  */
-data class NrSwatchSpec(val description: String, val selected: Boolean = false, val enabled: Boolean = true,
-    val picture: Boolean = false)
+data class NrSwatchSpec(val description: String, val selected: Boolean = false, val dimmed: Boolean = false,
+    val picture: Boolean = false, val palette: Brush? = null, val enabled: Boolean = true)
+
+private fun Modifier.swatchFill(spec: NrSwatchSpec, outline: Color, shape: Shape): Modifier =
+    if (spec.palette != null) background(spec.palette)
+    else border(NrLayout.hairline, outline, shape).alpha(if (spec.dimmed) Opacity.disabledInk else 1f)

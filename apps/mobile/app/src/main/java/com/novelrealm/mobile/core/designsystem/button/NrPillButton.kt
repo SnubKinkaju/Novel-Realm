@@ -2,6 +2,7 @@ package com.novelrealm.mobile.core.designsystem.button
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,20 +28,26 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.gesture.compactTouchTarget
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
+import com.novelrealm.mobile.core.designsystem.motion.platformMotion
 import com.novelrealm.mobile.core.designsystem.placeholder.NrProgress
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Opacity
+import com.novelrealm.mobile.core.designsystem.theme.materialColors
 
 /** The height of the compact controls a profile lays on the band under its banner, as X draws them. */
 val NrCompactControl = 36.dp
@@ -59,9 +67,11 @@ enum class NrPillSize(val height: Dp) { Compact(NrCompactControl), Dense(32.dp),
 /**
  * [Filled] draws in the page's inverse colours, [Accent] in its primary colour, [Outlined] as a ring, [Ringed] as a
  * stronger ring that still invites, [Muted] as a ring with a quieter label, [Danger] in the error colour for an action
- * that cannot be taken back.
+ * that cannot be taken back, [Overlay] as a dark veil with a light label, laid on a picture or a card.
  */
-enum class NrPillStyle { Filled, Accent, Outlined, Ringed, Muted, Danger }
+enum class NrPillStyle(internal val filled: Boolean = false) {
+    Filled(true), Accent(true), Outlined, Ringed, Muted, Danger(true), Overlay(true)
+}
 
 /**
  * A compact pill: [pressedLabel] replaces the label while a finger holds it, as X turns « Abonné » into
@@ -78,9 +88,6 @@ data class NrPillSpec(
     val icon: ImageVector? = null,
     val enabled: Boolean = true,
 )
-
-private val NrPillStyle.filled: Boolean
-    get() = this == NrPillStyle.Filled || this == NrPillStyle.Accent || this == NrPillStyle.Danger
 
 @Composable
 fun NrPillButton(spec: NrPillSpec, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -105,7 +112,7 @@ private fun PillSurface(spec: NrPillSpec, onClick: () -> Unit, modifier: Modifie
     Surface({ if (!spec.busy) onClick() }, modifier.heightIn(min = spec.size.height).pillSemantics(spec)
         .alpha(if (spec.enabled) 1f else Opacity.disabledInk), enabled = spec.enabled, shape = NrShape.pill,
         color = fill, contentColor = ink, border = spec.style.border(colors), interactionSource = interaction) {
-        Box(Modifier.animateContentSize().padding(horizontal = NrSpace.lg), contentAlignment = Alignment.Center) {
+        Box(Modifier.pillPadding(spec.style), contentAlignment = Alignment.Center) {
             PillLabel(spec, label, Modifier.alpha(if (spec.busy) 0f else 1f))
 
             if (spec.busy) NrProgress(Modifier.size(NrSize.iconCompact), decorative = true)
@@ -113,12 +120,23 @@ private fun PillSurface(spec: NrPillSpec, onClick: () -> Unit, modifier: Modifie
     }
 }
 
+@Composable
+private fun Modifier.pillPadding(style: NrPillStyle): Modifier {
+    if (style == NrPillStyle.Overlay) return padding(horizontal = NrSpace.md)
+
+    val resize = if (platformMotion().decorated) animateContentSize() else this
+
+    return resize.padding(horizontal = NrSpace.lg)
+}
+
+@Composable
 private fun NrPillStyle.fillAndInk(colors: ColorScheme): Pair<Color, Color> = when (this) {
     NrPillStyle.Filled -> colors.onBackground to colors.background
     NrPillStyle.Accent -> colors.primary to colors.onPrimary
     NrPillStyle.Outlined, NrPillStyle.Ringed -> Color.Transparent to colors.onBackground
     NrPillStyle.Muted -> Color.Transparent to colors.onSurfaceVariant
     NrPillStyle.Danger -> colors.error to colors.onError
+    NrPillStyle.Overlay -> with(materialColors()) { overlay to onMedia }
 }
 
 private fun NrPillStyle.border(colors: ColorScheme): BorderStroke? {
@@ -147,6 +165,7 @@ private fun Modifier.pillSemantics(spec: NrPillSpec): Modifier {
     val busy = stringResource(R.string.kit_button_busy_state)
 
     return semantics {
+        role = Role.Button
         spec.clickLabel?.let { onClick(label = it, action = null) }
 
         if (spec.busy) stateDescription = busy
@@ -163,6 +182,19 @@ fun NrOutlinedIconButton(action: NrIconButtonSpec, onClick: () -> Unit, modifier
         contentColor = colors.onBackground, border = BorderStroke(NrLayout.hairline, colors.outlineVariant)) {
         Box(Modifier.size(NrCompactControl), contentAlignment = Alignment.Center) {
             Icon(action.icon, null, Modifier.size(NrSize.iconInline))
+        }
+    }
+}
+
+/** The ink sits on a dark disc. The touch target extends into the surrounding image. */
+@Composable
+fun NrMediaButton(icon: NrIconSpec, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = materialColors()
+    val disc = icon.size + NrSpace.md
+
+    IconButton(onClick, modifier.size(NrSize.touch)) {
+        Box(Modifier.size(disc).background(colors.overlay, NrShape.circle), contentAlignment = Alignment.Center) {
+            NrIcon(icon, tint = colors.onMedia)
         }
     }
 }

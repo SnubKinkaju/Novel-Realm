@@ -2,6 +2,12 @@
 package com.novelrealm.mobile.core.designsystem.button
 
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.text.style.TextAlign
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
@@ -14,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -58,7 +65,7 @@ fun NrButton(spec: NrButtonSpec, onClick: () -> Unit, modifier: Modifier = Modif
         NrButtonKind.Tonal -> FilledTonalButton(onClick, target, enabled,
             colors = ButtonDefaults.filledTonalButtonColors(palette.fill, palette.label).keptWhile(busy),
             content = content)
-        NrButtonKind.Text -> TextButton(onClick, target, enabled,
+        NrButtonKind.Text, NrButtonKind.DestructiveText -> TextButton(onClick, target, enabled,
             colors = ButtonDefaults.textButtonColors(palette.fill, palette.label).keptWhile(busy), content = content)
     }
 }
@@ -75,7 +82,8 @@ fun NrIconButton(action: NrIconButtonSpec, onClick: () -> Unit, modifier: Modifi
     val content: @Composable () -> Unit = {
         if (action.state == NrButtonStatus.Loading) NrProgress(Modifier.size(ButtonDefaults.IconSize),
             decorative = true, owner = owner)
-        else Icon(action.icon, null)
+        else Icon(action.icon, null,
+            tint = if (action.highlighted) MaterialTheme.colorScheme.primary else LocalContentColor.current)
     }
 
     when {
@@ -95,4 +103,13 @@ private fun Modifier.busyDescription(state: NrButtonStatus): Modifier {
     val busy = stringResource(R.string.kit_button_busy_state)
 
     return if (state == NrButtonStatus.Loading) semantics { stateDescription = busy } else this
+}
+
+/** A single accessible action whose prompt and action verb have different emphasis. */
+@Composable
+fun NrPromptButton(label: androidx.compose.ui.text.AnnotatedString, onClick: () -> Unit,
+    modifier: Modifier = Modifier, enabled: Boolean = true) {
+    TextButton(onClick, modifier.heightIn(min = NrSize.touch), enabled = enabled) {
+        NrText(NrTextRole.Secondary, label, options = NrTextOptions(textAlign = TextAlign.Center))
+    }
 }

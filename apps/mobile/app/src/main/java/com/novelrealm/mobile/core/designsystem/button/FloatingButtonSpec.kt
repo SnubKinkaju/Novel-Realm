@@ -2,6 +2,7 @@
 package com.novelrealm.mobile.core.designsystem.button
 
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -16,6 +17,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
 @Composable
 fun LazyListState.shouldExpandFAB(): Boolean {
@@ -41,6 +46,17 @@ fun ScrollFloatingActionButton(text: String, icon: ImageVector, onClick: () -> U
 }
 
 data class FloatingButtonSpec(val text: String, val icon: ImageVector, val onClick: () -> Unit)
+
+/** A persistent primary action for lists with no expanding text label. */
+@Composable
+fun NrFloatingButton(action: FloatingButtonSpec, modifier: Modifier = Modifier) {
+    val colors = materialAppearance().colors
+
+    FloatingActionButton(action.onClick, modifier.semantics { contentDescription = action.text },
+        shape = NrShape.circle, containerColor = colors.accentFill, contentColor = colors.onAccentFill) {
+        NrIcon(NrIconSpec(action.icon))
+    }
+}
 
 @Composable
 fun ScrollFloatingActionButton(action: FloatingButtonSpec, state: LazyListState, modifier: Modifier = Modifier) {
