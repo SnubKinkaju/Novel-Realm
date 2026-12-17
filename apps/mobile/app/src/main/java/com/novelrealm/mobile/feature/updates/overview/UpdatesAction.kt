@@ -3,6 +3,9 @@ package com.novelrealm.mobile.feature.updates.overview
 import com.novelrealm.mobile.core.ui.download.ChapterDownloadTap
 
 sealed interface UpdatesAction {
+    data class Refresh(val fromPull: Boolean) : UpdatesAction
+    data class RefreshShown(val id: String) : UpdatesAction
+
     data class OpenChapter(val chapterId: Long) : UpdatesAction
     data class OpenNovel(val novelId: Long) : UpdatesAction
 

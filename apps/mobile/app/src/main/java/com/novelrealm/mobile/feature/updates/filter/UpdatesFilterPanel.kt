@@ -17,14 +17,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.R
@@ -33,11 +30,13 @@ import com.novelrealm.mobile.core.designsystem.settingsitem.FilterChoice
 import com.novelrealm.mobile.core.designsystem.settingsitem.TriStateItem
 import com.novelrealm.mobile.core.designsystem.sheet.TabbedDialog
 import com.novelrealm.mobile.core.designsystem.sheet.TabbedDialogPaddings
+import com.novelrealm.mobile.core.designsystem.spacing.NrNovelGeometry
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.spacing.padding
+import com.novelrealm.mobile.core.designsystem.surface.NrDivider
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.preference.checkbox.TriStateFilter
-
-private val SettingsHorizontal = 24.dp
-private val SettingsVertical = 10.dp
 
 /** Mihon's filter sheet of Updates: the state of the chapters, then the categories of their novels. */
 @Composable
@@ -92,10 +91,10 @@ private fun FilterSheet(ui: UpdatesSettingsUiState, onAction: (UpdatesSettingsAc
 @Composable
 private fun CategoryFilterSheet(categories: List<UpdatesCategoryFilter>?, onAction: (UpdatesSettingsAction) -> Unit) {
     Column {
-        Text(stringResource(R.string.updates_categories_details), Modifier.fillMaxWidth()
-            .padding(horizontal = SettingsHorizontal, vertical = SettingsVertical))
+        NrText(NrTextRole.Inherit, stringResource(R.string.updates_categories_details), Modifier.fillMaxWidth()
+            .padding(horizontal = NrSpace.xxl, vertical = NrNovelGeometry.filterInset))
 
-        HorizontalDivider(Modifier.padding(MaterialTheme.padding.extraSmall))
+        NrDivider(Modifier.padding(MaterialTheme.padding.extraSmall))
 
         if (categories == null) {
             LoadingScreen(Modifier.padding(MaterialTheme.padding.medium))

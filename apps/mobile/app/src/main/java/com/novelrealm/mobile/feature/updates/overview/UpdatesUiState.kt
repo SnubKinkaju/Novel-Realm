@@ -14,12 +14,15 @@
 package com.novelrealm.mobile.feature.updates.overview
 
 import androidx.compose.runtime.Immutable
+import com.novelrealm.mobile.core.ui.noticequeue.RefreshFeedback
+import com.novelrealm.mobile.core.data.libraryupdate.run.ManualUpdate
 import com.novelrealm.mobile.feature.updates.rows.UpdatesItem
 import com.novelrealm.mobile.feature.updates.rows.UpdatesUiModel
 
 @Immutable
 data class UpdatesUiState(
     val isLoading: Boolean = true,
+    val refresh: RefreshFeedback = RefreshFeedback(),
     val hasActiveFilters: Boolean = false,
     val items: List<UpdatesItem> = emptyList(),
     /** [items] under the header of their day, as the list draws them. */
@@ -27,6 +30,7 @@ data class UpdatesUiState(
     /** When the library was last updated, in epoch milliseconds; 0 if never. */
     val lastUpdated: Long = 0,
     val filterOpen: Boolean = false,
+    val manualReport: ManualUpdate? = null,
 ) {
     val selected: List<UpdatesItem> = items.filter { it.selected }
     val selectionMode: Boolean = items.any { it.selected }

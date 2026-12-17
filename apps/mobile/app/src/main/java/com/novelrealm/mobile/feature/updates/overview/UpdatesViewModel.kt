@@ -9,12 +9,14 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/updates/UpdatesViewModel.kt.
 // Modified for Novel Realm: manga renamed novel; one onAction for the screen's calls; the marks, bookmarks and
-// downloads of a selection in UpdatesSelectionViewModel; the selection an immutable UpdatesSelection; no
+// downloads of a selection in UpdatesSelectionViewModel; the selection an immutable SelectionSet; no
 // excluded-scanlator filter; the state of a queued chapter read again with the list rather than kept apart, a chapter
 // being one text; the library update started by the shell, which says so.
 package com.novelrealm.mobile.feature.updates.overview
 
 import androidx.lifecycle.ViewModel
+import com.novelrealm.mobile.core.data.libraryupdate.work.StartLibraryUpdate
+import com.novelrealm.mobile.core.ui.noticequeue.LibraryRefresh
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -29,11 +31,12 @@ import com.novelrealm.mobile.core.database.driver.SubscriberGate
 import com.novelrealm.mobile.core.database.trace.TraceSection
 import com.novelrealm.mobile.core.database.trace.tracedUntilFirst
 import com.novelrealm.mobile.core.preference.checkbox.TriStateFilter
+import com.novelrealm.mobile.core.data.libraryupdate.run.ManualUpdateStore
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences
 import com.novelrealm.mobile.core.preference.updates.UpdatesPreferences
+import com.novelrealm.mobile.core.ui.selection.SelectionSet
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.updates.rows.UpdatesItem
-import com.novelrealm.mobile.feature.updates.rows.UpdatesSelection
 import com.novelrealm.mobile.feature.updates.rows.toUpdatesUiModels
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -66,13 +69,16 @@ class UpdatesViewModel(
     updatesPreferences: UpdatesPreferences,
     private val libraryPreferences: LibraryPreferences,
     private val downloads: ChapterDownloads,
+    manual: ManualUpdateStore,
+    startUpdate: StartLibraryUpdate,
 ) : ViewModel() {
+    private val refresh = LibraryRefresh(viewModelScope, startUpdate::await)
 
     private val computation = getUpdates.computation
 
     private val subscriberGate = SubscriberGate()
 
-    private val selection = MutableStateFlow(UpdatesSelection())
+    private val selection = MutableStateFlow(SelectionSet<Long>())
 
     private val filterOpen = MutableStateFlow(false)
 
@@ -119,17 +125,20 @@ class UpdatesViewModel(
         UpdatesUiState(isLoading = updates == null, hasActiveFilters = hasActiveFilters, items = items,
             uiModels = items.toUpdatesUiModels(ZoneId.systemDefault()), lastUpdated = lastUpdated,
             filterOpen = filterOpen)
-    }
+    }.combine(manual.report) { state, report -> state.copy(manualReport = report) }
+        .combine(refresh.state) { state, feedback -> state.copy(refresh = feedback) }
         .flowOn(computation)
         .stateIn(viewModelScope + subscriberGate, subscriberGate.whileSubscribed(5.seconds), UpdatesUiState())
 
     fun onAction(action: UpdatesAction) {
         when (action) {
+            is UpdatesAction.Refresh -> refresh.start(null, action.fromPull)
+            is UpdatesAction.RefreshShown -> refresh.dismiss(action.id)
             is UpdatesAction.Select -> selection.update {
                 it.toggle(order(), action.chapterId, action.selected, action.fromLongPress)
             }
             is UpdatesAction.SelectAll -> selection.update {
-                if (action.selected) it.all(order()) else UpdatesSelection()
+                if (action.selected) it.all(order()) else SelectionSet<Long>()
             }
             UpdatesAction.InvertSelection -> selection.update { it.invert(order()) }
             UpdatesAction.ShowFilter -> filterOpen.value = true
@@ -154,7 +163,8 @@ class UpdatesViewModel(
                 val container = appContainer()
 
                 UpdatesViewModel(container.interactors.getUpdates, container.updatesPreferences,
-                    container.libraryPreferences, container.downloads.listing)
+                    container.libraryPreferences, container.downloads.listing, container.libraryUpdates.manual,
+                    container.libraryUpdates.startLibraryUpdate)
             }
         }
     }
