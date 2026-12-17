@@ -20,9 +20,7 @@ import com.novelrealm.mobile.core.data.chaptersync.ChapterSyncHarness
 import com.novelrealm.mobile.core.data.chaptersync.FLOW_START
 import com.novelrealm.mobile.core.data.cover.CoverCache
 import com.novelrealm.mobile.core.data.download.DownloadTestbed
-import com.novelrealm.mobile.core.data.download.TEST_SOURCE_ID
 import com.novelrealm.mobile.core.data.download.listing.ChapterDownloads
-import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.data.library.favorite.GetDuplicateLibraryNovel
 import com.novelrealm.mobile.core.data.library.favorite.ToggleFavorite
 import com.novelrealm.mobile.core.data.library.schedule.FetchInterval
@@ -32,7 +30,6 @@ import com.novelrealm.mobile.core.data.link.LinkRequests
 import com.novelrealm.mobile.core.data.link.LinkSession
 import com.novelrealm.mobile.core.data.novel.LibraryRepository
 import com.novelrealm.mobile.core.data.novel.Novel
-import com.novelrealm.mobile.core.data.novel.NovelUpdate
 import com.novelrealm.mobile.core.data.novelchange.SetNovelChapterFlags
 import com.novelrealm.mobile.core.data.novelchange.SetNovelDefaultChapterFlags
 import com.novelrealm.mobile.core.data.novelchange.UpdateNovel
@@ -52,16 +49,11 @@ import com.novelrealm.mobile.core.data.source.catalogue.CatalogueSource
 import com.novelrealm.mobile.core.data.source.catalogue.Source
 import com.novelrealm.mobile.core.data.source.novel.SChapter
 import com.novelrealm.mobile.core.database.DatabaseFixture
-import com.novelrealm.mobile.core.database.FAVORITE_TIME
 import com.novelrealm.mobile.core.database.chapters
-import com.novelrealm.mobile.core.database.networkNovel
 import com.novelrealm.mobile.core.database.novel
-import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences.ChapterSwipe
 import com.novelrealm.mobile.core.ui.opening.RoutePreparation
-import com.novelrealm.mobile.feature.novel.chapters.ChapterListItem
 import com.novelrealm.mobile.feature.novel.chapters.NovelChapterList
-import com.novelrealm.mobile.feature.novel.download.DownloadAmount
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import com.novelrealm.mobile.testing.unusedApi
@@ -71,7 +63,6 @@ import kotlin.io.path.createTempDirectory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -82,7 +73,6 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -117,7 +107,7 @@ private class FakeEditions(private val numbers: IntRange) : EditionChapterApi {
 }
 
 /** The repositories of the novel page on a database in memory, the site [source], signed in or not. */
-private class NovelPageFixture(val harness: ChapterSyncHarness, scope: CoroutineScope, background: CoroutineScope,
+internal class NovelPageFixture(val harness: ChapterSyncHarness, scope: CoroutineScope, background: CoroutineScope,
     page: PageSetup) {
     val links = LinkRepository(harness.fixture.handler)
     val pages: NovelPageRepository
@@ -172,7 +162,7 @@ private class NovelPageFixture(val harness: ChapterSyncHarness, scope: Coroutine
 }
 
 /** What the page reads beyond the database: the site, the server's list, the sign-in, and its worker. */
-private data class PageSetup(
+internal data class PageSetup(
     val source: CatalogueSource? = null,
     val editions: EditionChapterApi = unusedApi(),
     val signedIn: Boolean = false,
@@ -184,14 +174,11 @@ private data class PageSetup(
 private fun page(vararg numbers: Int) = numbers.map { SChapter("/chapter/$it", "Chapter $it", it.toFloat()) }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [32], application = ScreenshotApplication::class)
-class NovelViewModelTest {
-
+internal open class NovelViewModelTestBase {
     @get:Rule
     val main = MainDispatcherRule()
 
-    private suspend fun TestScope.fixture(setup: (PageSetup) -> PageSetup = { it }): NovelPageFixture {
+    protected suspend fun TestScope.fixture(setup: (PageSetup) -> PageSetup = { it }): NovelPageFixture {
         // Robolectric's class loader does not see the SQLite driver the JVM registered.
         Class.forName("org.sqlite.JDBC")
 
@@ -201,7 +188,7 @@ class NovelViewModelTest {
         return NovelPageFixture(harness, this, backgroundScope, setup(PageSetup(worker = main.dispatcher)))
     }
 
-    private fun TestScope.watch(model: NovelViewModel): List<NovelChapterList> {
+    protected fun TestScope.watch(model: NovelViewModel): List<NovelChapterList> {
         val lists = mutableListOf<NovelChapterList>()
 
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
@@ -210,7 +197,12 @@ class NovelViewModelTest {
 
         return lists
     }
+}
 
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [32], application = ScreenshotApplication::class)
+internal class NovelViewModelTest : NovelViewModelTestBase() {
     @Test
     fun aNovelWithItsRowsDrawsThemInOneEmissionWithoutTheSite() = runTest {
         val page = fixture()
@@ -358,7 +350,8 @@ class NovelViewModelTest {
 
         val writes = buildList {
             listOf(NovelAction.Favorite, NovelAction.Swipe(chapters.first(), ChapterSwipe.ToggleRead),
-                NovelAction.SelectAll(true), NovelAction.MarkSelectedRead(true), NovelAction.Favorite).forEach {
+                NovelAction.SelectAll(true), NovelAction.MarkSelectedRead(true), NovelAction.Favorite,
+                NovelAction.ConfirmRemoval(deleteDownloads = false)).forEach {
                 val before = database.dirtySignals
 
                 model.onAction(it)
@@ -367,7 +360,7 @@ class NovelViewModelTest {
             }
         }
 
-        assertEquals(listOf(1, 1, 0, 1, 1), writes)
+        assertEquals(listOf(1, 1, 0, 1, 0, 1), writes)
         assertTrue(page.harness.chapters.getChaptersByNovelId(novel.id).all { it.read })
         assertFalse(page.harness.novels.getNovelById(novel.id).favorite)
     }
@@ -438,138 +431,5 @@ class NovelViewModelTest {
         advanceUntilIdle()
 
         assertEquals(FLOW_START, page.harness.novels.getNovelById(novel.id).lastOpenedAt)
-    }
-
-    @Test
-    fun aSwipeAndASelectionQueueTheirChaptersInTheDownloads() = runTest {
-        val page = fixture()
-        val novel = page.harness.listedBefore(page.harness.fixture.novel(sourceId = TEST_SOURCE_ID))
-        val chapters = page.harness.fixture.chapters(novel.id, 3)
-        val model = page.viewModel(novel.id)
-
-        page.downloads.source.answer = { awaitCancellation() }
-        watch(model)
-        advanceUntilIdle()
-        model.onAction(NovelAction.Swipe(chapters[0], ChapterSwipe.Download))
-        advanceUntilIdle()
-        model.onAction(NovelAction.SelectAll(true))
-        model.onAction(NovelAction.DownloadSelected)
-        advanceUntilIdle()
-
-        val queued = page.downloads.manager.queueState.value.map { it.chapter.id }
-
-        assertEquals(chapters[0].id, queued.first())
-        assertEquals(chapters.map { it.id }.toSet(), queued.toSet())
-        assertEquals(chapters.map { it.id }.toSet(), model.uiState.value.list.downloadStates.keys)
-        assertTrue(model.uiState.value.selection.isEmpty())
-    }
-
-    @Test
-    fun theRowsShowTheirDownloadsAndTheDownloadedOnlyModeKeepsThem() = runTest {
-        val page = fixture()
-        val novel = page.harness.listedBefore(page.harness.fixture.novel(sourceId = TEST_SOURCE_ID))
-        val chapters = page.harness.fixture.chapters(novel.id, 3)
-
-        page.downloads.writeOnDisk(novel, chapters[1])
-        page.downloads.cache.invalidateCache()
-
-        val model = page.viewModel(novel.id)
-
-        watch(model)
-        advanceUntilIdle()
-
-        val states = model.uiState.value.list.items.filterIsInstance<ChapterListItem.Item>()
-            .associate { it.chapter.id to it.downloadState }
-
-        assertEquals(mapOf(chapters[0].id to null, chapters[1].id to Download.State.DOWNLOADED,
-            chapters[2].id to null), states)
-
-        page.downloadedOnly.value = true
-        advanceUntilIdle()
-
-        assertEquals(listOf(chapters[1].id), model.uiState.value.list.chapters.map { it.id })
-        assertTrue(model.uiState.value.list.filtered)
-    }
-
-    @Test
-    fun aDownloadMadeWhileThePageIsHiddenShowsOnItsReturn() = runTest {
-        val page = fixture()
-        val novel = page.harness.listedBefore(page.harness.fixture.novel(sourceId = TEST_SOURCE_ID))
-        val chapters = page.harness.fixture.chapters(novel.id, 3)
-        val model = page.viewModel(novel.id)
-
-        // The page opens, then is left long enough for its gate to shut
-        advanceUntilIdle()
-        page.downloads.writeOnDisk(novel, chapters[1])
-        page.downloads.cache.invalidateCache()
-        // The downloads run in the background scope, which advanceUntilIdle leaves alone
-        runCurrent()
-
-        val lists = watch(model)
-
-        advanceUntilIdle()
-
-        val states = lists.last().items.filterIsInstance<ChapterListItem.Item>()
-            .associate { it.chapter.id to it.downloadState }
-
-        assertEquals(mapOf(chapters[0].id to null, chapters[1].id to Download.State.DOWNLOADED,
-            chapters[2].id to null), states)
-    }
-
-    @Test
-    fun theMenuOfTheBarDownloadsTheNextUnreadChaptersInReadingOrder() = runTest {
-        val page = fixture()
-        val novel = page.harness.listedBefore(page.harness.fixture.novel(sourceId = TEST_SOURCE_ID))
-        // In reading order: the site lists the newest first.
-        val chapters = page.harness.fixture.chapters(novel.id, 4).sortedByDescending { it.sourceOrder }
-        val model = page.viewModel(novel.id)
-
-        page.downloads.source.answer = { awaitCancellation() }
-        page.harness.chapters.setRead(listOf(chapters[0].id), read = true)
-        watch(model)
-        advanceUntilIdle()
-        model.onAction(NovelAction.DownloadNext(DownloadAmount.CUSTOM, custom = 2))
-        advanceUntilIdle()
-
-        assertEquals(listOf(chapters[1].id, chapters[2].id),
-            page.downloads.manager.queueState.value.map { it.chapter.id })
-    }
-
-    @Test
-    fun aNovelLeavingTheLibraryLosesItsCoverAndItsDownloadsWhenTheMemberSaysSo() = runTest {
-        val page = fixture()
-        val novels = page.harness.novels
-        val stored = novels.insertNetworkNovel(listOf(networkNovel(sourceId = TEST_SOURCE_ID)
-            .copy(thumbnailUrl = "https://example.org/cover.jpg"))).single()
-
-        novels.update(NovelUpdate(stored.id) { favoriteAt = FAVORITE_TIME })
-
-        val novel = page.harness.listedBefore(novels.getNovelById(stored.id))
-        val chapters = page.harness.fixture.chapters(novel.id, 2)
-        val cover = checkNotNull(page.covers.getCoverFile(novel.thumbnailUrl)).apply {
-            parentFile?.mkdirs()
-            writeText("cover")
-        }
-
-        val file = page.downloads.writeOnDisk(novel, chapters[0])
-
-        page.downloads.cache.invalidateCache()
-
-        val model = page.viewModel(novel.id)
-
-        watch(model)
-        advanceUntilIdle()
-        model.onAction(NovelAction.Favorite)
-        advanceUntilIdle()
-
-        val question = model.uiState.value.notices.last()
-
-        assertFalse(cover.exists())
-        assertEquals(2, model.uiState.value.notices.size)
-
-        model.onAction(NovelAction.NoticeDone(question.id, NrNoticeResult.Performed))
-        advanceUntilIdle()
-
-        assertFalse(file.exists())
     }
 }
