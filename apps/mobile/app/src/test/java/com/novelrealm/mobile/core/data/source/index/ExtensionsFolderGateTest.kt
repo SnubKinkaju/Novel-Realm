@@ -17,10 +17,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** The folder `extensions/` of the repository, from `apps/mobile/app`, where Gradle runs the unit tests. */
+/** The submodule `extensions/`, the pinned copy of novel-realm/extensions, from `apps/mobile/app`. */
 private val EXTENSIONS = File("../../../extensions")
 
-private const val REBUILD = "Run `node extensions/build-index.mjs` from the root of the repository"
+private const val REBUILD = "Run `node build-index.mjs` in novel-realm/extensions, then move the submodule to it"
 
 /** The settings class of each engine, by the kind a theme file gives. */
 private val SETTINGS_OF_ENGINES: Map<String, KSerializer<*>> = mapOf(

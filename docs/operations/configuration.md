@@ -134,7 +134,7 @@ The following table lists the variables that Compose sets, or that keep the defa
 | `UPLOAD_DIR` | `uploads` | Folder of the uploaded files, relative to the working directory of the API (`/app` in the container). |
 | `NOVELREALM_VERSION` | none | The deployed server version. Older deployments also use it as the app version. |
 | `NOVELREALM_APP_VERSION` | `NOVELREALM_VERSION` when empty | The published APK version advertised by the API. Deploy supplies it through the release Compose override. |
-| `EXTENSIONS_INDEX_URL` | the `extensions/index.json` of the `main` branch on GitHub | Where the API reads the index of the extensions, described in [Extensions index settings](#extensions-index-settings). Compose does not pass it. |
+| `EXTENSIONS_INDEX_URL` | the `index.json` of the `main` branch of novel-realm/extensions on GitHub | Where the API reads the index of the extensions, described in [Extensions index settings](#extensions-index-settings). Compose does not pass it. |
 | `VITE_USE_POLLING` | `true` in development | Makes Vite poll the files, since file events do not always cross a Docker bind mount. |
 | `VITE_API_URL` | `http://localhost:8080` in `apps/web/.env.development`, empty in `apps/web/.env.production` | Base address of the API for the web site. Empty in production, so that the bundle calls `/api/` on its own origin and nginx relays it: the same bundle works from any address. |
 
@@ -177,7 +177,7 @@ The block `novelrealm.extensions` of `application.yml` says where the API reads 
 
 | Property | Variable | Default | Role |
 |---|---|---|---|
-| `index-url` | `EXTENSIONS_INDEX_URL` | `https://raw.githubusercontent.com/novel-realm/Novel-Realm/main/extensions/index.json` | The address of the index, read through the resource loader of Spring: an `https:` address, a `file:` path or a `classpath:` resource. Each site file is read relative to it, at the `path` the index gives. |
+| `index-url` | `EXTENSIONS_INDEX_URL` | `https://raw.githubusercontent.com/novel-realm/extensions/main/index.json` | The address of the index, read through the resource loader of Spring: an `https:` address, a `file:` path or a `classpath:` resource. Each site file is read relative to it, at the `path` the index gives. |
 
 The API reads the index at the first report, keeps it for an hour, and keeps its last good copy when a later reading fails, trying again five minutes later. A local stack that tests extensions not yet merged into `main` points the variable at the folder of the repository, such as `file:/extensions/index.json` with the folder `extensions` mounted read-only into the `api` container: Compose passes neither, so both are added to the `api` service of a local override. The tests read the fixtures of `apps/api/src/test/resources/extensions` and never the network.
 
