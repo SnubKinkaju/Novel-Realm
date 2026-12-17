@@ -9,12 +9,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MailOutline
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import com.novelrealm.client.model.MemberAction
 import com.novelrealm.client.model.MemberAudience
@@ -30,9 +29,13 @@ import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.surface.NrSurface
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceTint
 import com.novelrealm.mobile.core.ui.profilecard.FollowPill
 import com.novelrealm.mobile.core.ui.profilecard.FollowPillSpec
 import com.novelrealm.mobile.core.ui.profilecard.FollowRelation
+import com.novelrealm.mobile.feature.profile.overview.ProfileAction
 import com.novelrealm.mobile.feature.profile.overview.ProfileUiState
 
 private val followActions = setOf(MemberAction.FOLLOW, MemberAction.REQUEST_FOLLOW, MemberAction.UNFOLLOW,
@@ -58,7 +61,8 @@ internal fun ProfileButtons(state: ProfileUiState, actions: ProfileHeaderActions
     }
 
     if (command != null && profile.actions.any { it in followActions }) {
-        FollowPill(FollowPillSpec(relation(profile, command), state.busy, tinted), { actions.change(command) })
+        FollowPill(FollowPillSpec(relation(profile, command), state.busy, tinted),
+            { actions.onAction(ProfileAction.Change(command)) })
     }
 }
 
@@ -96,8 +100,8 @@ internal fun AvatarEditBadge(tint: Color, onEdit: () -> Unit) {
     Box(Modifier.offset(x = reach, y = reach).size(NrSize.touch).clickable(
         role = Role.Button, onClickLabel = stringResource(R.string.profile_edit_label), onClick = onEdit),
         contentAlignment = Alignment.Center) {
-        Surface(Modifier.size(NrSize.iconState).border(NrLayout.focusStroke, colors.background, NrShape.circle),
-            NrShape.circle, tint, colors.onPrimary) {
+        NrSurface(NrSurfaceSpec(shape = NrShape.circle, tint = NrSurfaceTint(tint, colors.onPrimary)),
+            Modifier.size(NrSize.iconState).border(NrLayout.focusStroke, colors.background, NrShape.circle)) {
             Box(contentAlignment = Alignment.Center) {
                 NrIcon(NrIconSpec(Icons.Outlined.Edit, stringResource(R.string.profile_edit_label), NrSize.iconMeta))
             }

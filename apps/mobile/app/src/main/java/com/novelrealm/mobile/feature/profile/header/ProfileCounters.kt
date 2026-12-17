@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.profile.header
 
+import androidx.annotation.PluralsRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,18 +9,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
-import androidx.annotation.PluralsRes
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -27,11 +26,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.MemberListTab
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
-import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.spacing.WrappingRow
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.person.FaceStack
 import com.novelrealm.mobile.core.ui.person.PersonIdentity
 import com.novelrealm.mobile.feature.profile.overview.ProfileNavigation
@@ -92,7 +94,7 @@ private fun Counter(count: ProfileCount, figure: Color) {
         contentDescription = spoken
         count.open?.let { open -> onClick { open(); true } }
     }.padding(horizontal = NrSpace.sm), contentAlignment = Alignment.Center) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        NrText(NrTextRole.Secondary, text, options = NrTextOptions(color = colors.onSurfaceVariant))
     }
 }
 
@@ -131,7 +133,8 @@ internal fun KnownFollowers(state: ProfileUiState, navigation: ProfileNavigation
         .padding(start = NrSpace.lg, top = NrSpace.xs, end = NrSpace.lg, bottom = NrSpace.xs),
         horizontalArrangement = Arrangement.spacedBy(NrSpace.sm), verticalAlignment = Alignment.CenterVertically) {
         FaceStack(faces.take(NAMED + 1).map { PersonIdentity(it.id, it.pseudo, it.avatarUrl) })
-        Text(knownLine(faces.map { it.pseudo }, count).resolve(), style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        NrText(NrTextRole.Secondary, knownLine(faces.map { it.pseudo }, count).resolve(),
+            options = NrTextOptions(color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
+                overflow = TextOverflow.Ellipsis))
     }
 }

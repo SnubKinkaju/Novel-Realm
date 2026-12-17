@@ -25,7 +25,9 @@ import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import androidx.compose.material3.Text
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 
 /**
  * Says in words why a profile shows nothing past its identity: the lock sits next to the sentence it stands for. A
@@ -55,8 +57,8 @@ internal fun PrivateProfileNotice(profile: MemberProfileResponse, onUnblock: () 
             NrIcon(NrIconSpec(icon, null, NrSize.iconState))
         }
 
-        Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        Text(detail, style = MaterialTheme.typography.bodyMedium, color = muted, textAlign = TextAlign.Center)
+        NrText(NrTextRole.Section, title, options = NrTextOptions(textAlign = TextAlign.Center))
+        NrText(NrTextRole.Secondary, detail, options = NrTextOptions(color = muted, textAlign = TextAlign.Center))
 
         if (profile.blocked) {
             NrPillButton(NrPillSpec(stringResource(R.string.profile_unblock_label), NrPillStyle.Outlined,

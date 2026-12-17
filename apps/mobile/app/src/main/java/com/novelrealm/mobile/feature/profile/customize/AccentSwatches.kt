@@ -1,15 +1,12 @@
 package com.novelrealm.mobile.feature.profile.customize
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
@@ -19,24 +16,19 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import coil3.compose.AsyncImage
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.color.NrPigment
+import com.novelrealm.mobile.core.designsystem.editor.NrSwatch
+import com.novelrealm.mobile.core.designsystem.editor.NrSwatchSpec
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
-import com.novelrealm.mobile.core.designsystem.shape.NrShape
-import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.AccentPalette
@@ -81,7 +73,6 @@ private data class SwatchChoice(val label: String, val fill: Brush, val icon: Im
 @Composable
 private fun Swatch(swatch: SwatchChoice, chosen: Boolean, enabled: Boolean, select: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val ring = if (chosen) Modifier.border(NrLayout.focusStroke, scheme.onSurface, NrShape.circle) else Modifier
     val url = pictureUrl(swatch.picture)
     val ink = when {
         url != null -> NrSharedTokens.Dark.onMedia
@@ -89,14 +80,11 @@ private fun Swatch(swatch: SwatchChoice, chosen: Boolean, enabled: Boolean, sele
         else -> scheme.onPrimary
     }
 
-    Box(Modifier.size(NrSize.touch).then(ring).padding(NrSpace.xs).clip(NrShape.circle).background(swatch.fill)
-        .selectable(chosen, enabled, Role.RadioButton, onClick = select)
-        .semantics { contentDescription = swatch.label },
-        contentAlignment = Alignment.Center) {
+    NrSwatch(NrSwatchSpec(swatch.label, chosen, enabled = enabled, palette = swatch.fill), select) {
         url?.let { AsyncImage(it, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop) }
 
         if (url != null && chosen) {
-            Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = NrSharedTokens.Opacity.scrim)))
+            Box(Modifier.matchParentSize().background(NrPigment.black.copy(alpha = NrSharedTokens.Opacity.scrim)))
         }
 
         CompositionLocalProvider(LocalContentColor provides ink) {

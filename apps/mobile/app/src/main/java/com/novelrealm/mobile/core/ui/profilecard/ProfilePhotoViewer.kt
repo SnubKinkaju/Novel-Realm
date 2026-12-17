@@ -20,7 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -31,6 +30,7 @@ import coil3.compose.AsyncImage
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.color.NrPigment
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.theme.materialColors
 import com.novelrealm.mobile.core.network.resolveImageUrl
@@ -55,7 +55,7 @@ fun ProfilePhotoViewer(avatarUrl: String, description: String, onClose: () -> Un
     }
 
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().background(Color.Black).then(dismiss)) {
+        Box(Modifier.fillMaxSize().background(NrPigment.black).then(dismiss)) {
             AsyncImage(resolveImageUrl(avatarUrl), description, Modifier.fillMaxSize().transformable(gesture)
                 .graphicsLayer {
                     scaleX = scale

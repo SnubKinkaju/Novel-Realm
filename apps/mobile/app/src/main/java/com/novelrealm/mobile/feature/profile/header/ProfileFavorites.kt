@@ -15,13 +15,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
@@ -29,12 +25,14 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.novelrealm.client.model.MemberAudience
 import com.novelrealm.client.model.ShowcaseNovelResponse
@@ -48,7 +46,11 @@ import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Radius
 import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelCover
@@ -57,7 +59,7 @@ import com.novelrealm.mobile.feature.profile.overview.ProfileUiState
 import com.novelrealm.mobile.feature.profile.showcase.MAX_SHOWCASE
 import com.novelrealm.mobile.feature.profile.showcase.ShowcaseRoute
 
-private val SLOT_MAX_WIDTH = 136.dp
+private val SLOT_MAX_WIDTH = NrSocialGeometry.favoriteCoverLimit
 private val HEADING_TRACKING = 0.12.em
 private const val DASH = 12f
 
@@ -101,10 +103,10 @@ internal fun ProfileFavorites(state: ProfileUiState, navigation: ProfileNavigati
 @Composable
 private fun ShelfHeading(edit: (() -> Unit)?, locale: java.util.Locale) {
     Row(Modifier.fillMaxWidth().heightIn(min = NrSize.touch), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.profile_favorite_novels_title).uppercase(locale),
-            Modifier.weight(1f).semantics { heading() },
-            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = HEADING_TRACKING),
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        NrText(NrTextRole.Inherit, stringResource(R.string.profile_favorite_novels_title).uppercase(locale),
+            Modifier.weight(1f).semantics { heading() }, NrTextOptions(
+                style = MaterialTheme.typography.labelMedium.copy(letterSpacing = HEADING_TRACKING),
+                color = MaterialTheme.colorScheme.onSurfaceVariant))
 
         edit?.let { NrIconButton(NrIconButtonSpec(stringResource(R.string.profile_choose_favorites_description),
             Icons.Outlined.Edit), it) }
@@ -117,10 +119,11 @@ private fun FeaturedNovel(novel: ShowcaseNovelResponse, open: () -> Unit, modifi
         .semantics(mergeDescendants = true) {}) {
         NovelCover(novel.coverImageUrl, null, Modifier.fillMaxWidth().shadow(NrElevation.menu, NrShape.small),
             CoverFrame(shape = NrShape.small, fallbackTitle = novel.title, artworkKey = novel.title))
-        Text(novel.title, Modifier.padding(top = NrSpace.sm), style = MaterialTheme.typography.titleSmall,
-            minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(novel.author, style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        NrText(NrTextRole.Item, novel.title, Modifier.padding(top = NrSpace.sm),
+            NrTextOptions(minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis))
+        NrText(NrTextRole.Caption, novel.author,
+            options = NrTextOptions(color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                overflow = TextOverflow.Ellipsis))
     }
 }
 
@@ -133,10 +136,10 @@ private fun EmptyShelf(choose: () -> Unit, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NrSpace.lg)) {
         NrIcon(NrIconSpec(Icons.Outlined.Add, null))
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.profile_favorites_empty_title), style = MaterialTheme.typography.titleSmall)
-            Text(pluralStringResource(R.plurals.profile_favorites_maximum_help, MAX_SHOWCASE, MAX_SHOWCASE),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant)
+            NrText(NrTextRole.Item, stringResource(R.string.profile_favorites_empty_title))
+            NrText(NrTextRole.Detail,
+                pluralStringResource(R.plurals.profile_favorites_maximum_help, MAX_SHOWCASE, MAX_SHOWCASE),
+                options = NrTextOptions(color = colors.onSurfaceVariant))
         }
     }
 }

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -15,14 +14,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 
-internal val RailWidth = 40.dp
-private val NodeSize = 28.dp
-private val LineWidth = 2.dp
+internal val RailWidth = NrSocialGeometry.avatar
+private val NodeSize = NrSocialGeometry.compactAvatar
+private val LineWidth = NrLayout.focusStroke
 
 /** Where the line of the timeline runs past a node: from above it, below it, or both. */
 internal data class RailSpan(val above: Boolean, val below: Boolean)
@@ -46,7 +48,7 @@ internal fun ActivityRail(icon: ImageVector, span: RailSpan, modifier: Modifier 
     }) {
         Box(Modifier.align(Alignment.TopCenter).padding(top = NrSpace.xs).size(NodeSize).clip(NrShape.circle)
             .background(colors.secondaryContainer), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(NrSize.iconMeta), tint = colors.onSecondaryContainer)
+            NrIcon(NrIconSpec(icon, null), Modifier.size(NrSize.iconMeta), tint = colors.onSecondaryContainer)
         }
     }
 }

@@ -34,8 +34,7 @@ import com.novelrealm.mobile.core.designsystem.pager.rememberNrCollapsingState
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
-import com.novelrealm.mobile.core.ui.noticequeue.memberNotice
-import com.novelrealm.mobile.core.ui.noticequeue.memberNotices
+import com.novelrealm.mobile.core.ui.noticequeue.memberErrors
 import com.novelrealm.mobile.core.ui.opening.Opening
 import com.novelrealm.mobile.core.ui.opening.ReportOpened
 import com.novelrealm.mobile.core.ui.profilecard.ProfileTheme
@@ -78,8 +77,7 @@ internal fun ProfileContent(
         heroMode(state, chrome)) { ProfileTopActions(state, navigation) { onAction(ProfileAction.Change(it)) } }
 
     val frame = if (navigation.onBack == null) NrFrame.Tab(bar) else NrFrame.Detail(bar)
-    val notices = state.notices.map { memberNotice(it.id, it.message, it.undo != null) }
-    val queue = memberNotices(notices) { id, undo -> onAction(ProfileAction.NoticeHandled(id, undo)) }
+    val queue = memberErrors(state.notices) { onAction(ProfileAction.NoticeHandled(it)) }
     val refreshes = remember { ProfileRefreshes() }
     val feedback = profileFeedback(state, refreshes.tabRefreshing) {
         onAction(ProfileAction.Pull)

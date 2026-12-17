@@ -14,11 +14,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -27,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -34,19 +32,23 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.MemberCommentResponse
 import com.novelrealm.client.model.MentionResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.surface.NrDivider
 import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerLine
@@ -61,8 +63,8 @@ import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelCover
 import com.novelrealm.mobile.core.ui.novel.titleNamesNumber
 
-private val ContextCoverWidth = 32.dp
-private val PassageBarWidth = 3.dp
+private val ContextCoverWidth = NrSocialGeometry.inlineCover
+private val PassageBarWidth = NrSocialGeometry.quoteRule
 private const val SEPARATOR_ALPHA = 0.5f
 private const val PASSAGE_LINES = 3
 
@@ -130,8 +132,7 @@ private fun CommentSeparator(row: CommentRow) {
     if (row.first) {
         Spacer(Modifier.height(NrSpace.md))
     } else {
-        HorizontalDivider(Modifier.padding(start = start, end = NrSpace.lg, bottom = NrSpace.md),
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = SEPARATOR_ALPHA))
+        NrDivider(Modifier.padding(start = start, end = NrSpace.lg, bottom = NrSpace.md).alpha(SEPARATOR_ALPHA))
     }
 }
 
@@ -144,10 +145,10 @@ private fun CommentContext(comment: MemberCommentResponse, onNovel: () -> Unit) 
             Modifier.width(ContextCoverWidth).clickable(onClick = onNovel),
             CoverFrame(shape = NrShape.tiny, fallbackTitle = comment.novelTitle))
         Column(Modifier.weight(1f)) {
-            Text(comment.novelTitle, style = MaterialTheme.typography.titleSmall, maxLines = 1,
-                overflow = TextOverflow.Ellipsis)
-            Muted { Text(chapterLabel(comment), style = MaterialTheme.typography.labelMedium, maxLines = 1,
-                overflow = TextOverflow.Ellipsis) }
+            NrText(NrTextRole.Item, comment.novelTitle,
+                options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis))
+            Muted { NrText(NrTextRole.Meta, chapterLabel(comment),
+                options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis)) }
         }
 
         Muted { NrText(NrTextRole.Meta, relativeTimeLabel(comment.createdAt).resolve()) }
@@ -163,13 +164,14 @@ private fun CommentQuote(comment: MemberCommentResponse) {
         excerpt != null -> {
             val bar = MaterialTheme.colorScheme.primary
 
-            Muted { Text(excerpt, Modifier.passageBar(bar), style = MaterialTheme.typography.bodyMedium,
-                fontStyle = FontStyle.Italic, maxLines = PASSAGE_LINES, overflow = TextOverflow.Ellipsis) }
+            Muted { NrText(NrTextRole.Secondary, excerpt, Modifier.passageBar(bar),
+                NrTextOptions(fontStyle = FontStyle.Italic, maxLines = PASSAGE_LINES,
+                    overflow = TextOverflow.Ellipsis)) }
         }
         comment.reply -> Muted {
             Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.xs),
                 verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.AutoMirrored.Outlined.Reply, null, Modifier.size(NrSize.iconMeta))
+                NrIcon(NrIconSpec(Icons.AutoMirrored.Outlined.Reply, null), Modifier.size(NrSize.iconMeta))
                 NrText(NrTextRole.Meta, stringResource(R.string.profile_comment_replying_to_label))
             }
         }
@@ -227,7 +229,7 @@ private fun Counter(icon: androidx.compose.ui.graphics.vector.ImageVector, count
     val description = pluralStringResource(label, count.toInt(), count.toInt())
     Row(Modifier.semantics(mergeDescendants = true) { contentDescription = description },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NrSpace.xs)) {
-        Icon(icon, description, Modifier.size(NrSize.iconMeta))
+        NrIcon(NrIconSpec(icon, description), Modifier.size(NrSize.iconMeta))
         NrText(NrTextRole.Meta, count.toString())
     }
 }

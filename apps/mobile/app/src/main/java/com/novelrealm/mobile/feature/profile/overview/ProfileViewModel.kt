@@ -9,7 +9,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.MemberProfileResponse
 import com.novelrealm.client.model.UserResponse
 import com.novelrealm.mobile.core.data.account.MemberCommand
-import com.novelrealm.mobile.core.data.account.MemberNotice
 import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
 import com.novelrealm.mobile.core.data.account.UserRepository
@@ -60,7 +59,10 @@ class ProfileViewModel(
                 refresh()
             }
             is ProfileAction.Change -> state.value.profile?.member?.id?.let { change(it, action.command) }
-            is ProfileAction.NoticeHandled -> resolve(action)
+            is ProfileAction.SuggestionError -> state.update { it.copy(notices = it.notices + action.feedback) }
+            is ProfileAction.NoticeHandled -> state.update { current ->
+                current.copy(notices = current.notices.filterNot { it.id == action.id })
+            }
             ProfileAction.CloseSimilar -> state.update { it.copy(similar = false) }
         }
     }
@@ -118,7 +120,7 @@ class ProfileViewModel(
         }
     }
 
-    private fun change(id: Long, command: MemberCommand, undoing: Boolean = false) {
+    private fun change(id: Long, command: MemberCommand) {
         if (preview || state.value.busy) return
 
         read?.cancel()
@@ -127,25 +129,16 @@ class ProfileViewModel(
             when (val result = relationships.change(id, command)) {
                 is ApiResult.Error -> {
                     state.update {
-                        it.copy(busy = false, notices = it.notices + MemberNotice(MemberFeedback.Failure(result)))
+                        it.copy(busy = false, notices = it.notices + MemberFeedback(result))
                     }
 
                     refresh()
                 }
                 is ApiResult.Success -> {
-                    state.update { it.afterCommand(id, command, result.data, undoing) }
+                    state.update { it.afterCommand(command, result.data) }
                     refresh()
                 }
             }
-        }
-    }
-
-    private fun resolve(action: ProfileAction.NoticeHandled) {
-        val notice = state.value.notices.firstOrNull { it.id == action.id } ?: return
-        state.update { it.copy(notices = it.notices - notice) }
-
-        if (action.undo && notice.undo != null && notice.memberId != null) {
-            change(notice.memberId, notice.undo, undoing = true)
         }
     }
 
