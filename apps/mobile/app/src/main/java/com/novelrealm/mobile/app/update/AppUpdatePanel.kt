@@ -3,34 +3,35 @@ package com.novelrealm.mobile.app.update
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.button.NrButton
+import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
+import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
+import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
+import com.novelrealm.mobile.core.designsystem.dialog.NrDialog
+import com.novelrealm.mobile.core.designsystem.placeholder.NrProgress
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import java.io.File
-import com.novelrealm.mobile.R
 
 private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
 
@@ -63,7 +64,7 @@ fun AppUpdatePanel(
 }
 
 @Composable
-private fun AppUpdateDialog(
+internal fun AppUpdateDialog(
     offer: UpdateOffer,
     download: UpdateDownload,
     onAction: (AppUpdateAction) -> Unit,
@@ -72,113 +73,65 @@ private fun AppUpdateDialog(
     val uriHandler = LocalUriHandler.current
     val canPutOff = !offer.required && download !is UpdateDownload.Running
 
-    AlertDialog(
-        onDismissRequest = { if (canPutOff) onAction(AppUpdateAction.Dismiss) },
-        properties = DialogProperties(dismissOnBackPress = canPutOff, dismissOnClickOutside = canPutOff),
-        modifier = modifier,
-        icon = { Icon(Icons.Filled.SystemUpdate, contentDescription = null) },
-        title = { Text(stringResource(if (offer.required) R.string.app_update_required_title
-            else R.string.app_update_available_title)) },
-        text = { AppUpdateMessage(offer = offer, download = download) },
-        confirmButton = {
-            when (download) {
-                UpdateDownload.Idle -> TextButton(onClick = { onAction(AppUpdateAction.Download) }) {
-                    Text(stringResource(R.string.app_update_install_label))
-                }
+    val putOff = { onAction(AppUpdateAction.Dismiss) }
+    val title = if (offer.required) R.string.app_update_required_title else R.string.app_update_available_title
 
-                is UpdateDownload.Running -> TextButton(onClick = {}, enabled = false) {
-                    Text(stringResource(R.string.app_update_downloading_state))
-                }
-                is UpdateDownload.Ready -> TextButton(onClick = { onAction(AppUpdateAction.Install) }) {
-                    Text(stringResource(R.string.app_update_installing_label))
-                }
+    NrDialog(stringResource(title), putOff.takeIf { canPutOff }, modifier) {
+        AppUpdateMessage(offer, download)
+        AppUpdatePrimaryButton(download, onAction)
 
-                is UpdateDownload.Failed -> TextButton(onClick = { onAction(AppUpdateAction.Download) }) {
-                    Text(stringResource(R.string.common_retry))
-                }
-            }
-        },
-        dismissButton = {
-            AppUpdateSecondaryButtons(
-                notesUrl = offer.notesUrl,
-                canPutOff = canPutOff,
-                onOpenNotes = uriHandler::openUri,
-                onPutOff = { onAction(AppUpdateAction.Dismiss) },
-            )
-        },
-    )
+        offer.notesUrl?.let { notes ->
+            NrButton(NrButtonSpec(stringResource(R.string.app_update_whats_new_title), NrButtonKind.Secondary),
+                { uriHandler.openUri(notes) }, Modifier.fillMaxWidth())
+        }
+
+        if (canPutOff) {
+            NrButton(NrButtonSpec(stringResource(R.string.app_update_later_label), NrButtonKind.Text),
+                putOff, Modifier.fillMaxWidth())
+        }
+    }
 }
 
 @Composable
 private fun AppUpdateMessage(offer: UpdateOffer, download: UpdateDownload) {
-    Column {
-        Text(
-            text = stringResource(R.string.app_update_version_available_message, offer.version, offer.installedVersion),
-            style = MaterialTheme.typography.bodyMedium,
-        )
+    val colors = MaterialTheme.colorScheme
 
-        if (offer.required) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.app_update_unsupported_message),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
+    NrText(NrTextRole.Secondary, stringResource(R.string.app_update_version_available_message, offer.version,
+        offer.installedVersion))
 
-        when (download) {
-            UpdateDownload.Idle -> Unit
-            is UpdateDownload.Running -> {
-                Spacer(Modifier.height(16.dp))
+    if (offer.required) {
+        NrText(NrTextRole.Secondary, stringResource(R.string.app_update_unsupported_message),
+            options = NrTextOptions(color = colors.error))
+    }
 
-                val progress = download.progress
-
-                if (progress == null) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                } else {
-                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-                }
-            }
-
-            is UpdateDownload.Ready -> {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.app_update_downloaded_message),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            is UpdateDownload.Failed -> {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = download.message.resolve(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-        }
+    when (download) {
+        UpdateDownload.Idle -> Unit
+        is UpdateDownload.Running -> NrProgress(download.progress?.let { value -> { value } }, Modifier.fillMaxWidth())
+        is UpdateDownload.Ready -> NrText(NrTextRole.Detail, stringResource(R.string.app_update_downloaded_message),
+            options = NrTextOptions(color = colors.onSurfaceVariant))
+        is UpdateDownload.Failed -> NrText(NrTextRole.Detail, download.message.resolve(),
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite }, NrTextOptions(color = colors.error))
     }
 }
 
 @Composable
-private fun AppUpdateSecondaryButtons(
-    notesUrl: String?,
-    canPutOff: Boolean,
-    onOpenNotes: (String) -> Unit,
-    onPutOff: () -> Unit,
-) {
-    Row {
-        if (notesUrl != null) {
-            TextButton(onClick = { onOpenNotes(notesUrl) }) {
-                Text(stringResource(R.string.app_update_whats_new_title))
-            }
-        }
-
-        if (canPutOff) {
-            TextButton(onClick = onPutOff) { Text(stringResource(R.string.app_update_later_label)) }
-        }
+private fun AppUpdatePrimaryButton(download: UpdateDownload, onAction: (AppUpdateAction) -> Unit) {
+    val label = when (download) {
+        UpdateDownload.Idle -> R.string.app_update_install_label
+        is UpdateDownload.Running -> R.string.app_update_downloading_state
+        is UpdateDownload.Ready -> R.string.app_update_installing_label
+        is UpdateDownload.Failed -> R.string.common_retry
     }
+
+    val state = if (download is UpdateDownload.Running) NrButtonStatus.Disabled else NrButtonStatus.Ready
+
+    NrButton(NrButtonSpec(stringResource(label), state = state, icon = Icons.Filled.SystemUpdate), {
+        when (download) {
+            UpdateDownload.Idle, is UpdateDownload.Failed -> onAction(AppUpdateAction.Download)
+            is UpdateDownload.Ready -> onAction(AppUpdateAction.Install)
+            is UpdateDownload.Running -> Unit
+        }
+    }, Modifier.fillMaxWidth())
 }
 
 /**
