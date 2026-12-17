@@ -17,10 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,27 +27,35 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.pluralStringResource
-import com.novelrealm.mobile.R
 import com.novelrealm.client.model.ShowcaseNovelResponse
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.surface.NrSurface
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceRole
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.ContentAlpha
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Radius
 import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelCover
 
-private val SLOT_WIDTH = 72.dp
-private val ROW_COVER_WIDTH = 40.dp
+private val SLOT_WIDTH = NrSocialGeometry.showcaseCover
+private val ROW_COVER_WIDTH = NrSocialGeometry.cover
 private const val DASH = 10f
 
 /**
@@ -81,16 +86,18 @@ private fun SlotsHeader(count: Int) {
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(pluralStringResource(R.plurals.profile_showcase_limit_title, MAX_SHOWCASE, MAX_SHOWCASE),
-                style = MaterialTheme.typography.titleSmall)
-            Text(stringResource(R.string.profile_showcase_order_help),
-                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            NrText(NrTextRole.Item,
+                pluralStringResource(R.plurals.profile_showcase_limit_title, MAX_SHOWCASE, MAX_SHOWCASE))
+            NrText(NrTextRole.Detail, stringResource(R.string.profile_showcase_order_help),
+                options = NrTextOptions(color = colors.onSurfaceVariant))
         }
 
-        Surface(shape = NrShape.pill, color = if (full) colors.primary else colors.surfaceContainerHigh,
-            contentColor = if (full) colors.onPrimary else colors.onSurface) {
-            Text("$count/$MAX_SHOWCASE", Modifier.padding(horizontal = NrSpace.md, vertical = NrSpace.xs),
-                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        val role = if (full) NrSurfaceRole.Primary else NrSurfaceRole.Raised
+
+        NrSurface(NrSurfaceSpec(role, NrShape.pill)) {
+            NrText(NrTextRole.Label, "$count/$MAX_SHOWCASE",
+                Modifier.padding(horizontal = NrSpace.md, vertical = NrSpace.xs),
+                NrTextOptions(fontWeight = FontWeight.Bold))
         }
     }
 }
@@ -102,9 +109,9 @@ private fun ChosenPlace(novel: ShowcaseNovelResponse, remove: () -> Unit) {
         onClick = remove)) {
         NovelCover(novel.coverImageUrl, novel.title, Modifier.fillMaxWidth(), CoverFrame(shape = NrShape.small,
             fallbackTitle = novel.title, artworkKey = novel.title))
-        Surface(Modifier.align(Alignment.TopEnd).offset(x = NrSpace.xs, y = -NrSpace.xs).size(NrSize.iconInline),
-            NrShape.circle, MaterialTheme.colorScheme.inverseSurface, MaterialTheme.colorScheme.inverseOnSurface) {
-            Icon(Icons.Outlined.Close, null, Modifier.padding(NrSpace.hair))
+        NrSurface(NrSurfaceSpec(NrSurfaceRole.Inverse, NrShape.circle),
+            Modifier.align(Alignment.TopEnd).offset(x = NrSpace.xs, y = -NrSpace.xs).size(NrSize.iconInline)) {
+            NrIcon(NrIconSpec(Icons.Outlined.Close, null), Modifier.padding(NrSpace.hair))
         }
     }
 }
@@ -140,13 +147,15 @@ internal fun ShowcaseChoiceRow(choice: ShowcaseChoice, onToggle: () -> Unit) {
         NovelCover(novel.coverImageUrl, null, Modifier.width(ROW_COVER_WIDTH).clip(NrShape.tiny),
             CoverFrame(shape = NrShape.tiny, fallbackTitle = novel.title, artworkKey = novel.title))
         Column(Modifier.weight(1f)) {
-            Text(novel.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2,
-                overflow = TextOverflow.Ellipsis)
-            Text(novel.author, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            NrText(NrTextRole.Body, novel.title,
+                options = NrTextOptions(maxLines = 2, overflow = TextOverflow.Ellipsis))
+            NrText(NrTextRole.Detail, novel.author,
+                options = NrTextOptions(color = colors.onSurfaceVariant, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis))
         }
 
         val mark = if (choice.chosen) Icons.Filled.CheckCircle else Icons.Outlined.Circle
-        Icon(mark, null, Modifier.size(NrSize.iconAction), tint = if (choice.chosen) colors.primary else colors.outline)
+        NrIcon(NrIconSpec(mark, null), Modifier.size(NrSize.iconAction),
+            tint = if (choice.chosen) colors.primary else colors.outline)
     }
 }

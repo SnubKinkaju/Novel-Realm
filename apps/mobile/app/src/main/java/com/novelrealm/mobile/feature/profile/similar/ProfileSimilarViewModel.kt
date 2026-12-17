@@ -25,6 +25,7 @@ class ProfileSimilarViewModel(handle: SavedStateHandle, relationships: Relations
     fun onAction(action: ProfileSimilarAction) {
         when (action) {
             is ProfileSimilarAction.Follow -> deck.follow(action.memberId)
+            is ProfileSimilarAction.NoticeHandled -> deck.resolve(action.id)
             is ProfileSimilarAction.Dismiss -> deck.dismiss(action.memberId)
         }
     }

@@ -10,9 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
@@ -26,7 +24,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSize
 import com.novelrealm.mobile.core.designsystem.button.NrFixedPillWidth
@@ -36,10 +33,16 @@ import com.novelrealm.mobile.core.designsystem.button.NrPillSpec
 import com.novelrealm.mobile.core.designsystem.button.NrPillStyle
 import com.novelrealm.mobile.core.designsystem.gesture.NrPressActions
 import com.novelrealm.mobile.core.designsystem.gesture.nrPress
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonBlock
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
@@ -109,13 +112,13 @@ private fun Identity(spec: PersonRowSpec) {
     val colors = MaterialTheme.colorScheme
 
     Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-        Text(spec.person.pseudo, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Medium, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        NrText(NrTextRole.Body, spec.person.pseudo, Modifier.weight(1f, fill = false),
+            NrTextOptions(fontWeight = FontWeight.Medium, color = colors.onSurface, maxLines = 1,
+                overflow = TextOverflow.Ellipsis))
 
         if (spec.marks.privateProfile) {
-            Icon(Icons.Outlined.Lock, stringResource(R.string.ui_person_private_description),
-                Modifier.padding(start = NrSpace.xs).size(NrSize.iconMeta),
-                tint = colors.onSurfaceVariant)
+            NrIcon(NrIconSpec(Icons.Outlined.Lock, stringResource(R.string.ui_person_private_description)),
+                Modifier.padding(start = NrSpace.xs).size(NrSize.iconMeta), tint = colors.onSurfaceVariant)
         }
     }
 }
@@ -131,8 +134,9 @@ private fun DetailLine(spec: PersonRowSpec) {
         Alignment.CenterVertically) {
         spec.reason?.let { ReasonFaces(it) }
 
-        Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        NrText(NrTextRole.Meta, text,
+            options = NrTextOptions(color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                overflow = TextOverflow.Ellipsis))
     }
 }
 
@@ -181,9 +185,9 @@ internal fun String.foldedBio(): String? = trim().replace(Whitespace, " ").takeI
 
 private const val NAME_WIDTH = 0.6f
 private const val LINE_WIDTH = 0.4f
-private val NameHeight = 14.dp
-private val LineGap = 6.dp
-private val LineHeight = 12.dp
+private val NameHeight = NrSocialGeometry.nameHeight
+private val LineGap = NrSocialGeometry.lineGap
+private val LineHeight = NrSpace.md
 
 /** A [PersonRow] being loaded: the avatar, the name, one line and the pill, in the row's geometry. */
 @Composable

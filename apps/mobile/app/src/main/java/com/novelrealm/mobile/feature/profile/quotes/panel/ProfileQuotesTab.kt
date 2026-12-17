@@ -16,17 +16,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import com.novelrealm.mobile.R
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.core.designsystem.chip.NrFilterPills
 import com.novelrealm.mobile.core.designsystem.choice.NrChoice
 import com.novelrealm.mobile.core.designsystem.choice.NrChoiceGroup
 import com.novelrealm.mobile.core.designsystem.lift.NrLiftState
 import com.novelrealm.mobile.core.designsystem.lift.NrLiftTarget
 import com.novelrealm.mobile.core.designsystem.lift.rememberNrLiftState
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.feature.profile.content.TabPlaceholder
 import com.novelrealm.mobile.feature.profile.paging.ProfilePageFooter
@@ -41,7 +41,7 @@ import com.novelrealm.mobile.feature.profile.quotes.grid.TileLift
 import com.novelrealm.mobile.feature.profile.quotes.grid.TileLook
 
 /** Two tiles side by side on a phone, down to a 360 dp one, more on a wider screen. */
-private val TileMinWidth = 140.dp
+private val TileMinWidth = NrSocialGeometry.quoteTile
 
 /** Three rows of two tiles, a phone's screen below the header. */
 private const val SKELETON_TILES = 6

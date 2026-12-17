@@ -14,22 +14,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
-import com.novelrealm.mobile.R
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.MemberStatsResponse
 import com.novelrealm.client.model.StatsNovelResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.designsystem.chart.NrBarChart
 import com.novelrealm.mobile.core.designsystem.chart.NrHeatmap
@@ -37,11 +35,13 @@ import com.novelrealm.mobile.core.designsystem.chart.NrStat
 import com.novelrealm.mobile.core.designsystem.chart.NrStatFigure
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrSurface
 import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceRole
 import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
 import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelCover
@@ -49,7 +49,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.TimeZone
 
-private val CoverWidth = 40.dp
+private val CoverWidth = NrSocialGeometry.cover
 private const val MILLIS_PER_HOUR = 60 * 60 * 1000L
 private const val HOURS_LABELLED_EVERY = 6
 
@@ -58,7 +58,7 @@ private const val HOURS_LABELLED_EVERY = 6
 internal fun StatsSection(title: String, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg, vertical = NrSpace.md),
         verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        NrText(NrTextRole.Section, title, Modifier.semantics { heading() })
         content()
     }
 }
@@ -154,12 +154,12 @@ internal fun StatsNovels(stats: MemberStatsResponse, onNovel: (CommunityNovel) -
 private fun TopNovel(rank: Int, novel: StatsNovelResponse, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = NrSize.touch).clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
-        Text("$rank", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        NrText(NrTextRole.Section, "$rank", options = NrTextOptions(color = MaterialTheme.colorScheme.primary))
         NovelCover(novel.coverImageUrl, null, Modifier.width(CoverWidth),
             CoverFrame(shape = NrShape.tiny, fallbackTitle = novel.title))
         Column(Modifier.weight(1f)) {
-            Text(novel.title, style = MaterialTheme.typography.titleSmall, maxLines = 2,
-                overflow = TextOverflow.Ellipsis)
+            NrText(NrTextRole.Item, novel.title,
+                options = NrTextOptions(maxLines = 2, overflow = TextOverflow.Ellipsis))
             NrText(NrTextRole.Meta, pluralStringResource(R.plurals.profile_stats_chapter_count,
                 novel.chapters.toInt(), novel.chapters))
         }

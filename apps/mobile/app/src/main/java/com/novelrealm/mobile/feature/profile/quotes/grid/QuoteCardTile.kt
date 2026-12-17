@@ -18,9 +18,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -29,18 +27,20 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.color.NrPigment
 import com.novelrealm.mobile.core.designsystem.gesture.NrPressActions
 import com.novelrealm.mobile.core.designsystem.gesture.nrPress
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.lift.NrLiftState
 import com.novelrealm.mobile.core.designsystem.lift.NrLiftTarget
 import com.novelrealm.mobile.core.designsystem.lift.nrLift
@@ -50,6 +50,7 @@ import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
@@ -158,9 +159,9 @@ private fun QuoteFace(tile: QuoteTile, card: QuoteCard, label: String) {
 private fun TextQuote(tile: QuoteTile, label: String) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(NrSpace.md)
         .semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.SpaceBetween) {
-        Text(stringResource(R.string.profile_quote_text, tile.passage.original),
-            style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic,
-            maxLines = FALLBACK_LINES, overflow = TextOverflow.Ellipsis)
+        NrText(NrTextRole.Secondary, stringResource(R.string.profile_quote_text, tile.passage.original),
+            options = NrTextOptions(fontStyle = FontStyle.Italic, maxLines = FALLBACK_LINES,
+                overflow = TextOverflow.Ellipsis))
         NrText(NrTextRole.Meta, label)
     }
 }
@@ -174,7 +175,7 @@ private fun TileMarks(tile: QuoteTile, look: TileLook) {
     Box(Modifier.fillMaxSize()) {
         if (look.selected) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface.copy(alpha = SELECTED_ALPHA)))
-            Icon(Icons.Filled.CheckCircle, null, Modifier.align(Alignment.TopEnd).padding(NrSpace.sm)
+            NrIcon(NrIconSpec(Icons.Filled.CheckCircle, null), Modifier.align(Alignment.TopEnd).padding(NrSpace.sm)
                 .size(NrSize.iconAction), tint = MaterialTheme.colorScheme.primary)
         }
 
@@ -201,7 +202,7 @@ private fun TileMarks(tile: QuoteTile, look: TileLook) {
 @Composable
 private fun TileBadge(icon: ImageVector, description: String, modifier: Modifier = Modifier) {
     Box(modifier.padding(NrSpace.sm).size(NrSize.iconAction + NrSpace.xs).clip(NrShape.circle)
-        .background(Color.Black.copy(alpha = NrSharedTokens.Opacity.scrim)), contentAlignment = Alignment.Center) {
-        Icon(icon, description, Modifier.size(NrSize.iconMeta), tint = NrSharedTokens.Dark.onMedia)
+        .background(NrPigment.black.copy(alpha = NrSharedTokens.Opacity.scrim)), contentAlignment = Alignment.Center) {
+        NrIcon(NrIconSpec(icon, description), Modifier.size(NrSize.iconMeta), tint = NrSharedTokens.Dark.onMedia)
     }
 }
