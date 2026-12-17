@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="apps/mobile/app/src/main/ic_launcher-playstore.png" alt="Novel Realm logo" width="96"/>
+<img src="docs/assets/logo.png" alt="Novel Realm logo" width="96"/>
 
 # Novel Realm
 
