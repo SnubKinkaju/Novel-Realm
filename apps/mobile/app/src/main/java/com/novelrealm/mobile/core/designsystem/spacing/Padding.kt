@@ -2,14 +2,14 @@
 package com.novelrealm.mobile.core.designsystem.spacing
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Space
 
 object Padding {
-    val extraSmall = 4.dp
-    val small = 8.dp
-    val medium = 16.dp
-    val large = 24.dp
-    val extraLarge = 32.dp
+    val extraSmall = Space.xs
+    val small = Space.sm
+    val medium = Space.lg
+    val large = Space.xxl
+    val extraLarge = Space.section
 }
 
 val MaterialTheme.padding: Padding get() = Padding

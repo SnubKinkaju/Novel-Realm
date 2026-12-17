@@ -12,12 +12,28 @@ import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 
 internal val TypeFamily = CatalogFamily("Typographie") {
-    val samples = listOf("Les Marées d’Ardent", "Bibliothèque", "Votre collection", "Cette semaine", "Le Sommet rouge",
-        "La mer s’était retirée pendant la nuit.", "Le prochain chapitre est disponible.",
-            "Reprendre la lecture", "Chapitre 12 sur 40")
-
     Column(Modifier.verticalScroll(rememberScrollState()).padding(NrSpace.lg),
         verticalArrangement = Arrangement.spacedBy(NrSpace.lg)) {
-        NrTextRole.entries.zip(samples).forEach { (role, example) -> NrText(role, example) }
+        NrTextRole.entries.forEach { role -> NrText(role, samples.getValue(role)) }
     }
 }
+
+private val samples = mapOf(
+    NrTextRole.Display to "Les Marées d’Ardent",
+    NrTextRole.Headline to "Bibliothèque",
+    NrTextRole.Title to "Votre collection",
+    NrTextRole.Section to "Cette semaine",
+    NrTextRole.Item to "Le Sommet rouge",
+    NrTextRole.Body to "La mer s’était retirée pendant la nuit.",
+    NrTextRole.Secondary to "Le prochain chapitre est disponible.",
+    NrTextRole.Detail to "Téléchargé sur cet appareil",
+    NrTextRole.Label to "Reprendre la lecture",
+    NrTextRole.Meta to "Chapitre 12 sur 40",
+    NrTextRole.Subhead to "Les lectures de la semaine",
+    NrTextRole.Caption to "Illustration de couverture",
+    NrTextRole.Header to "Publications",
+    NrTextRole.Post to "Cette fin change tout. Quelle sera la suite ?",
+    NrTextRole.PostName to "Camille",
+    NrTextRole.FocusName to "Alix",
+    NrTextRole.Inherit to "Texte hérité du composant parent",
+)
