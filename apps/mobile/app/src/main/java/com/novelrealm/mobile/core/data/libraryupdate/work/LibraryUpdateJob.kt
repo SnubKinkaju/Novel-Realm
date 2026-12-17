@@ -16,6 +16,7 @@ import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.library.schedule.FetchDay
 import com.novelrealm.mobile.core.data.libraryupdate.run.LibraryUpdateRestrictions
 import com.novelrealm.mobile.core.data.libraryupdate.run.LibraryUpdateRunner
+import com.novelrealm.mobile.core.data.libraryupdate.run.ManualUpdate
 import com.novelrealm.mobile.core.data.libraryupdate.run.RunnerInput
 import com.novelrealm.mobile.core.data.libraryupdate.run.ServerFirstStep
 import com.novelrealm.mobile.core.data.libraryupdate.run.ServerStepResult
@@ -35,13 +36,19 @@ import kotlinx.coroutines.coroutineScope
 /** What one run asks: the periodic run or the member's, the shelf they asked for, the profile they asked it in. */
 data class UpdateRequest(val periodic: Boolean, val categoryId: Long? = null, val profile: String? = null)
 
+/** A queue can warn about a large source, and for a manual run it also tells the screen what will be checked. */
+class QueueFeedback(
+    val manual: suspend (ManualUpdate) -> Unit = {},
+    val warnSize: (Collection<Int>) -> Unit = {},
+)
+
 /** What a run tells the member and the other jobs: the notifications, the downloads, the link lane, the log. */
 class JobOutputs(
     val progress: UpdateProgress,
     val announce: suspend (UpdateReport, String) -> Unit,
     val download: suspend (List<UpdatedNovel>) -> Unit,
     val requestLinks: suspend (List<Long>) -> Unit,
-    val warnSize: (Collection<Int>) -> Unit = {},
+    val feedback: QueueFeedback,
     val log: (String) -> Unit = {},
 )
 
@@ -76,25 +83,34 @@ class LibraryUpdateJob(
 
         if (request.profile != null && request.profile != profile.name) return
 
-        preferences.lastUpdatedTimestamp.set(clock.now().toEpochMilliseconds())
+        val (queue, skipped) = LibraryUpdateRestrictions.queue(inputs.library(), scopeOf(request))
 
-        val queue = LibraryUpdateRestrictions.queue(inputs.library(), scopeOf(request))
+        if (!inputs.isCurrent(profile.generation)) return
 
-        outputs.warnSize(queue.groupingBy { it.novel.source }.eachCount().values)
+        val manual = if (request.periodic) null else ManualUpdate(request.categoryId, queue.size, skipped)
 
-        val withServer = request.periodic && inputs.signedIn()
-        val (report, step) = coroutineScope {
-            val server = if (withServer) async { inputs.serverStep.run() } else null
-            val report = runner.run(queue, RunnerInput(preferences.autoUpdateMetadata.get(), outputs.progress,
-                stillOpen = { inputs.isCurrent(profile.generation) }))
+        manual?.let { outputs.feedback.manual(it) }
 
-            report to server?.await()
-        }
+        outputs.feedback.warnSize(queue.groupingBy { it.novel.source }.eachCount().values)
+
+        val (report, step) = fetch(queue, profile, withServer = request.periodic && inputs.signedIn())
 
         step?.let { outputs.log("server step: ${it.editions} editions, ${it.elapsed}, answered ${it.answered}") }
 
         // Another profile opened meanwhile: these ids are not its own
-        if (!inputs.isCurrent(profile.generation)) return
+        if (inputs.isCurrent(profile.generation)) {
+            publish(profile, report, step, clock)
+
+            if (manual != null && queue.isNotEmpty() && inputs.isCurrent(profile.generation)) {
+                outputs.feedback.manual(manual.finished(report))
+            }
+        }
+    }
+
+    private suspend fun publish(profile: RunProfile, report: UpdateReport, step: ServerStepResult?, clock: Clock) {
+        if (report.checked > 0 || step?.checkedEditions() == true) {
+            preferences.lastUpdatedTimestamp.set(clock.now().toEpochMilliseconds())
+        }
 
         val announced = report.copy(updated = merged(report.updated, step))
 
@@ -103,6 +119,16 @@ class LibraryUpdateJob(
         preferences.newUpdatesCount.getAndSet { it + announced.updated.sumOf { novel -> novel.chapters.size } }
 
         if (inputs.signedIn()) outputs.requestLinks(report.updated.map { it.novel.id })
+    }
+
+    private fun ServerStepResult.checkedEditions() = editions > 0 && (answered || announced.isNotEmpty())
+
+    private suspend fun fetch(queue: List<LibraryNovel>, profile: RunProfile, withServer: Boolean) = coroutineScope {
+        val server = if (withServer) async { inputs.serverStep.run() } else null
+        val report = runner.run(queue, RunnerInput(preferences.autoUpdateMetadata.get(), outputs.progress,
+            stillOpen = { inputs.isCurrent(profile.generation) }))
+
+        report to server?.await()
     }
 
     private fun scopeOf(request: UpdateRequest): UpdateScope = UpdateScope(

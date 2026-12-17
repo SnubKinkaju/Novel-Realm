@@ -18,6 +18,7 @@ import com.novelrealm.mobile.core.data.libraryupdate.notify.LibraryUpdateAction
 import com.novelrealm.mobile.core.data.libraryupdate.notify.LibraryUpdateActions
 import com.novelrealm.mobile.core.data.libraryupdate.notify.LibraryUpdateNotifier
 import com.novelrealm.mobile.core.data.libraryupdate.run.LibraryUpdateRunner
+import com.novelrealm.mobile.core.data.libraryupdate.run.ManualUpdateStore
 import com.novelrealm.mobile.core.data.libraryupdate.run.NewChapterDownloads
 import com.novelrealm.mobile.core.data.libraryupdate.run.RunnerParts
 import com.novelrealm.mobile.core.data.libraryupdate.run.ServerFirstStep
@@ -40,6 +41,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import retrofit2.Retrofit
 
@@ -90,7 +92,10 @@ class LibraryUpdates(
     private val workManager by lazy { WorkManager.getInstance(appContext) }
     private val links = LinkRepository(input.handler)
     private val chapters = ChapterRepository(input.handler)
-    private val notifier = LibraryUpdateNotifier(appContext)
+    private val notifier = LibraryUpdateNotifier(appContext, input.scope) {
+        input.library.hideLibraryNotificationTitles.get()
+    }
+
     private val sources by lazy { NovelSources(SourceRepository(input.handler), remote.registry()) }
 
     private val runner = LibraryUpdateRunner(RunnerParts(interactors.getNovel::await, { sources.of(it) },
@@ -106,11 +111,13 @@ class LibraryUpdates(
 
     val scheduler by lazy { LibraryUpdateScheduler(workManager, input.library) }
 
+    val manual = ManualUpdateStore()
+
     private val job by lazy {
         LibraryUpdateJob(JobInputs(::runProfile, input.profiles::isCurrent, interactors.getLibraryNovel::await,
             interactors.getNovel::await, { remote.signedIn.value }, serverStep()), runner, input.library,
             JobOutputs(notifier::showProgress, notifier::announce, actions::downloadNew, ::requestLinks,
-                notifier::showSizeWarning) { Log.i(LOG_TAG, it) })
+                QueueFeedback(manual::record, notifier::showSizeWarning)) { Log.i(LOG_TAG, it) })
     }
 
     /** The workers of the library update, for the WorkManager configuration of the app. */
@@ -128,6 +135,11 @@ class LibraryUpdates(
     /** Creates the channels, then keeps the schedule as the settings set it. */
     fun start() {
         notifier.createChannels()
+        input.scope.launch {
+            input.library.hideLibraryNotificationTitles.changes().distinctUntilChanged().drop(1)
+                .collect { notifier.privacyChanged() }
+        }
+
         input.scope.launch {
             input.library.autoUpdateInterval.changes()
                 .combine(input.library.autoUpdateDeviceRestrictions.changes()) { interval, _ -> interval }
@@ -157,6 +169,7 @@ class LibraryUpdates(
 
     /** A profile closes: its update stops and its notifications go, so that none acts on the next profile. */
     fun closing() {
+        manual.clear()
         input.scope.launch { scheduler.stop() }
         notifier.cancelAll()
     }

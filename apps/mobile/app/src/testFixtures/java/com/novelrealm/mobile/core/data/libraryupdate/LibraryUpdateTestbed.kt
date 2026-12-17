@@ -4,6 +4,7 @@ import com.novelrealm.client.model.EditionChapterResponse
 import com.novelrealm.client.model.EditionChaptersResponse
 import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.libraryupdate.run.LibraryUpdateRunner
+import com.novelrealm.mobile.core.data.libraryupdate.run.ManualUpdate
 import com.novelrealm.mobile.core.data.libraryupdate.run.RunnerParts
 import com.novelrealm.mobile.core.data.libraryupdate.run.ServerFirstStep
 import com.novelrealm.mobile.core.data.libraryupdate.run.ServerStepParts
@@ -12,6 +13,7 @@ import com.novelrealm.mobile.core.data.libraryupdate.run.UpdateReport
 import com.novelrealm.mobile.core.data.libraryupdate.work.JobInputs
 import com.novelrealm.mobile.core.data.libraryupdate.work.JobOutputs
 import com.novelrealm.mobile.core.data.libraryupdate.work.LibraryUpdateJob
+import com.novelrealm.mobile.core.data.libraryupdate.work.QueueFeedback
 import com.novelrealm.mobile.core.data.libraryupdate.work.RunProfile
 import com.novelrealm.mobile.core.data.novel.LibraryNovel
 import com.novelrealm.mobile.core.data.novel.Novel
@@ -69,9 +71,11 @@ class LibraryUpdateTestbed(private val library: List<LibraryNovel>) {
     }
 
     val reports = mutableListOf<UpdateReport>()
+    val manualUpdates = mutableListOf<ManualUpdate>()
     val linked = mutableListOf<List<Long>>()
     val logs = mutableListOf<String>()
     var signedIn = true
+    var current = true
     var syncs = 0
     var siteMillis = 0L
     var serverMillis = 0L
@@ -97,10 +101,11 @@ class LibraryUpdateTestbed(private val library: List<LibraryNovel>) {
             insert = { novelId, chapters -> chapters.map { chapterOf(novelId, it.serverChapterId) } },
         ), time = time)
 
-        val inputs = JobInputs({ RunProfile("local", 1) }, { true }, { library }, { novels[it] }, { signedIn }, step)
+        val inputs = JobInputs({ RunProfile("local", 1) }, { current }, { library }, { novels[it] }, { signedIn }, step)
 
         return LibraryUpdateJob(inputs, runner, preferences, JobOutputs(UpdateProgress { _, _, _ -> },
-            { report, _ -> reports += report }, {}, { linked += it }, log = { logs += it }))
+            { report, _ -> reports += report }, {}, { linked += it }, QueueFeedback(manual = { manualUpdates += it }),
+            log = { logs += it }))
     }
 
     private suspend fun fetch(request: RemoteFetch): RemoteNovelUpdate {

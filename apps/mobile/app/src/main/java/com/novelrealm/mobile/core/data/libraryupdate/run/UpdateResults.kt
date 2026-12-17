@@ -23,5 +23,23 @@ fun interface UpdateProgress {
     fun show(updating: List<String>, done: Int, total: Int)
 }
 
-/** What one run of the update found: the novels with new chapters, and those it could not check. */
-data class UpdateReport(val updated: List<UpdatedNovel>, val failures: List<UpdateFailure>)
+data class ManualUpdateSummary(val checked: Int, val failed: Int, val newChapters: Int)
+
+data class ManualUpdate(
+    val categoryId: Long?,
+    val queued: Int,
+    val skipped: Int,
+    val summary: ManualUpdateSummary? = null,
+) {
+    fun finished(report: UpdateReport): ManualUpdate {
+        val chapters = report.updated.sumOf { it.chapters.size }
+        val result = ManualUpdateSummary(report.checked, report.failures.size, chapters)
+        // A novel removed from the library during the run is skipped by the runner too.
+        val unvisited = (queued - result.checked - result.failed).coerceAtLeast(0)
+
+        return copy(skipped = skipped + unvisited, summary = result)
+    }
+}
+
+/** A successful check counts even when the source has no new chapters. */
+data class UpdateReport(val updated: List<UpdatedNovel>, val failures: List<UpdateFailure>, val checked: Int)

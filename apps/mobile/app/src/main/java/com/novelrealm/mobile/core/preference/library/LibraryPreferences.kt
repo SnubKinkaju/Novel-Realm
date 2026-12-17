@@ -50,6 +50,9 @@ class LibraryPreferences(private val preferenceStore: PreferenceStore) {
     val lastUpdatedTimestamp: Preference<Long> =
         preferenceStore.getLong(Preference.appStateKey("library_update_last_timestamp"), 0L)
 
+    val hideLibraryNotificationTitles: Preference<Boolean> =
+        preferenceStore.getBoolean("hide_library_notification_titles", false)
+
     val autoUpdateInterval: Preference<Int> = preferenceStore.getInt("pref_library_update_interval_key", 0)
 
     val autoUpdateDeviceRestrictions: Preference<Set<String>> =
