@@ -2,7 +2,9 @@ package com.novelrealm.mobile.app.catalogexamples
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -10,20 +12,46 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import com.novelrealm.mobile.app.catalog.CatalogFamily
+import com.novelrealm.mobile.core.data.composer.PostDraft
+import com.novelrealm.mobile.core.designsystem.badge.NrBadgedIconButton
+import com.novelrealm.mobile.core.designsystem.badge.NrBadgedIconSpec
+import com.novelrealm.mobile.core.designsystem.button.FloatingButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
+import com.novelrealm.mobile.core.designsystem.button.NrFloatingButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrIconKind
+import com.novelrealm.mobile.core.designsystem.button.NrPillButton
+import com.novelrealm.mobile.core.designsystem.button.NrPillSize
+import com.novelrealm.mobile.core.designsystem.button.NrPillSpec
+import com.novelrealm.mobile.core.designsystem.button.NrPillStyle
+import com.novelrealm.mobile.core.designsystem.button.NrPromptButton
+import com.novelrealm.mobile.core.designsystem.button.NrToolButton
+import com.novelrealm.mobile.core.designsystem.button.NrToolSpec
+import com.novelrealm.mobile.core.designsystem.dialog.NrDialog
+import com.novelrealm.mobile.core.designsystem.dialog.NrDiscardDialog
+import com.novelrealm.mobile.core.designsystem.field.NrBudgetSpec
+import com.novelrealm.mobile.core.designsystem.field.NrCharacterRing
+import com.novelrealm.mobile.core.designsystem.field.NrInlineField
+import com.novelrealm.mobile.core.designsystem.field.NrInlineFieldSpec
+import com.novelrealm.mobile.core.designsystem.field.NrInlineKind
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
@@ -55,13 +83,83 @@ internal val ActionFamily = CatalogFamily("Boutons") {
             NrIconButton(NrIconButtonSpec("Retirer", Icons.Outlined.DeleteOutline, NrIconKind.Danger, state), toggle,
                 owner = appearance)
         }
+
+        SocialActions()
+        EditorActions()
     }
 }
 
-@androidx.compose.runtime.Composable
+@Composable
+private fun SocialActions() {
+    var unread by rememberSaveable { mutableStateOf(true) }
+    var writing by rememberSaveable { mutableStateOf(false) }
+    var draft by rememberSaveable { mutableStateOf("") }
+    val label = if (unread) "12 notifications non lues" else "Notifications"
+    val prompt = buildAnnotatedString {
+        append(if (unread) "Tout est lu ? " else "Voir le compteur ? ")
+        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(if (unread) "Effacer" else "Rétablir") }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
+        NrText(NrTextRole.Section, "Actions du fil")
+        Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.lg)) {
+            NrBadgedIconButton(NrBadgedIconSpec(Icons.Outlined.Notifications, label, "9+".takeIf { unread }),
+                { unread = !unread })
+            NrFloatingButton(FloatingButtonSpec("Écrire une publication", Icons.Outlined.Edit) { writing = true })
+        }
+
+        NrPromptButton(prompt, { unread = !unread })
+
+        if (writing) {
+            DraftDialog(draft, { draft = it }, { writing = false })
+        }
+    }
+}
+
+@Composable
+private fun DraftDialog(saved: String, onSave: (String) -> Unit, onClose: () -> Unit) {
+    var text by rememberSaveable { mutableStateOf(saved) }
+    var discarding by rememberSaveable { mutableStateOf(false) }
+    val close: () -> Unit = {
+        if (text == saved) onClose() else discarding = true
+    }
+
+    if (discarding) {
+        NrDiscardDialog(onClose, { discarding = false })
+
+        return
+    }
+
+    NrDialog("Nouvelle publication", close) {
+        NrInlineField(text, { text = it }, NrInlineFieldSpec("Votre avis", NrInlineKind.Post), Modifier.fillMaxWidth())
+        NrCharacterRing(NrBudgetSpec(text.length, PostDraft.MAX_TEXT))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
+            NrButton(NrButtonSpec("Fermer", NrButtonKind.Text), close)
+            NrPillButton(NrPillSpec("Garder le brouillon", enabled = text.length <= PostDraft.MAX_TEXT), {
+                onSave(text)
+                onClose()
+            })
+        }
+    }
+}
+
+@Composable
 private fun CatalogButtonState(selected: NrButtonStatus, change: (NrButtonStatus) -> Unit) {
     com.novelrealm.mobile.app.catalog.CatalogChoices("État", listOf("Prêt", "Désactivé", "En cours"),
         selected.ordinal) {
         change(NrButtonStatus.entries[it])
+    }
+}
+
+@Composable
+private fun EditorActions() {
+    var marked by rememberSaveable { mutableStateOf(false) }
+    val toggle = { marked = !marked }
+
+    NrText(NrTextRole.Section, "Outils de rédaction")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
+        NrToolButton(NrToolSpec("Marquer", Icons.Outlined.Bookmark, checked = marked), toggle)
+        NrToolButton(NrToolSpec("Retirer", Icons.Outlined.DeleteOutline, enabled = marked), { marked = false })
+        NrPillButton(NrPillSpec("Sur la carte", NrPillStyle.Overlay, size = NrPillSize.Dense), toggle)
     }
 }

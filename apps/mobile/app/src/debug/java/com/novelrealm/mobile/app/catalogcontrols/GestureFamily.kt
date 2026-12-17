@@ -34,6 +34,7 @@ import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.row.NrListRow
 import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
 import com.novelrealm.mobile.core.designsystem.selection.SelectionActionBar
+import com.novelrealm.mobile.core.designsystem.selection.SelectionPlacement
 import com.novelrealm.mobile.core.designsystem.selection.SelectionCommand
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
@@ -97,7 +98,7 @@ private fun NrAppearance.ChapterListFrame(state: ChapterListExample, events: Cha
 
     val top = if (selecting) null else NrTopBarSpec("Chapitres", back)
     val bottom: (@Composable () -> Unit)? = if (selecting) ({
-        SelectionActionBar(true, commands(state, events), windowInsets = WindowInsets(0))
+        SelectionActionBar(true, commands(state, events), placement = SelectionPlacement.Embedded)
     })
         else null
     NrScreen(NrFrame.Detail(top, bottom)) { padding ->
