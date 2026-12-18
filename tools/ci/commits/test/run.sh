@@ -199,6 +199,14 @@ test_p3_header() {
   expect 'P3 header over 100 characters' block git commit -q -m "$long_header"
   expect 'P3 subject ending with a period' block git commit -q -m 'feat(web): add c.'
   expect 'P3 acronym at the start of the subject' pass git commit -q -m 'feat: JWT refresh'
+
+  printf 'export const d = 1\n' > "$PROBE/d.ts"
+  git add -A
+  expect 'P3 a part counter' block git commit -q -m 'refactor(web): remove the reader (2/7)'
+  expect 'P3 a part counter in brackets' block git commit -q -m 'refactor(web): remove the reader [2/7]'
+  expect 'P3 a part counter in words' block git commit -q -m 'refactor(web): remove the reader (2 of 7)'
+  expect 'P3 a numbered part' block git commit -q -m 'refactor(web): remove the reader, part 2'
+  expect 'P3 a fraction that counts no part' pass git commit -q -m 'feat(reader): keep the 16/9 covers'
 }
 
 # P3: one line, and trailers only.
