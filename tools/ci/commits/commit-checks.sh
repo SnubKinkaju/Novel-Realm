@@ -4,7 +4,8 @@
 #   P1  a commit changes at most 400 lines under apps/mobile, and at most 400 under apps/web; files marked
 #       linguist-generated do not count
 #   P3  the message is one Conventional Commits line: trailers may follow, a body or a mention of the agent that
-#       wrote the change may not (a Co-Authored-By, a session trailer, a session link: agent-mentions.sh)
+#       wrote the change may not (a Co-Authored-By, a session trailer, a session link: agent-mentions.sh), and its
+#       subject names what the commit changes rather than numbering a part of a series, such as (2/7) or part 2
 #   P8  move then change: a commit that moves a file changes nothing in it but its import paths
 #   Q7  a fix commit adds or changes a test file, or carries a `Test-exempt: <reason>` trailer
 #   H1  an eslint, oxlint or ast-grep suppression names its rule and gives a reason after `--`
@@ -27,6 +28,9 @@ readonly P1_LIMIT=${GATES_P1_LIMIT:-400}
 readonly TYPES='build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test'
 readonly SCOPE='[a-z0-9][a-z0-9._/-]*'
 readonly HEADER_RE="^($TYPES)(\\($SCOPE(, ?$SCOPE)*\\))?!?: [^ ]"
+# A part counter in a subject: (2/7), [2/7], (2 of 7), part 2, or 2 of 7 at the end. A fraction outside brackets, such
+# as 16/9, is not one.
+readonly PART_COUNTER_RE='[([][0-9]+ ?(/|of) ?[0-9]+[])]|(^|[^a-z])part [0-9]+|[0-9]+ of [0-9]+$'
 readonly IGNORED_HEADER_RE='^(Merge |Revert "|(fixup|squash|amend)! )'
 # What may follow the header: trailers only. `BREAKING CHANGE` is the one Conventional Commits footer without a dash.
 readonly TRAILER_RE='^([A-Za-z][A-Za-z-]*|BREAKING CHANGE): .'
@@ -393,6 +397,9 @@ p3_problem() {
     printf '%s\n' "subject starts with a capitalized word"
   elif [[ $header == *. ]]; then
     printf '%s\n' "subject ends with a period"
+  # A large change split into commits reads as a list of what each one does: a counter tells the reader nothing.
+  elif [[ ${header#*: } =~ $PART_COUNTER_RE ]]; then
+    printf '%s\n' "subject numbers a part of a series (\"${BASH_REMATCH[0]}\"): name what this commit changes instead"
   else
     # One line, and the trailers. A commit that needs a story is either too large, or the story belongs where it is
     # read: the pull request, a comment beside the code, or a guide. A commit body is read by nobody.
