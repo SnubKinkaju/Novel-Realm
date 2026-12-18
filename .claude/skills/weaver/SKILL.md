@@ -53,7 +53,7 @@ The checks of this project:
 - `web-cycles`: runs when a file of `apps/web/src/**/*.ts`, `apps/web/src/**/*.tsx` changed; it may take up to 20 min.
 - `web-tests`: runs when a file of `apps/web/**/*.ts`, `apps/web/**/*.tsx` changed; it may take up to 20 min.
 - `web-coverage`: runs when a file of `apps/web/src/**/*.ts`, `apps/web/src/**/*.tsx` changed, after `web-tests`; it may take up to 1 min.
-- `web-api-types`: runs when a file of `apps/api/openapi.json`, `apps/web/src/lib/api/schema.d.ts`, `apps/web/scripts/generate-api-types.mjs` changed; it may take up to 5 min.
+- `web-api-types`: runs when a file of `apps/web/src/lib/api/schema.d.ts`, `apps/web/scripts/generate-api-types.mjs` changed; it may take up to 5 min.
 - `web-build`: runs when a file of `apps/web/src/**`, `apps/web/index.html`, `apps/web/vite.config.ts`, `apps/web/package.json`, `apps/web/package-lock.json`, `apps/web/bundle-budget.json` changed; it may take up to 20 min.
 - `web-ast-grep`: runs when a file of `apps/web/src/**`, `apps/web/ast-grep/**` changed; it may take up to 5 min.
 - `web-naming`: runs when a file of `apps/web/src/**`, `apps/web/__tests__/**` changed; it may take up to 5 min.
