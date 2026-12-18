@@ -1,11 +1,5 @@
 import { vi } from 'vitest'
 
-/** A request the stubbed API received, as `METHOD /path` with its JSON body. */
-interface ReceivedRequest {
-  route: string
-  body: unknown
-}
-
 function routeOf(input: RequestInfo | URL, init: RequestInit | undefined): string {
   const url = new URL(input instanceof Request ? input.url : String(input))
 
@@ -45,14 +39,4 @@ export function stubApi(answers: StubAnswers) {
   vi.stubGlobal('fetch', fetchMock)
 
   return fetchMock
-}
-
-/** The requests that changed something, in their order. */
-export function writesOf(fetchMock: ReturnType<typeof stubApi>): ReceivedRequest[] {
-  return fetchMock.mock.calls
-    .map(([input, init]) => ({
-      route: routeOf(input, init),
-      body: typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined,
-    }))
-    .filter(({ route }) => !route.startsWith('GET '))
 }

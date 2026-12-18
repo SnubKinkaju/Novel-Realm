@@ -2,7 +2,6 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router/dom'
-import { applyStoredAccent } from '@/modules/preferences'
 import { createAppRouter } from '../router/routes/app-router'
 import { createQueryClient } from './query-client.config'
 
@@ -18,12 +17,9 @@ async function mountQueryDevtools(client: QueryClient): Promise<void> {
   createRoot(container).render(<ReactQueryDevtools client={client} />)
 }
 
-/** Renders the site into its container, the remembered accent applied first so that the page never flashes another. */
 export function startApp(container: HTMLElement): void {
-  applyStoredAccent()
-
   const client = createQueryClient()
-  const router = createAppRouter(client)
+  const router = createAppRouter()
 
   createRoot(container).render(
     <StrictMode>

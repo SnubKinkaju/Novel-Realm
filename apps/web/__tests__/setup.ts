@@ -8,13 +8,6 @@ notifyManager.setScheduler(queueMicrotask)
 
 // Browser APIs jsdom lacks. They are stubbed before every test because the tests restore their own stubs with
 // vi.unstubAllGlobals, which would remove these too.
-class InertIntersectionObserver {
-  observe = vi.fn()
-  unobserve = vi.fn()
-  disconnect = vi.fn()
-  takeRecords = vi.fn(() => [])
-}
-
 function inertMediaQuery(query: string) {
   return {
     matches: false,
@@ -31,6 +24,4 @@ function inertMediaQuery(query: string) {
 beforeEach(() => {
   vi.stubGlobal('matchMedia', inertMediaQuery)
   vi.stubGlobal('scrollTo', vi.fn())
-  // Motion reveals blocks as they scroll into view through this observer.
-  vi.stubGlobal('IntersectionObserver', InertIntersectionObserver)
 })

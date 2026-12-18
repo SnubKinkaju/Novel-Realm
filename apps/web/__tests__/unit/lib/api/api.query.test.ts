@@ -14,18 +14,18 @@ function queryOf(key: readonly unknown[]): Query {
 
 describe('readOptions', () => {
   it('keys a read by operation and parameters, never by the abort signal', () => {
-    const options = readOptions('/api/novels', { query: { q: 'dragon' }, signal: new AbortController().signal })
+    const options = readOptions('/api/me/quotes', { query: { q: 'dragon' }, signal: new AbortController().signal })
 
-    expect(options.queryKey).toEqual(['api', 'get', '/api/novels', { query: { q: 'dragon' } }])
+    expect(options.queryKey).toEqual(['api', 'get', '/api/me/quotes', { query: { q: 'dragon' } }])
   })
 
   it('reads through the transport with the signal TanStack Query gives', async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(Response.json([{ id: 1, name: 'Fantasy' }]))
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ version: '1.8.0' }))
 
     vi.stubGlobal('fetch', fetchMock)
-    const genres = await new QueryClient().query(readOptions('/api/genres'))
+    const release = await new QueryClient().query(readOptions('/api/releases/latest'))
 
-    expect(genres).toEqual([{ id: 1, name: 'Fantasy' }])
+    expect(release).toEqual({ version: '1.8.0' })
     expect(fetchMock.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal)
   })
 })
@@ -41,9 +41,9 @@ describe('invalidation filters', () => {
   })
 
   it('exact matches the named paths whatever their parameters', () => {
-    const filter = exact('/api/genres')
+    const filter = exact('/api/releases/latest')
 
-    expect(filter.predicate(queryOf(['api', 'get', '/api/genres', { query: {} }]))).toBe(true)
-    expect(filter.predicate(queryOf(['api', 'get', '/api/genres/1', {}]))).toBe(false)
+    expect(filter.predicate(queryOf(['api', 'get', '/api/releases/latest', { query: {} }]))).toBe(true)
+    expect(filter.predicate(queryOf(['api', 'get', '/api/releases/latest/1', {}]))).toBe(false)
   })
 })
