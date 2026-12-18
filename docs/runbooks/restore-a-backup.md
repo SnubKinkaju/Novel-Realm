@@ -44,4 +44,4 @@ The dump holds every account, so keep the copies somewhere as private as the ser
 
 ## Check the restore
 
-Sign in to the app or the web site with an account of the backup: its library, its progress and its images should be as they were at the stamp.
+Sign in to the app with an account of the backup: its library, its progress and its images should be as they were at the stamp.

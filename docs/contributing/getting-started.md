@@ -1,6 +1,6 @@
 # Get started with Novel Realm
 
-In this tutorial you take a fresh clone of Novel Realm to a running stack, import a novel from its source, read it in the Android app on an emulator and run the checks of the three applications. It takes about an hour, most of it spent in downloads and first builds. Every command runs from the root of the repository, and each step says what you should see before you go on.
+In this tutorial you take a fresh clone of Novel Realm to a running stack, read a novel in the Android app on an emulator and run the checks of the three applications. It takes about an hour, most of it spent in downloads and first builds. Every command runs from the root of the repository, and each step says what you should see before you go on.
 
 ## Before you start
 
@@ -11,7 +11,7 @@ You need a Linux or macOS machine with a few gigabytes of free disk space for th
 - [mise](https://mise.jdx.dev), which installs every other tool the repository pins.
 - On Linux, hardware virtualisation turned on and your user in the `kvm` group, so that the emulator starts; an Android phone with USB debugging on serves instead.
 
-The API also needs the OAuth client of a Google Cloud project, an ID and a secret, because the web site offers Google sign-in and the API refuses to start without them. [Configuration](../operations/configuration.md) says how to create one. If you do not need Google sign-in yet, any two non-empty values let the API start, and only the Google sign-in of the web site fails.
+The API also needs the OAuth client of a Google Cloud project, an ID and a secret, because the API offers a Google sign-in and refuses to start without them. [Configuration](../operations/configuration.md) says how to create one. If you do not need Google sign-in yet, any two non-empty values let the API start, and only the Google sign-in fails.
 
 ## Get the code and the tools
 
@@ -30,7 +30,7 @@ The API also needs the OAuth client of a Google Cloud project, an ID and a secre
 
 3. Set the clone up with `mise dev:setup` and answer yes to each step. It creates `.env` with a random `JWT_SECRET`, turns on the commit hooks, installs the Android SDK and creates the virtual device `NovelRealm`. It ends with a report that still lacks the Google client, which the next step fills.
 
-4. Open `.env` in an editor. Fill `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then uncomment `ADMIN_EMAILS` and set it to the email you will sign up with, such as `ADMIN_EMAILS=you@example.com`. That email makes your account an administrator, which the import of a novel needs.
+4. Open `.env` in an editor and fill `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 
 5. Check the machine:
 
@@ -52,19 +52,7 @@ The API also needs the OAuth client of a Google Cloud project, an ID and a secre
 
 2. Follow the log of the API with `mise stack:logs api`. It compiles the API, then logs `Started ApiApplication` once the API answers. Stop following with Ctrl+C.
 
-3. Open http://localhost:5173/register in a browser and create an account with the email of `ADMIN_EMAILS`. The site then shows the sign-in form: sign in with **Se connecter**. The menu of your avatar should now offer **Admin**.
-
-## Import a novel
-
-The stack starts with an empty catalogue, and its nightly ingestion is off. You import one novel by hand from the admin page of the web site.
-
-1. On [chikari.moe](https://chikari.moe), pick a short novel and note the end of its address, its slug: for `https://chikari.moe/novels/<slug>/`, the slug is `<slug>`.
-
-2. Open http://localhost:5173/admin, type the slug in the field of the **Ingestion** section and choose **Importer**.
-
-3. Watch the **Extraction en direct** panel. It shows the phase of the import and the chapters it has downloaded, then goes back to **AU REPOS** when the import ends. The ingestion waits between two chapters to spare the source, so a novel of a few hundred chapters takes several minutes.
-
-4. Open **Explorer**. The novel you imported is in the catalogue: open it and read its first chapter in the browser.
+3. Open http://localhost:5173 in a browser. The web site shows its download page, which says that the stack runs no release of the app.
 
 ## Run the app
 
@@ -76,9 +64,9 @@ The stack starts with an empty catalogue, and its nightly ingestion is off. You 
 
    The task starts the emulator `NovelRealm` when no device is connected, points the device at the API of the stack, and builds the debug app. The first build takes several minutes. You should see the sign-in screen of Novel Realm on the emulator.
 
-2. Sign in with the email and the password of your account and choose **Se connecter**. The app opens on the **Bibliothèque** tab.
+2. Choose **S’inscrire**, fill in a pseudo, an email and a password, and choose **Créer mon compte**. The app opens on the **Bibliothèque** tab.
 
-3. Open the **Explorer** tab, find your novel, open it and choose a chapter. The reader shows its text, and the chapter you read appears under **Historique** in the **Récents** tab.
+3. Open the **Explorer** tab, open a source, pick a novel and choose a chapter. The reader shows its text, and the chapter you read appears under **Historique** in the **Récents** tab.
 
 When something goes wrong, `mise app:logs` follows the logs of the app.
 

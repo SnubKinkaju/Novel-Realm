@@ -1,6 +1,6 @@
 # Novel Realm on the web
 
-The web site of Novel Realm, a React 19 application in TypeScript built by Vite. It talks to the Spring Boot API of `apps/api` over `/api/**` with the session cookie, and its interface is in French. The [README](../../README.md) of the repository lists what it does, and [The web site](../../docs/architecture/web.md) describes its layers, its folders and how the API contract reaches its screens.
+The web site of Novel Realm, a React 19 application in TypeScript built by Vite. Today it is one page, which offers the APK of the latest release of the app, read from `GET /api/releases/latest`; the rest is a skeleton kept for a future web app, with its toolchain, its checks and its typed access to the API. Its interface is in French. [The web site](../../docs/architecture/web.md) describes its layers, its folders and how the API contract reaches its screens.
 
 ## Requirements
 
@@ -12,7 +12,7 @@ The following table gives the toolchain of the site; the exact versions live in 
 |---|---|
 | Language | TypeScript 6 in strict mode, React 19 |
 | Build | Vite 8, Tailwind CSS 4 through its Vite plugin |
-| Libraries | TanStack Query 5 (server state), React Router 7 in data mode, nuqs (state of the URL), zod (untyped data), Radix and shadcn primitives, Motion, Hugeicons |
+| Libraries | TanStack Query 5 (server state), React Router in data mode, zod (untyped data), Radix and shadcn primitives, Hugeicons |
 | Tests | Vitest with jsdom and Testing Library, Playwright |
 | Checks | ESLint 10 with typescript-eslint and the local plugin of `eslint/`, ast-grep, Prettier, knip, dependency-cruiser, jscpd |
 
@@ -47,7 +47,7 @@ The tools of the checks read their configuration from this folder, which the gua
 
 1. Add its path to `src/lib/routing/paths.constants.ts`.
 2. Write `src/pages/<domain>/<name>.page.tsx`, which exports `Component` and composes the features of the page.
-3. Add the route to `src/app/router/routes/app.routes.tsx` with `lazy: () => import('@/pages/<domain>/<name>.page')`, under the middleware branch it needs: visitors, signed-in users or admins.
+3. Add the route to `src/app/router/routes/app.routes.tsx` with `lazy: () => import('@/pages/<domain>/<name>.page')`.
 
 ### Add a feature
 
@@ -57,6 +57,6 @@ The tools of the checks read their configuration from this folder, which the gua
 
 ## Tests
 
-The unit tests live in `__tests__/unit/` and run with Vitest in jsdom. `__tests__/support/` holds what they share: `stub-api.ts` answers `fetch` by route, `render-with-client.tsx` renders with a fresh query client and a memory router, and the fixtures build the bodies of the API from its generated types.
+The unit tests live in `__tests__/unit/` and run with Vitest in jsdom. `__tests__/support/` holds what they share: `stub-api.ts` answers `fetch` by route, and `render-with-client.tsx` renders with a fresh query client and a memory router.
 
-The end-to-end tests live in `__tests__/e2e/` and run Playwright against the running development stack, at http://localhost:5173 or at `E2E_BASE_URL`. Each test signs up a fresh account through the API and deletes it afterwards. The reading and review journeys use the first novel of the catalogue that has a chapter, so the stack needs one. Install the browser once with `npx playwright install chromium`.
+The end-to-end tests live in `__tests__/e2e/` and run Playwright against the running development stack, at http://localhost:5173 or at `E2E_BASE_URL`. They open the download page, which shows the APK of the release a deployed server offers, or says that a development stack runs none. Install the browser once with `npx playwright install chromium`.

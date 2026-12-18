@@ -2,7 +2,7 @@
 
 A Novel Realm page starts with its content. A book jacket gives a shelf its colour, a chapter title and its first lines identify a reading session, and the canvas, cards and navigation around them use neutral surfaces. The reader chooses an accent for actions and selection, and a separate paper and type setting for the chapter itself. This page explains the tokens behind that look, the Nr kit that carries them in the Android app, and how the web site follows them; [Navigation](navigation.md) maps the screens.
 
-The tokens of the app are the Kotlin objects of `core/designsystem/theme/NrSharedTokens.kt` and `core/designsystem/elevation/NrElevation.kt`, under `apps/mobile/app/src/main/java/com/novelrealm/mobile/`. The web site keeps its own in `apps/web/src/styles/index.css`, with the accents in `apps/web/src/modules/preferences/constants/accent.constants.ts` and the colours of the reading statuses in `apps/web/src/modules/shelving/constants/reading-status.constants.ts`. Much of the kit is adapted from Mihon, which [Build the Android app on Mihon](../decisions/0012-build-the-android-app-on-mihon.md) records along with the principles of simplicity the app follows.
+The tokens of the app are the Kotlin objects of `core/designsystem/theme/NrSharedTokens.kt` and `core/designsystem/elevation/NrElevation.kt`, under `apps/mobile/app/src/main/java/com/novelrealm/mobile/`. The web site keeps its own in `apps/web/src/styles/index.css`. Much of the kit is adapted from Mihon, which [Build the Android app on Mihon](../decisions/0012-build-the-android-app-on-mihon.md) records along with the principles of simplicity the app follows.
 
 ## Colour and depth
 
@@ -34,8 +34,6 @@ The account chooses one of six accents. The following table gives the fills and 
 | violet | **Violet** | `#8B5CF6` | `#6D28D9` | `#A78BFA` |
 
 Crimson is the default. The accent colours the Novel Realm palette, the one the app opens with, and the **Apparence** screen of the settings offers other palettes beside it, taken from Mihon: **Dynamique**, the Material You colours of the wallpaper from Android 12; **À partir de la bannière**, a scheme drawn from the colour of the member's banner; and thirteen fixed schemes, from Catppuccin to Monochrome, in `core/designsystem/colorscheme/`. A **Noir pur** switch turns the dark canvas black. The theme mode, the accent, the palette and the black switch are synced preferences, which `UiPreferences` keeps under the keys the server knows them by, so that the sync of a profile carries them from one device to another, as [The Android app](../architecture/mobile.md#the-shared-core) explains.
-
-The web site uses the same six accents and the same French labels in `accent.constants.ts`, where the accent setting of the profile overrides `--primary` and `--primary-active` at run time. Its values match the fills of the app, except amber, which the site draws as `#F5B301`, and its light theme serves the sign-in pages while the rest of the site is dark. A reading status carries one colour on the web, the dot of its pill: the accent for **En cours**, blue for **À lire**, green for **Terminé** and gold for **En pause**.
 
 ## Type, space and shape
 
@@ -142,7 +140,7 @@ The reader has its own ambience, independent of the theme of the app, and it is 
 | **Sombre** | `sombre` | `#17171B` | `#D6D6DB` |
 | **Noir profond** (OLED) | `oled` | `#000000` | `#BFBFC6` |
 
-The identifiers are those of the web site, since both clients store the reader settings in the same field of the account. [Reading](../features/reading.md#reader-settings) lists the other settings of the reader.
+The identifiers are those the former web reader stored in the same field of the account. [Reading](../features/reading.md#reader-settings) lists the other settings of the reader.
 
 ## Debug catalogue
 

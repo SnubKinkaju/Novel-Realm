@@ -49,13 +49,6 @@ jobs:
 
       - run: mise run stack:wait
 
-      # A fresh database has no novel: ingestion fills a developer's catalogue, and it does not run here. The specs read
-      # the novel and chapters this file inserts; psql runs in the stack's own PostgreSQL container.
-      - name: Seed the catalogue the specs read
-        run: |
-          docker exec -i novelrealm-postgres psql -U novelrealm -d novelrealm -v ON_ERROR_STOP=1 \
-            < apps/web/__tests__/e2e/fixtures/catalogue.sql
-
       - name: Install Chromium
         working-directory: apps/web
         run: npx playwright install --with-deps chromium

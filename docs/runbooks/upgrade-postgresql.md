@@ -50,7 +50,7 @@ To move the database of the development stack, follow these steps from the root 
 
 ## Check the upgrade
 
-Sign in to the app or the web site: the library, the progress and the chapters should be as they were. The following command prints the version that serves the database:
+Sign in to the app: the library, the progress and the chapters should be as they were. The following command prints the version that serves the database:
 
 ```bash
 docker compose -p novelrealm exec postgres psql -U novelrealm -d novelrealm -tAc 'select version()'
