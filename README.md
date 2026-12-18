@@ -6,7 +6,7 @@
 
 ### A web novel reader for Android, with a community around the books
 
-[![Latest release](https://img.shields.io/github/v/release/novel-realm/Novel-Realm?label=Download&labelColor=27303D&color=36599F)](https://github.com/novel-realm/Novel-Realm/releases/latest) [![Downloads](https://img.shields.io/github/downloads/novel-realm/Novel-Realm/total?label=Downloads&labelColor=27303D&color=0D1117)](https://github.com/novel-realm/Novel-Realm/releases) [![CI](https://img.shields.io/github/actions/workflow/status/novel-realm/Novel-Realm/ci.yml?branch=main&label=CI&labelColor=27303D)](https://github.com/novel-realm/Novel-Realm/actions/workflows/ci.yml) [![License: Apache-2.0](https://img.shields.io/github/license/novel-realm/Novel-Realm?labelColor=27303D&color=36599F)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/novel-realm/Novel-Realm?label=Download&labelColor=27303D&color=36599F)](https://github.com/novel-realm/Novel-Realm/releases/latest) [![Downloads](https://img.shields.io/github/downloads/novel-realm/Novel-Realm/total?label=Downloads&labelColor=27303D&color=0D1117)](https://github.com/novel-realm/Novel-Realm/releases) [![CI](https://img.shields.io/github/actions/workflow/status/novel-realm/Novel-Realm/ci.yml?branch=main&label=CI&labelColor=27303D)](https://github.com/novel-realm/Novel-Realm/actions/workflows/ci.yml) [![License: Apache-2.0](https://img.shields.io/github/license/novel-realm/Novel-Realm?labelColor=27303D&color=36599F)](LICENSE) [![Discord](https://img.shields.io/discord/1583427588368634014?label=Discord&labelColor=27303D&color=5865F2&logo=discord&logoColor=white)](https://discord.gg/dSVEQmu8nW)
 
 *Requires Android 8.0 or higher.*
 
@@ -34,6 +34,10 @@
 ## Download
 
 Get the APK of the [latest release](https://github.com/novel-realm/Novel-Realm/releases/latest) and install it on your phone. The app offers its own updates when a new release is out.
+
+## Community
+
+The [Novel Realm Discord](https://discord.gg/dSVEQmu8nW) is where to get help, report a bug, suggest an idea, request a site and hear about each new release. The conversations about the novels themselves happen in the app, on the chapters.
 
 ## Contributing
 
