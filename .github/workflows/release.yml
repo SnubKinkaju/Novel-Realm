@@ -203,6 +203,41 @@ jobs:
           fi
           gh release create "v$VERSION" "${assets[@]}" --target "$TARGET" --title "Novel Realm $VERSION" --notes-file release/notes.md
 
+      # Tells the Discord server about a new version of the app, with what changed for its users and the APK. Without
+      # the webhook secret it announces nothing, and a failure here leaves the release published.
+      - name: Announce the version on Discord
+        if: needs.version.outputs.app_changed == 'true'
+        continue-on-error: true
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
+          ROLE: ${{ vars.DISCORD_UPDATE_PINGS_ROLE }}
+          VERSION: ${{ needs.version.outputs.version }}
+          RELEASES_URL: ${{ github.server_url }}/${{ github.repository }}/releases
+        run: |
+          if [[ -z $WEBHOOK ]]; then
+            echo "No DISCORD_RELEASES_WEBHOOK secret: nothing announced."
+            exit 0
+          fi
+
+          # The changes of the app, without their scope and commit: "- **mobile:** add x (abc1234)" reads "- Add x".
+          changes=$(grep -E '^- \*\*mobile:\*\* ' release/notes.md \
+            | sed -E 's/^- \*\*mobile:\*\* (.)/- \u\1/; s/ \(\[?[0-9a-f]{7,40}\]?(\([^)]*\))?\)$//' \
+            | head -n 10 || true)
+
+          jq -n --arg version "$VERSION" --arg changes "$changes" --arg role "$ROLE" \
+            --arg notes "$RELEASES_URL/tag/v$VERSION" --arg apk "$RELEASES_URL/download/v$VERSION/novel-realm-$VERSION.apk" '{
+              content: (if $role == "" then null else "<@&\($role)>" end),
+              allowed_mentions: {roles: (if $role == "" then [] else [$role] end)},
+              embeds: [{
+                title: "Novel Realm \($version) is out",
+                url: $notes,
+                color: 3824544,
+                description: ((if $changes == "" then "Fixes and improvements." else "**What is new**\n\($changes)" end)
+                  + "\n\n[Download the APK](\($apk)) - [Full release notes](\($notes))"),
+                footer: {text: "The app also offers the update by itself."}
+              }]
+            }' | curl --fail-with-body -sS -H 'Content-Type: application/json' --data @- "$WEBHOOK"
+
   deploy:
     name: Deploy
     needs: [version, publish]
