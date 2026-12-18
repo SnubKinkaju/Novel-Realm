@@ -162,7 +162,7 @@ The three share the rules of `platform.stream`. Each answers `text/event-stream`
 
 The security chain lets every async and error dispatch through without a token of its own: the request that started it was authorised already, and a refusal could not be written on a stream that is already sending. `EventStreamGateTest` follows a stream on a real server, with the bearer token and with the cookie, from the request that opens it to the dispatch that ends it.
 
-In the production stack, the nginx of the web container passes `/api/notifications/stream` and `/api/chapters/{chapterId}/live` through a location of their own, without buffering, cache or compression and with a read timeout of one hour. `/api/messaging/stream` goes through the generic `/api/` location, whose settings are those of ordinary requests. The web site opens the stream of the bell only, and the app reaches the API through the tunnel rather than through nginx.
+In the production stack, the nginx of the web container passes `/api/notifications/stream` and `/api/chapters/{chapterId}/live` through a location of their own, without buffering, cache or compression and with a read timeout of one hour. `/api/messaging/stream` goes through the generic `/api/` location, whose settings are those of ordinary requests. The download page of the web site opens no stream, and the app reaches the API through the tunnel rather than through nginx.
 
 ## HTTP caching
 

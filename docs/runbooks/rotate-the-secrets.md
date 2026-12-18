@@ -18,7 +18,7 @@ In the development stack, `mise stack:up` recreates the API with the values of `
 |---|---|---|
 | `JWT_SECRET` | `.env` | Every session: each member signs in again on each device. |
 | `DB_PASSWORD` | `.env` and the database | Nothing visible when both change together. |
-| `GOOGLE_CLIENT_SECRET` | `.env` and the Google Cloud console | The Google sign-in of the web site, until the deployment. |
+| `GOOGLE_CLIENT_SECRET` | `.env` and the Google Cloud console | The Google sign-in of the API, until the deployment. |
 | `FIREBASE_CREDENTIALS_BASE64` | `.env` and the Firebase project | Nothing, if the old key is deleted after the deployment. |
 | `KLIPY_API_KEY` | `.env` and KLIPY | The GIF search, until the deployment. |
 | `CLOUDFLARE_TUNNEL_TOKEN` | `.env` and the Cloudflare dashboard | Access from outside, until the deployment. |
@@ -48,7 +48,7 @@ Between steps 3 and 4, the API keeps its open connections, but a new connection 
 
 ## Rotate the Google client secret
 
-In the Google Cloud console, open the OAuth client of the Google sign-in and add a new client secret. Set it as `GOOGLE_CLIENT_SECRET` in `~/novelrealm/.env`, deploy the running release again, then delete the old secret in the console. The Google sign-in of the web site fails between the deletion of an old secret and the deployment of the new one, which this order avoids; the app signs in with email and password and is not affected.
+In the Google Cloud console, open the OAuth client of the Google sign-in and add a new client secret. Set it as `GOOGLE_CLIENT_SECRET` in `~/novelrealm/.env`, deploy the running release again, then delete the old secret in the console. The Google sign-in of the API fails between the deletion of an old secret and the deployment of the new one, which this order avoids; the app signs in with email and password and is not affected.
 
 ## Rotate the Firebase key
 
@@ -80,4 +80,4 @@ The release key signs every release for good, and the passwords that protect it 
 
 ## Check the rotation
 
-After each deployment, `docker compose -p novelrealm ps` in `~/novelrealm` shows every service up, the app signs in and loads the library, and the feature that depends on the secret works again: the Google sign-in on the web site, a push notification, the GIF search, the API from outside the home network or a welcome email.
+After each deployment, `docker compose -p novelrealm ps` in `~/novelrealm` shows every service up, the app signs in and loads the library, and the feature that depends on the secret works again: the Google sign-in of the API, a push notification, the GIF search, the API from outside the home network or a welcome email.

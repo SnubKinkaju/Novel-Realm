@@ -8,7 +8,7 @@ The following table lists the terms in alphabetical order:
 
 | Term | Interface label | In the code | Meaning |
 |---|---|---|---|
-| Administrator | **Admin**, in the menu of the web site | `app.admin-emails`, `ADMIN_EMAILS`, `AdminAccessService` of `account.admin`, the `admin` flag of the user | A member whose email is in the allow-list of the server. Administrators import novels and review the reports of members, posts and messages. |
+| Administrator | none: no client shows the administration today | `app.admin-emails`, `ADMIN_EMAILS`, `AdminAccessService` of `account.admin`, the `admin` flag of the user | A member whose email is in the allow-list of the server. Administrators import novels and review the reports of members, posts and messages. |
 | Automatic library update | **Mises à jour automatiques** | `LibraryPreferences`, `LibraryUpdateScheduler` | A setting of the phone, off until the member turns it on, as in Mihon, which updates the library at the interval it sets. |
 | Bell | **Notifications** | `notification.bell`, the table `notification`, `feature/inbox` in the app | The list of the notifications of a member, with its count of unread lines, which the feature `inbox` of the app shows. |
 | Block | none | `blockIndex`, `ChapterTextService` of `catalog.chapter` | A non-blank line of the text of a chapter, which is a paragraph in practice. Passages, their comments and their reactions stand on blocks. |
@@ -18,13 +18,13 @@ The following table lists the terms in alphabetical order:
 | Conversation | **Conversation**, listed under **Messages** | `dm_conversation`, `dm_member`, `messaging.conversation`, `feature/messages` | A thread of direct messages between members. |
 | Edition | none | `novel_editions`, `catalog.edition`, `EditionService` | A work as one source publishes it, at one address of that source and in one language. It holds the chapters and what its source last announced. A novel without a source has one edition of the reserved source `legacy`. |
 | Download | **Télécharger**, **Téléchargements** | `feature/download`, `core/data/download`, `DownloadWorker` | A chapter kept on the phone to be read without a connection. |
-| Explore | **Explorer** | `TopLevelDestination.Explore`, `feature/explore`; `features/catalog/explorer` on the web site | The tab that browses the sources of the added extensions and lists the extensions, as Mihon's Browse. |
+| Explore | **Explorer** | `TopLevelDestination.Explore`, `feature/explore` | The tab that browses the sources of the added extensions and lists the extensions, as Mihon's Browse. |
 | Feed | **Fil** | `TopLevelDestination.Feed`, `social.feed`, `feature/socialfeed` | The tab where members read and write posts about what they read. |
 | Follow | **Suivre**; the lists **Abonnés** and **Abonnements**; **Demandes d’abonnement** for a private profile | `social_follow`, `social.follow`, `MemberFollowEvent` | One member following another. A member with a private profile accepts each follower first. |
 | Forge | **La Forge** | `feature/quote/forge` | The editor of the app in which a member designs a quote card. |
 | GIF | **GIF** | `discussion.gif`, `discussion.giffavorite`, `gif_favorite` | An animated image found through KLIPY, which the API proxies, and attached to a comment or a message. A member keeps favourite GIFs. |
-| History | **Historique** | `RecentsTab.History`, `reading.history`, `feature/history` | The chapters a member read, most recent first. It is a page of the **Récents** tab in the app and a page of the web site. |
-| Ingestion | **Ingestion**, the admin page of the web site | none | The part of the API that mirrored novels and chapters from chikari.moe into the database, until the local-first rebuild removed it. |
+| History | **Historique** | `RecentsTab.History`, `reading.history`, `feature/history` | The chapters a member read, most recent first. It is a page of the **Récents** tab in the app. |
+| Ingestion | **Ingestion**, the former admin page of the web site | none | The part of the API that mirrored novels and chapters from chikari.moe into the database, until the local-first rebuild removed it. |
 | Library | **Bibliothèque** | `TopLevelDestination.Library`, `module/library`, `feature/library` | The novels a member follows, sorted by reading status and by shelf. |
 | Library entry | none | `library_entry`, `library.entry` | One novel in the library of a member as the server kept it before the sync, with its reading status and the edition the member reads it in; the app keeps its library in its own database, which the sync copies to `member_novel`. |
 | Library news | none | `POST /api/library/news`, `GET /api/library/news/editions`, `library.news`, `core/data/library/refresh` | What is new for the editions of a library: the chapters the server holds that the app does not, and which editions a member checked at their source recently enough for the app to skip them. |
@@ -65,17 +65,17 @@ Each module of the API owns one subject, and the clients split that subject into
 
 | Module of the API | Feature of the app | Feature or module of the web site |
 |---|---|---|
-| `account` | `auth`, `account`, `settings` | `features/account`, `modules/login`, `modules/session`, `modules/preferences` |
+| `account` | `auth`, `account`, `settings` | none |
 | `activity` | none | none |
-| `catalog` | `explore`, `novel` | `features/catalog` |
+| `catalog` | `explore`, `novel` | none |
 | `discussion` | `reader` | none |
-| `library` | `library` | `features/library`, `modules/shelving` |
+| `library` | `library` | none |
 | `messaging` | `messages` | none |
-| `notification` | `inbox` | `features/notification`, `modules/notifications` |
-| `passage` | `reader`, `quote` | `features/account` (the quotes of the profile), `modules/quote-cards` |
-| `reading` | `reader`, `history`, `updates` | `features/reading`, `modules/reading-progress` |
-| `release` | none: the update prompt lives in `app/update` | none |
-| `review` | `review` | `modules/reviews` |
+| `notification` | `inbox` | none |
+| `passage` | `reader`, `quote` | none |
+| `reading` | `reader`, `history`, `updates` | none |
+| `release` | none: the update prompt lives in `app/update` | `features/release/download` |
+| `review` | `review` | none |
 | `social` | `socialfeed`, `member`, `profile` | none |
 
 The features `appearance` and `download` of the app are left out of the table: they work on stores of the phone, `core/data/preferences` and `core/data/download`, which several modules feed. [The API and its modules](api.md), [The Android app](mobile.md) and [The web site](web.md) describe the modules and the features in full.

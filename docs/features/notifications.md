@@ -1,6 +1,6 @@
 # Notifications
 
-A member hears about what concerns them in three ways: a line in the bell of the app or the web site, a push on their phone and a badge that counts what they have not read. This page explains what writes a line in the bell and how lines are grouped, then the social notices that share the bell. It follows a line to a push and to a live badge, and ends with how the app catches up on a missed push and the preferences that silence each kind. The `notification` module of the API owns all of it, and the app gathers its side in `app/notify`. The pushes of direct messages take the same road from the `messaging` module, as [Direct messages](messaging.md#the-messaging-stream) explains.
+A member hears about what concerns them in three ways: a line in the bell of the app, a push on their phone and a badge that counts what they have not read. This page explains what writes a line in the bell and how lines are grouped, then the social notices that share the bell. It follows a line to a push and to a live badge, and ends with how the app catches up on a missed push and the preferences that silence each kind. The `notification` module of the API owns all of it, and the app gathers its side in `app/notify`. The pushes of direct messages take the same road from the `messaging` module, as [Direct messages](messaging.md#the-messaging-stream) explains.
 
 ## The bell
 
@@ -44,7 +44,7 @@ On a locked screen with a secure lock, a push shows its public version, without 
 
 ## Live badges
 
-The web site keeps its bell live through `GET /api/notifications/stream`, which sends an event `notification` with the latest number and the unread count each time a line is written or read, after the commit. A member holds at most five such streams. The web site opens it in `modules/notifications`, and its bell lives in `features/notification`.
+A browser client can keep a bell live through `GET /api/notifications/stream`, which sends an event `notification` with the latest number and the unread count each time a line is written or read, after the commit. A member holds at most five such streams.
 
 The app does not hold that stream. It counts on the pushes while it runs, and reads the unread count again once each time it returns to the foreground, within a short cache window (`NotificationRepository`); a change of tab or of screen asks nothing. The streams the app does hold are the one of the chapter on screen, described in [Comments, reviews and quotes](community.md#live-updates), and the messaging stream of [Direct messages](messaging.md#the-messaging-stream). [The API and its modules](../architecture/api.md#streams-of-server-sent-events) describes the rules every stream shares.
 
