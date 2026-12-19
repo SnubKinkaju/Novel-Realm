@@ -205,17 +205,17 @@ class NotificationRepositoryTest {
 
     @Test
     fun theListAsksForTheFilterAndThePageGiven() = runTest {
-        val requests = mutableListOf<Pair<Boolean, Int>>()
+        val requests = mutableListOf<NotificationQuery>()
         val notificationApi = FakeNotificationApi().apply {
-            onList = { unreadOnly, page ->
-                requests += unreadOnly to page
+            onQuery = { query ->
+                requests += query
                 notificationPage(listOf(notification(id = 1)))
             }
         }
 
         val result = notificationRepository(notificationApi).list(unreadOnly = true, page = 2)
 
-        assertEquals(listOf(true to 2), requests)
+        assertEquals(listOf(NotificationQuery(unreadOnly = true, after = null, page = 2, size = 20)), requests)
         assertEquals(ApiResult.Success(notificationPage(listOf(notification(id = 1)))), result)
     }
 
