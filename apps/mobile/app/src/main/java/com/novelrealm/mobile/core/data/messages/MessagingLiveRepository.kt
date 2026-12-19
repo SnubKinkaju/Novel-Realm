@@ -9,6 +9,7 @@ import com.novelrealm.mobile.core.data.live.LiveStreamRefusedException
 import com.novelrealm.mobile.core.data.live.OkHttpChapterLiveApi
 import com.novelrealm.mobile.core.data.live.ReconnectionPolicy
 import com.novelrealm.mobile.core.data.session.InstallationStore
+import com.novelrealm.mobile.core.data.session.SessionScoped
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.safeApiCall
 import java.io.IOException
@@ -18,7 +19,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -56,13 +59,14 @@ class MessagingLiveRepository(
     private val scope: CoroutineScope,
     timeSource: TimeSource = TimeSource.Monotonic,
     signedIn: Flow<Boolean> = flowOf(true),
-) {
+) : SessionScoped {
     private val unreadLock = Any()
     private var unreadCall: Deferred<ApiResult<UnreadResponse>>? = null
-    private var unreadAsked = 0L
+    private val mutableUnreadConversations = MutableStateFlow(0L)
 
-    // Counts the events that may change the unread counts, so that no answer sent before one is shared after it.
-    @Volatile
+    /** The envelope and the tab dot follow the counts refreshed by the messaging screens while the feed is away. */
+    val unreadConversations = mutableUnreadConversations.asStateFlow()
+
     private var changes = 0L
 
     private val stream: Flow<MessagingStreamResponse> = flow {
@@ -104,20 +108,36 @@ class MessagingLiveRepository(
      */
     suspend fun unread(): ApiResult<UnreadResponse> {
         val call = synchronized(unreadLock) {
-            unreadCall?.takeIf { it.isActive && unreadAsked == changes } ?: askUnread()
+            unreadCall?.takeIf { it.isActive } ?: askUnread(changes).also { unreadCall = it }
         }
 
         return call.await()
     }
 
-    private fun askUnread(): Deferred<ApiResult<UnreadResponse>> {
-        unreadAsked = changes
+    private fun askUnread(revision: Long) = scope.async {
+        val result = safeApiCall { api.unread() }
 
-        return scope.async { safeApiCall { api.unread() } }.also { unreadCall = it }
+        if (result is ApiResult.Success) synchronized(unreadLock) {
+            if (revision == changes) mutableUnreadConversations.value = result.data.unreadConversationCount
+        }
+
+        result
+    }
+
+    override fun onSessionEnded() {
+        synchronized(unreadLock) {
+            invalidateUnread()
+            mutableUnreadConversations.value = 0L
+        }
+    }
+
+    private fun invalidateUnread() {
+        changes++
+        unreadCall = null
     }
 
     private suspend fun FlowCollector<MessagingStreamResponse>.publish(event: MessagingStreamResponse) {
-        if (event.kind != EventKind.TYPING) changes++
+        if (event.kind != EventKind.TYPING) synchronized(unreadLock) { invalidateUnread() }
 
         emit(event)
     }

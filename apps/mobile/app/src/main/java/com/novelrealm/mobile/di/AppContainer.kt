@@ -238,7 +238,7 @@ class AppContainer(context: Context) {
         val stream = OkHttpChapterLiveApi(network.liveClient, BuildConfig.BASE_URL.toHttpUrl(), Dispatchers.IO)
         MessagingLiveRepository(retrofit.create(MessagingStreamApi::class.java),
             liveStreamTap.watch(stream.messagingStream(installation)), network.json, appScope,
-            signedIn = sessionStore.isAuthenticated)
+            signedIn = sessionStore.isAuthenticated).also(sessionStore::register)
     }
 
     // A session opened before the app kept the member's id names the member by pseudo until the next sign-in.
