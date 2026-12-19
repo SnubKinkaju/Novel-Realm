@@ -5,7 +5,6 @@ import com.novelrealm.client.model.MemberCommentResponse
 import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
-import com.novelrealm.mobile.core.ui.noticequeue.keys
 import com.novelrealm.mobile.feature.profile.paging.ProfilePage
 
 /** One comment of the list; [context] is false when the comment above is in the same chapter, which it then omits. */
@@ -19,9 +18,9 @@ data class ProfileCommentsUiState(
     val message: UiText? = null,
 ) {
     val rows: List<CommentRow> get() {
-        val removed = removals.keys()
+        val removed = removals.mapTo(mutableSetOf()) { it.key.rowId }
 
-        return commentRows(page.items.filterNot { it in removed })
+        return commentRows(page.items.filterNot { it.rowId in removed })
     }
 }
 

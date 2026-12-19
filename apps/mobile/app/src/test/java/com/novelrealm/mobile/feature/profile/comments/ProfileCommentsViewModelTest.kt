@@ -58,7 +58,7 @@ class ProfileCommentsViewModelTest {
         val publications = SocialPublicationRepository(unusedApi(), unusedApi(), unusedApi(), unusedApi(), unusedApi())
         val outbox = PostOutboxRepository(scope, PostDraftStore(folder.root, { null }, "outbox"),
             OutboxServers(ComposerRepository(unusedApi(), unusedApi()), publications))
-        val content = ProfileContentRepository(unusedApi(), unusedApi(), members, unusedApi(), unusedApi(), outbox)
+        val content = ProfileContentRepository(unusedApi(), publications, members, unusedApi(), unusedApi(), outbox)
         val member = ProfileTabKey(1, owner = true, preview = false, pseudo = "qa")
         val created = ProfileCommentsViewModel(member.savedIn(SavedStateHandle()),
             content, CommentRepository(chapters, unusedApi()), PassageRepository(unusedApi(), unusedApi()))
@@ -80,6 +80,19 @@ class ProfileCommentsViewModelTest {
         store.clear()
 
         assertEquals(listOf(5L), deleted)
+    }
+
+    @Test
+    fun aChangedReplyCountDoesNotResurfaceACommentWaitingForUndo() {
+        val viewModel = viewModel()
+
+        viewModel.onAction(ProfileCommentsAction.Delete(comment.copy(replyCount = 1)))
+        assertEquals(0, viewModel.uiState.value.rows.size)
+        viewModel.onAction(ProfileCommentsAction.Resolve(viewModel.uiState.value.removals.single().notice.id, true))
+
+        assertEquals(comment, viewModel.uiState.value.rows.single().comment)
+        assertEquals(emptyList<Long>(), deleted)
+        store.clear()
     }
 
     @Test

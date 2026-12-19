@@ -48,7 +48,7 @@ data class QuoteSelection(
 
 /**
  * The bar of a selection, over the profile's own at the top of the screen, as Mihon's library swaps its bar: close,
- * the count, then “Remove from profile” when a quote picked is published, and “Delete”. It floats in a window of
+ * the count, then “Remove post” when a quote picked is published, and “Delete”. It floats in a window of
  * its own, which lets touches through to the grid, because the tab does not own the profile's bar. The count stays
  * while the bar fades out.
  */

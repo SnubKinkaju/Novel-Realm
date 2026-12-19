@@ -88,7 +88,7 @@ class ProfileScreenScreenshotTest {
         val publications = SocialPublicationRepository(unusedApi(), unusedApi(), unusedApi(), unusedApi(), unusedApi())
         val outbox = PostOutboxRepository(CoroutineScope(Dispatchers.Main), PostDraftStore(folder.root, { null },
             "outbox"), OutboxServers(ComposerRepository(unusedApi(), unusedApi()), publications))
-        val content = ProfileContentRepository(feed, unusedApi(), unusedApi(), unusedApi(), unusedApi(), outbox)
+        val content = ProfileContentRepository(feed, publications, unusedApi(), unusedApi(), unusedApi(), outbox)
 
         return ProfileActivityViewModel(ProfileTabKey(MEMBER, true, false, "Mira").savedIn(SavedStateHandle()), content)
     }

@@ -45,7 +45,7 @@ class QuoteEditsTest {
         val publications = SocialPublicationRepository(unusedApi(), unusedApi(), unusedApi(), unusedApi(), unusedApi())
         val outbox = PostOutboxRepository(scope, PostDraftStore(folder.root, { null }, "outbox"),
             OutboxServers(ComposerRepository(unusedApi(), unusedApi()), publications))
-        val content = ProfileContentRepository(unusedApi(), unusedApi(), unusedApi(), unusedApi(), unusedApi(), outbox)
+        val content = ProfileContentRepository(unusedApi(), publications, unusedApi(), unusedApi(), unusedApi(), outbox)
         val pager = ProfilePager(scope, QuoteTile::id) {
             reads++
             ApiResult.Success(ProfileSlice(listOf(tile), null))
@@ -68,6 +68,22 @@ class QuoteEditsTest {
         scope.cancel()
 
         assertEquals(listOf(9L), deleted)
+    }
+
+    @Test
+    fun undoingWithdrawalKeepsThePublicationAndItsPrivateQuote() {
+        val edits = edits()
+        val published = tile.copy(postId = 82)
+
+        edits.withdraw(listOf(published))
+
+        val pending = local.value.removals.single()
+        edits.resolve(pending.notice.id, undo = true)
+        scope.cancel()
+
+        assertEquals(published, pending.key)
+        assertEquals(emptyList<Long>(), deleted)
+        assertEquals(emptyList<QuoteTile>(), local.value.removals.map { it.key })
     }
 
     @Test

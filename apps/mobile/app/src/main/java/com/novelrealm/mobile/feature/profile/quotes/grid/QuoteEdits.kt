@@ -4,6 +4,7 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.profile.ProfileContentRepository
+import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
@@ -15,6 +16,7 @@ import com.novelrealm.mobile.feature.profile.quotes.panel.pinning
 import com.novelrealm.mobile.feature.profile.quotes.panel.unpinned
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 
 
@@ -45,11 +47,9 @@ internal class QuoteEdits(
 ) {
     private val state = grid.state
     private var pinnedPost: Long? = null
-    private val removals = DeferredCommits<QuoteTile>(scope) { pending -> grid.change { current ->
-        current.copy(removals = pending.map { commit -> commit.copy(notice = commit.notice.copy(
-            message = UiText.Resource(R.string.profile_quote_removed_message),
-            actionLabel = UiText.Resource(R.string.common_undo))) })
-    } }
+    private val removals = DeferredCommits<QuoteTile>(scope) { pending ->
+        grid.change { it.copy(removals = pending) }
+    }
 
     /** Follows the pin the profile reports, which may come from the Fil or from the page of the pinned quote. */
     fun pinned(postId: Long?) {
@@ -66,7 +66,9 @@ internal class QuoteEdits(
         scope.launch {
             val post = (content.post(postId) as? ApiResult.Success)?.data ?: return@launch
 
-            if (pinnedPost == postId) grid.change { it.copy(pinned = QuoteTile.of(post)) }
+            if (pinnedPost == postId && !post.deleted && !post.attachmentDeleted) {
+                grid.change { it.copy(pinned = QuoteTile.of(post)) }
+            }
         }
     }
 
@@ -98,25 +100,21 @@ internal class QuoteEdits(
 
     fun withdraw(tiles: List<QuoteTile>) {
         grid.change { it.copy(selection = emptySet()) }
-        scope.launch {
-            val posts = tiles.mapNotNull { it.postId }
+        tiles.forEach { tile ->
+            val post = tile.postId ?: return@forEach
 
-            posts.forEach { post ->
-                when (val result = content.withdraw(post)) {
-                    is ApiResult.Success -> withdrawn(post)
-                    is ApiResult.Error -> grid.change { it.copy(message = result.toUiText()) }
-                }
-            }
+            removals.stage(tile, UiText.Resource(R.string.profile_quote_withdrawn_message)) {
+                val result = content.withdraw(post)
 
-            if (posts.isNotEmpty()) {
-                grid.change {
-                    it.copy(message = it.message ?: UiText.Resource(R.string.profile_quote_withdrawn_message))
-                }
+                if (result is ApiResult.Error) grid.change { it.copy(message = result.toUiText()) }
             }
         }
     }
 
     private fun withdrawn(post: Long) {
+        if (pinnedPost != post && grid.saved.page.value.items.none { it.postId == post } &&
+            grid.published.page.value.items.none { it.postId == post }) return
+
         if (pinnedPost == post) pinnedPost = null
 
         grid.saved.change { items -> items.map { if (it.postId == post) it.copy(postId = null) else it } }
@@ -127,7 +125,9 @@ internal class QuoteEdits(
 
     fun remove(tiles: List<QuoteTile>) {
         grid.change { it.copy(selection = emptySet()) }
-        tiles.forEach { tile -> removals.stage(tile, "") { delete(tile) } }
+        tiles.forEach { tile ->
+            removals.stage(tile, UiText.Resource(R.string.profile_quote_removed_message)) { delete(tile) }
+        }
     }
 
     /** The undo of a deletion ran out, or was used. */
@@ -151,7 +151,10 @@ internal class QuoteEdits(
         grid.published.change { items -> items.filterNot { it.quoteId == quote } }
         grid.change { if (it.pinned?.quoteId == quote) it.copy(pinned = null) else it }
 
-        if (published) grid.edited()
+        if (published) {
+            content.quoteDeleted(quote)
+            grid.edited()
+        }
     }
 
     /**
@@ -160,6 +163,10 @@ internal class QuoteEdits(
      * the grid stays composed behind La Forge.
      */
     fun follow(reprint: (Long) -> Unit) {
+        scope.launch {
+            content.removals.filterIsInstance<PostChange.Withdrawn>().collect { withdrawn(it.id) }
+        }
+
         scope.launch {
             quotes.changed.collect { quote ->
                 grid.saved.refresh()

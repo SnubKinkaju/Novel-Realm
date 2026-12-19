@@ -144,7 +144,7 @@ class ReviewsViewModel(
 
         startWrite()
         viewModelScope.launch {
-            when (val result = reviewRepository.deleteMyReview(novelId)) {
+            when (val result = reviewRepository.deleteMyReview(novelId, current.myReview.id)) {
                 is ApiResult.Error -> failWrite(result)
                 is ApiResult.Success -> {
                     val review = current.myReview
@@ -215,6 +215,7 @@ class ReviewsViewModel(
                 val handle = createSavedStateHandle()
                 val route = if (id == null) handle.toRoute<ReviewsRoute>() else ReviewsRoute(id)
                 handle[EDITOR_ROUTE] = route.edit
+
                 ReviewsViewModel(route.novelId, appContainer().reviewRepository, handle)
             }
         }

@@ -44,6 +44,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.ui.activity.PostBookCard
+import com.novelrealm.mobile.core.ui.activity.PostDeletionLabel
 import com.novelrealm.mobile.core.ui.activity.PostVeil
 import com.novelrealm.mobile.core.ui.activity.SpoilerStatus
 import com.novelrealm.mobile.core.ui.activity.bookCard
@@ -75,6 +76,8 @@ internal fun ActivityTimelineItem(post: SocialPostResponse, place: TimelinePlace
                 place.spoiler.error?.let { NrText(NrTextRole.Secondary, it) }
             } else {
                 post.words?.let { ExpandableBody(it) }
+
+                if (post.attachmentDeleted) PostDeletionLabel(post)
             }
 
             post.bookCard()?.let { PostBookCard(it, post.content?.rating, events.onNovel) }
@@ -125,15 +128,15 @@ private fun Counter(icon: ImageVector, count: Long, @androidx.annotation.Plurals
 internal fun Muted(content: @Composable () -> Unit) =
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant, content = content)
 
-private val SocialPostResponse.kindLabel: Int get() = when (kind) {
-    SocialPostKind.REVIEW -> R.string.profile_activity_review_label
-    SocialPostKind.NOTE -> R.string.profile_activity_publication_label
-    SocialPostKind.QUOTE -> R.string.profile_activity_quote_label
+private val SocialPostResponse.kindLabel: Int get() = when {
+    attachmentDeleted -> R.string.profile_activity_publication_label
+    kind == SocialPostKind.REVIEW -> R.string.profile_activity_review_label
+    kind == SocialPostKind.QUOTE -> R.string.profile_activity_quote_label
     else -> R.string.profile_activity_publication_label
 }
 
 private val SocialPostResponse.kindIcon: ImageVector get() =
-    if (kind == SocialPostKind.REVIEW) Icons.Outlined.RateReview else Icons.Outlined.AutoStories
+    if (kind == SocialPostKind.REVIEW && !attachmentDeleted) Icons.Outlined.RateReview else Icons.Outlined.AutoStories
 
 /** The words of a post on the timeline: the author's, then the text of their review. */
 private val SocialPostResponse.words: String?

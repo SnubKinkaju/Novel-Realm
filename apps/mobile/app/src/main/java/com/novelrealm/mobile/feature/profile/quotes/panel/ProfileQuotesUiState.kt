@@ -124,7 +124,7 @@ internal fun ProfileQuotesUiState.unpinned(home: QuoteTile?): ProfileQuotesUiSta
     return copy(pinned = null, cards = cards + (cardKey(home, pinned = false) to print))
 }
 
-/** A quote and its publication go together: deleting the quote deletes the post it carries. */
+/** A saved quote and its published tile leave the grid together during the undo window. */
 private val QuoteTile.removalId: Long get() = quoteId ?: postId ?: id
 
 sealed interface ProfileQuotesAction {
