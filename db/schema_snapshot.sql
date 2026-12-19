@@ -24,7 +24,7 @@ UNION ALL
 
 -- contype is "char", not text: without the cast, PostgreSQL cannot choose an || operator and rejects the query.
 SELECT 'contrainte ' || rel.relname || '.' || con.conname || ' ' || con.contype::text
-       || CASE WHEN rel.relname = 'users' OR rel.relname LIKE 'social\_%' OR rel.relname LIKE 'dm\_%' THEN ' ' || pg_get_constraintdef(con.oid) ELSE '' END
+       || CASE WHEN rel.relname IN ('users', 'chapter_comment', 'passage_annotation') OR rel.relname LIKE 'social\_%' OR rel.relname LIKE 'dm\_%' THEN ' ' || pg_get_constraintdef(con.oid) ELSE '' END
   FROM pg_constraint con
   JOIN pg_class rel ON rel.oid = con.conrelid
   JOIN pg_namespace nsp ON nsp.oid = rel.relnamespace
@@ -35,5 +35,11 @@ UNION ALL
 SELECT 'function ' || regexp_replace(pg_get_functiondef(p.oid), '[[:space:]]+', ' ', 'g')
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
  WHERE n.nspname = 'public' AND p.proname LIKE 'social\_%'
+
+UNION ALL
+
+SELECT 'trigger  ' || pg_get_triggerdef(t.oid)
+  FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+ WHERE n.nspname = 'public' AND NOT t.tgisinternal AND t.tgname LIKE 'social\_%'
 
  ORDER BY 1;
