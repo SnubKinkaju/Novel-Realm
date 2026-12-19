@@ -53,8 +53,6 @@ import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 fun PostActionRow(post: SocialPostResponse, events: ArticleEvents, modifier: Modifier = Modifier,
     scale: PostActionScale = PostActionScale.Timeline) {
     val muted = materialAppearance().colors.inkMuted
-    val heart = if (post.reacted) LIKED else muted
-    val pop = rememberPopScale(post.reacted)
     val open = !post.spoilerHidden
 
     Row(modifier.fillMaxWidth().bleed(scale.bleed).height(scale.row), verticalAlignment = Alignment.CenterVertically) {
@@ -64,11 +62,10 @@ fun PostActionRow(post: SocialPostResponse, events: ArticleEvents, modifier: Mod
                 post.replyCount, scale, events.reply)
         }
 
+        if (post.deleted) return@Row
+
         Box(Modifier.weight(1f)) {
-            val label = if (post.reacted) R.string.ui_post_unlike_description else R.string.ui_post_like_description
-            PostAction(ActionLook(if (post.reacted) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                stringResource(label), heart, pop), post.reactionCount, scale,
-                events.react.takeIf { open })
+            HeartAction(post, scale, events.react.takeIf { open })
         }
 
         Box(Modifier.weight(1f)) {
@@ -107,6 +104,16 @@ private fun Modifier.bleed(by: Dp): Modifier = layout { measurable, constraints 
     val placeable = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide))
 
     layout(constraints.maxWidth, placeable.height) { placeable.place(-extra, 0) }
+}
+
+@Composable
+private fun HeartAction(post: SocialPostResponse, scale: PostActionScale, onClick: (() -> Unit)?) {
+    val label = if (post.reacted) R.string.ui_post_unlike_description else R.string.ui_post_like_description
+    val icon = if (post.reacted) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder
+    val tint = if (post.reacted) LIKED else materialAppearance().colors.inkMuted
+    val look = ActionLook(icon, stringResource(label), tint, rememberPopScale(post.reacted))
+
+    PostAction(look, post.reactionCount, scale, onClick)
 }
 
 private data class ActionLook(val icon: ImageVector, val label: String, val tint: Color, val scale: Float = 1f)

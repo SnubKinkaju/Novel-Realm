@@ -1008,6 +1008,7 @@
     <string name="feed_link_novel_hint">Tap once to link the last chapter you read. You can change the chapter or link the whole novel from the card.</string>
     <string name="feed_post_hidden_message">Post hidden</string>
     <string name="feed_post_deleted_message">Post deleted</string>
+    <string name="feed_review_deleted_message">Review deleted</string>
     <string name="feed_like_failed_message">Couldn’t save your like.</string>
     <string name="feed_reply_deleted_message">Reply deleted</string>
     <string name="feed_copy_text_label">Copy text</string>
@@ -1973,7 +1974,7 @@
     <string name="profile_quote_spoiler_label">Spoiler</string>
     <!-- %1$d: selected quote count. -->
     <plurals name="profile_quote_selected_count"><item quantity="one">%1$d selected</item><item quantity="other">%1$d selected</item></plurals>
-    <string name="profile_quote_withdraw_label">Remove from profile</string>
+    <string name="profile_quote_withdraw_label">Remove post</string>
     <string name="profile_report_title">Report @%1$s</string>
     <string name="profile_report_reason_label">Reason</string>
     <string name="profile_report_submit_label">Send report</string>
@@ -2001,7 +2002,7 @@
     <string name="profile_quote_share_failed">Couldn’t share the card.</string>
     <string name="profile_quote_pin_failed">Couldn’t pin the quote.</string>
     <string name="profile_quote_removed_message">Quote deleted</string>
-    <string name="profile_quote_withdrawn_message">Quote removed from your profile</string>
+    <string name="profile_quote_withdrawn_message">Post removed</string>
     <string name="profile_pinned_quote_empty_title">No published quotes</string>
     <string name="profile_pinned_quote_empty_help">Publish a quote from your quotes to pin it to your profile.</string>
     <string name="profile_pinned_quote_title">Pinned quote</string>

@@ -52,6 +52,17 @@ import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.designsystem.theme.post
 import com.novelrealm.mobile.core.designsystem.theme.postFocus
 
+@Composable
+fun PostDeletionLabel(post: SocialPostResponse, modifier: Modifier = Modifier) {
+    val label = when {
+        !post.attachmentDeleted -> R.string.feed_post_deleted_message
+        post.kind == SocialPostKind.QUOTE -> R.string.profile_quote_removed_message
+        else -> R.string.feed_review_deleted_message
+    }
+
+    NrText(NrTextRole.Secondary, stringResource(label), modifier)
+}
+
 /**
  * The words of a post, then what it carries: the card of a quote, the text of a review, or its images. [focused] is the
  * post a page is about: its words in the larger size and never cut, its media across the page.
@@ -59,17 +70,25 @@ import com.novelrealm.mobile.core.designsystem.theme.postFocus
 @Composable
 fun PostBody(post: SocialPostResponse, events: ArticleEvents, focused: Boolean = false) {
     val content = post.content ?: return
-    val media = Modifier.padding(top = if (focused) NrSpace.md else NrSpace.sm)
-    val words = listOfNotNull(content.text, content.reviewText.takeIf { post.kind == SocialPostKind.REVIEW })
+    val words = post.words()
+    val space = if (focused) NrSpace.md else NrSpace.sm
+    val media = if (words.isEmpty()) Modifier else Modifier.padding(top = space)
 
     words.forEachIndexed { index, text ->
         PostText(text, focused, if (index == 0) Modifier else Modifier.padding(top = NrSpace.sm))
     }
 
     when {
-        post.kind == SocialPostKind.QUOTE -> PostCard(post, events, focused, if (words.isEmpty()) Modifier else media)
-        content.media.isNotEmpty() -> PostImages(content.media, events, if (words.isEmpty()) Modifier else media)
+        post.attachmentDeleted -> PostDeletionLabel(post, media)
+        post.kind == SocialPostKind.QUOTE -> PostCard(post, events, focused, media)
+        content.media.isNotEmpty() -> PostImages(content.media, events, media)
     }
+}
+
+private fun SocialPostResponse.words(): List<String> {
+    val review = content?.reviewText.takeIf { kind == SocialPostKind.REVIEW && !attachmentDeleted }
+
+    return listOfNotNull(content?.text, review)
 }
 
 /** At most eight lines in a timeline, then « Afficher plus » shows the rest in place; a page shows it whole. */

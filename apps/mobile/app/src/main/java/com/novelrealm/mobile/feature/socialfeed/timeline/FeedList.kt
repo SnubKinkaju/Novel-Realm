@@ -121,7 +121,8 @@ private fun LazyListScope.feedRows(rows: List<FeedRow>, state: FeedUiState, hook
     items(rows, key = { it.key }) { row ->
         Column {
             when (row) {
-                is FeedRow.Single -> FeedPost(row.post, row.post.id in state.revealed, hooks, send)
+                is FeedRow.Single -> FeedPost(row.post, !row.post.spoilerHidden && row.post.id in state.revealed,
+                    hooks, send)
                 is FeedRow.Veiled -> VeiledRun(row.posts.size, { send(FeedAction.Expand(row.posts.map { it.id })) })
             }
 
@@ -138,7 +139,7 @@ private fun LazyListScope.feedRows(rows: List<FeedRow>, state: FeedUiState, hook
 private fun FeedPost(post: SocialPostResponse, revealed: Boolean, hooks: FeedRowHooks, send: (FeedAction) -> Unit) {
     val events = remember(post, revealed, hooks, send) { feedEvents(post, revealed, hooks, send) }
 
-    ActivityArticle(post, events)
+    ActivityArticle(post, events, revealed)
 }
 
 /** The events of a post of the Fil: every tap answers at once, the heart before the server does. */

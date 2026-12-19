@@ -190,7 +190,8 @@ private fun FeedFrame(tabs: FeedTabs, navigation: FeedNavigation, merge: (Int) -
         FeedHeader(FeedHeaderSpec(scopeLabels, tabs.pager, navigation.readers, navigation.messages,
             navigation.unreadMessages, navigation.bell) { merge(page) },
             Modifier.offset { IntOffset(0, header.offset.roundToInt()) })
-        ArrivalsPill(Arrivals(state.pending.size, state.pending.map { it.author }) { merge(page) },
+        val arrivals = state.pending.filterNot { it.deleted }.map { it.author }
+        ArrivalsPill(Arrivals(state.pending.size, arrivals) { merge(page) },
             Modifier.align(Alignment.TopCenter).then(pill))
         PublishButton(compose,
             Modifier.align(Alignment.BottomEnd).padding(NrSpace.lg).offset { IntOffset(0, -rise.roundToPx()) })
@@ -228,7 +229,7 @@ private fun FeedPages(tabs: FeedTabs, navigation: FeedNavigation) {
 
     menu?.let { (index, id) ->
         val model = tabs.models[index]
-        val post = tabs.states[index].visible.firstOrNull { it.id == id }
+        val post = tabs.states[index].visible.firstOrNull { it.id == id && !it.deleted }
 
         SideEffect(post == null) { if (post == null) menu = null }
 
