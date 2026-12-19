@@ -21,6 +21,7 @@ import com.novelrealm.mobile.feature.socialfeed.timeline.feedMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -44,13 +45,21 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
 
     private var reacting = false
 
+    init {
+        viewModelScope.launch {
+            posts.changes.filterIsInstance<PostChange.Removal>().collect { change ->
+                state.update { it.afterRemoval(change) }
+            }
+        }
+    }
+
     fun onAction(action: PostAction) {
         when (action) {
             is PostAction.Withdraw -> removals.stage(action.post.id,
                 UiText.Resource(R.string.feed_post_deleted_message)) {
                 val delete = PostAction.Moderate(action.post, PostModeration.Delete)
 
-                delete.applyResult(moderate(delete, retry = false)) { copy(removed = PostModeration.Delete) }
+                delete.applyResult(posts.withdrawPost(delete.post.id)) { afterRemoval(it) }
             }
             is PostAction.ResolveWithdrawal -> removals.resolve(action.noticeId, action.undo)
             is PostAction.React -> react(action)
@@ -63,9 +72,16 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
 
                 val failed = state.value.failed
                 val request = if (failed is PostAction.Reply && action == failed.copy(before = null)) failed else action
-                state.update { it.copy(busy = true, error = null, failed = null) }
+                state.update {
+                    it.copy(busy = true, sendingReply = request is PostAction.Reply, error = null, failed = null)
+                }
+
                 viewModelScope.launch {
-                    try { execute(request, request == failed) } finally { state.update { it.copy(busy = false) } }
+                    try {
+                        execute(request, request == failed)
+                    } finally {
+                        state.update { it.copy(busy = false, sendingReply = false) }
+                    }
                 }
             }
         }
@@ -75,7 +91,8 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
         when (action) {
             is PostAction.Read -> {
                 action.applyResult(posts.socialPost(action.id, action.reveal)) { post ->
-                    copy(post = post, revealed = action.reveal, revealedContent = post.content.takeIf { action.reveal })
+                    copy(post = excludingPendingReplies(post), revealed = action.reveal,
+                        revealedContent = post.content.takeIf { action.reveal })
                 }
 
                 viewModelScope.launch { loadMe() }
@@ -93,10 +110,14 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
             }
             is PostAction.Reply -> reply(action)
             is PostAction.Moderate -> action.applyResult(moderate(action, retry)) {
-                copy(removed = action.command)
+                if (action.command == PostModeration.Delete) this else copy(removed = action.command)
             }
-            is PostAction.ReportReply -> action.applyResult(
-                posts.reportPost(action.postId, action.reason, action.reply.id)) { removing(action.reply) }
+            is PostAction.ReportReply -> {
+                val result = posts.reportPost(action.postId, action.reason, action.reply.id)
+                action.applyResult(result) { removing(action.reply) }
+
+                if (result is ApiResult.Success) state.value.replyChange(action.reply.id)?.let(posts::announce)
+            }
             is PostAction.Publish -> action.applyResult(posts.publishPost(action.key, action.request)) {
                 copy(published = it.id)
             }
@@ -108,7 +129,7 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
     private fun react(action: PostAction.React) {
         val before = state.value.post ?: action.post
 
-        if (reacting) return
+        if (reacting || before.deleted) return
         reacting = true
         state.update { it.copy(post = before.copy(reacted = !before.reacted,
             reactionCount = (before.reactionCount + if (before.reacted) -1 else 1).coerceAtLeast(0))) }
@@ -168,9 +189,7 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
                         post = post?.copy(replyCount = post.replyCount + 1))
                 }
 
-                state.value.post?.takeIf { result is ApiResult.Success }?.let {
-                    posts.announce(PostChange.Replied(it.id, it.replyCount))
-                }
+                if (result is ApiResult.Success) state.value.replyChange()?.let(posts::announce)
             }
         }
     }
@@ -186,7 +205,10 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
         replyRemovals.stage(removed, UiText.Resource(R.string.feed_reply_deleted_message)) {
             val result = posts.removeReply(postId, reply.id)
 
-            if (result is ApiResult.Error) state.update { it.restoring(removed).copy(notice = result.feedMessage()) }
+            when (result) {
+                is ApiResult.Error -> state.update { it.restoring(removed).copy(notice = result.feedMessage()) }
+                is ApiResult.Success -> state.value.replyChange(reply.id)?.let(posts::announce)
+            }
         }
 
         state.update { it.removing(reply) }

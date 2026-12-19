@@ -56,10 +56,9 @@ internal class FeedModeration(
 
     private fun delete(post: SocialPostResponse) {
         deletions.stage(post.id, UiText.Resource(R.string.feed_post_deleted_message)) {
-            when (services.publications.withdrawPost(post.id)) {
-                is ApiResult.Success -> change { it.copy(removed = it.removed + post.id) }
-                is ApiResult.Error -> say(UiText.Resource(R.string.feed_delete_failed_message))
-            }
+            val result = services.publications.withdrawPost(post.id)
+
+            if (result is ApiResult.Error) say(UiText.Resource(R.string.feed_delete_failed_message))
         }
     }
 
