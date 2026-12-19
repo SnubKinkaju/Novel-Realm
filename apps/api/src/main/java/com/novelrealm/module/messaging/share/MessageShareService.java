@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
@@ -26,16 +25,14 @@ public class MessageShareService {
     private final ChapterLookupService chapters;
     private final QuoteService quotes;
     private final MemberProjectionClient projections;
-    private final JdbcClient jdbc;
     private final SocialFeedService feed;
 
     MessageShareService(NovelCatalogService novels, ChapterLookupService chapters, QuoteService quotes,
-            MemberProjectionClient projections, JdbcClient jdbc, SocialFeedService feed) {
+            MemberProjectionClient projections, SocialFeedService feed) {
         this.novels = novels;
         this.chapters = chapters;
         this.quotes = quotes;
         this.projections = projections;
-        this.jdbc = jdbc;
         this.feed = feed;
     }
 
@@ -47,7 +44,7 @@ public class MessageShareService {
         if (kind == MessageKind.POST) {
             var post = feed.posts(sender, List.of(objectId), true).get(objectId);
 
-            if (post == null || post.takenDown()) {
+            if (post == null || post.takenDown() || post.deleted()) {
                 throw MessagingAccessService.unavailable();
             }
 
@@ -83,24 +80,6 @@ public class MessageShareService {
         return quotes.resolveAnchor(owner, share.quoteId());
     }
 
-    /** A shared chapter or quote passes the spoiler gate of the database, {@code spoiler_open}, as a post does. */
-    public @Nullable MessageShareResponse visible(long viewer, long sender, @Nullable MessageShareResponse share, boolean reveal) {
-        if (share == null || share.chapterId() == null) {
-            return share;
-        }
-
-        var gate = jdbc.sql("""
-                SELECT coalesce(q.is_spoiler, false) AS marked,
-                    spoiler_open(:viewer, :sender, :chapter, coalesce(q.is_spoiler, false)) AS open
-                FROM (SELECT 1) one LEFT JOIN passage_annotation q ON q.id = :quote AND q.kind = 'QUOTE'
-                """).param("viewer", viewer).param("sender", sender).param("chapter", share.chapterId())
-                .param("quote", share.quoteId()).query((row, index) -> new Gate(row.getBoolean("marked"), row.getBoolean("open")))
-                .single();
-        var marked = share.marked(gate.marked());
-
-        return reveal || gate.open() ? marked : marked.concealed();
-    }
-
     /**
      * The posts the messages share, by message, as the viewer may see them now. A post passes the Fil's own gate,
      * {@code spoiler_open}, never veiled for the sender of the message, nor once the viewer asked to reveal it.
@@ -120,6 +99,4 @@ public class MessageShareService {
 
     /** A message that shares a post, and whether its viewer sees the post unveiled whatever their progress. */
     public record PostShare(long messageId, long postId, boolean reveal) {}
-
-    private record Gate(boolean marked, boolean open) {}
 }
