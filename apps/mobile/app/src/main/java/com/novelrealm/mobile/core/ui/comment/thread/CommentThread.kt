@@ -3,6 +3,7 @@ package com.novelrealm.mobile.core.ui.comment.thread
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,6 +21,8 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerLine
+import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.ui.comment.message.CommentActions
 import com.novelrealm.mobile.core.ui.comment.message.CommentAppearance
 import com.novelrealm.mobile.core.ui.comment.message.CommentBody
@@ -96,7 +99,7 @@ fun NrAppearance.CommentThread(
 
     val foreground = style.foreground.takeOrElse { MaterialTheme.colorScheme.onSurface }
     val geometry = ThreadGeometry(style.contentInset, foreground.copy(alpha = RAIL_ALPHA), style.editor)
-    var revealReplies by rememberSaveable(root.id, root.spoiler) { mutableStateOf(!root.spoiler) }
+    var revealReplies by rememberSaveable(root.id, root.spoiler, root.deleted) { mutableStateOf(!root.spoiler) }
     val hasReplies = root.replies.isNotEmpty() && revealReplies
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -111,12 +114,21 @@ fun NrAppearance.CommentThread(
 
         if (hasReplies) {
             appearance.ThreadReplies(root, actions, foreground, geometry)
+        } else if (root.deleted && root.replies.isNotEmpty()) {
+            NrSpoilerLine(NrVeilReason.Marked, { revealReplies = true },
+                Modifier.padding(start = geometry.textColumn, end = geometry.contentInset, bottom = NrSpace.sm))
         }
     }
 }
 
+private val NoCommentActions = CommentActions(onReply = {}, onOpenUser = {}, onDelete = null, onEdit = null,
+    onToggleReaction = null, onVote = null)
+
 /** What one message lets the reader do, bound to that message and its root: only its author edits and deletes it. */
-internal fun CommentThreadActions.boundTo(comment: ThreadComment, root: ThreadComment) = CommentActions(
+internal fun CommentThreadActions.boundTo(comment: ThreadComment, root: ThreadComment): CommentActions =
+    if (comment.deleted) NoCommentActions else actionsFor(comment, root)
+
+private fun CommentThreadActions.actionsFor(comment: ThreadComment, root: ThreadComment) = CommentActions(
     onReply = { onReply(comment, root) },
     onOpenUser = onOpenUser,
     onDelete = onDelete?.takeIf { comment.mine }?.let { delete -> { delete(comment, root) } },
@@ -133,7 +145,7 @@ internal fun CommentThreadActions.boundTo(comment: ThreadComment, root: ThreadCo
 @Composable
 internal fun NrAppearance.ThreadRow(comment: ThreadComment, replyTo: String?, appearance: CommentAppearance,
     actions: CommentActions) {
-    val active = appearance.editor?.takeIf { it.commentId == comment.id }
+    val active = appearance.editor?.takeIf { it.commentId == comment.id && !comment.deleted }
     Column {
         if (active?.replacing != true) this@ThreadRow.CommentBody(comment, replyTo, appearance, actions)
         active?.content?.invoke()

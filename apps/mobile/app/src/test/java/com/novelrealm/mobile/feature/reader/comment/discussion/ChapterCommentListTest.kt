@@ -8,7 +8,9 @@ import com.novelrealm.mobile.core.data.account.mentionCandidate
 import com.novelrealm.mobile.core.data.discussion.chapterComment
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChapterCommentListTest {
@@ -56,9 +58,20 @@ class ChapterCommentListTest {
     }
 
     @Test
-    fun aDeletedRootWithRepliesTakesItsWholeThread() {
-        assertEquals(listOf(1L), threads.withoutComment(commentId = 2, rootId = null).map { it.id })
-        assertEquals(1 + answeredRoot.replies.size, threads.messagesRemovedBy(commentId = 2, rootId = null))
+    fun aDeletedRootKeepsTheRepliesWithoutItsContentAndLeavesWithTheLastReply() {
+        val original = answeredRoot.copy(gifUrl = "https://example.test/g.gif", likes = 4, mine = true)
+        val kept = listOf(lonelyRoot, original).withoutComment(commentId = 2, rootId = null)
+        val marker = kept.last()
+
+        assertSame(lonelyRoot, kept.first())
+        assertTrue(marker.deleted)
+        assertNull(marker.userId)
+        assertNull(marker.pseudo)
+        assertNull(marker.body)
+        assertNull(marker.gifUrl)
+        assertEquals(0L, marker.likes)
+        assertEquals(listOf(reply), marker.replies)
+        assertEquals(listOf(lonelyRoot), kept.withoutComment(commentId = reply.id, rootId = original.id))
     }
 
     @Test

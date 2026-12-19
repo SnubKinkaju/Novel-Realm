@@ -45,7 +45,7 @@ private const val ACCESSORY_HEIGHT = 0.34f
  */
 @Composable
 internal fun ChapterComposerSheet(uiState: ChapterCommentsUiState, onAction: (ChapterCommentsAction) -> Unit) {
-    val title = composerTitle(uiState.target).resolve()
+    val title = uiState.displayTitle.resolve()
 
     AdaptiveSheet(onDismissRequest = { onAction(ChapterCommentsAction.CloseComposer) },
         enableImplicitDismiss = !uiState.isSending) {
@@ -70,7 +70,7 @@ private fun ChapterCommentEditor(uiState: ChapterCommentsUiState, onAction: (Cha
         Column(Modifier.heightIn(max = accessoriesHeight).verticalScroll(rememberScrollState())) {
             uiState.sendError?.let { DiscussionError(it.resolve()) }
             composerContext(uiState.target, uiState.replySnippet())?.let {
-                ComposerContextBar(ComposerContextContent(it.icon, it.title.resolve(), it.snippet),
+                ComposerContextBar(ComposerContextContent(it.icon, uiState.displayTitle.resolve(), it.snippet),
                     onCancel = { onAction(ChapterCommentsAction.CloseComposer) })
             }
 
@@ -91,6 +91,9 @@ private fun ChapterCommentsUiState.backAction(): ChapterCommentsAction = when {
     mentions.isOpen -> ChapterCommentsAction.DismissMentions
     else -> ChapterCommentsAction.CloseComposer
 }
+
+private val ChapterCommentsUiState.displayTitle: UiText
+    get() = if (targetDeleted) UiText.Resource(R.string.ui_comment_deleted_message) else composerTitle(target)
 
 internal fun composerTitle(target: ComposerTarget): UiText = when (target) {
     ComposerTarget.NewThread -> UiText.Resource(R.string.reader_comment_add_label)
@@ -121,7 +124,7 @@ internal fun ChapterCommentsUiState.replySnippet(): String? {
     val reply = target as? ComposerTarget.Reply ?: return null
     val answered = threads.flatMap { listOf(it) + it.replies }.firstOrNull { it.id == reply.toCommentId }
 
-    return answered?.snippet()
+    return if (targetDeleted) null else answered?.snippet()
 }
 
 private fun ChapterCommentResponse.snippet(): String? = when {

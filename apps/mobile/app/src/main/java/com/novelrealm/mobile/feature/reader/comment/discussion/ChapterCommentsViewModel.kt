@@ -124,8 +124,8 @@ class ChapterCommentsViewModel internal constructor(
         viewModelScope.launch {
             when (val target = current.target) {
                 is ComposerTarget.Edit -> saveEdit(target, body)
-                is ComposerTarget.Reply -> publish(body, rootId = target.rootId, gif = current.attachedGif)
-                ComposerTarget.NewThread -> publish(body, rootId = null, gif = current.attachedGif)
+                is ComposerTarget.Reply -> publish(body, target, current.attachedGif)
+                ComposerTarget.NewThread -> publish(body, null, current.attachedGif)
             }
 
             pages.finishSend(uiState.value)
@@ -149,7 +149,7 @@ class ChapterCommentsViewModel internal constructor(
         var state = uiState.first { !it.isLoading && !it.isLoadingMore }
 
         while (!state.holds(commentId)) {
-            if (state.haltsSearch) return false
+            if (state.haltsSearch || state.threads.any { it.id == commentId && it.deleted }) return false
 
             pages.loadMore(state)
             state = uiState.first { !it.isLoading && !it.isLoadingMore }
@@ -190,12 +190,12 @@ class ChapterCommentsViewModel internal constructor(
         }
     }
 
-    private suspend fun publish(body: String, rootId: Long?, gif: GifResponse?) {
+    private suspend fun publish(body: String, reply: ComposerTarget.Reply?, gif: GifResponse?) {
         val result = commentRepository.create(
             chapterId = chapterId,
             request = CreateChapterCommentRequest(
                 body = body,
-                parentId = rootId,
+                parentId = reply?.toCommentId,
                 mentionedUserIds = composer.mentionedUserIds(body),
                 gifUrl = gif?.url,
                 gifPreviewUrl = gif?.previewUrl,
@@ -208,7 +208,7 @@ class ChapterCommentsViewModel internal constructor(
         when (result) {
             is ApiResult.Success -> {
                 composer.published()
-                mutableUiState.update { it.withPublished(result.data, rootId) }
+                mutableUiState.update { it.withPublished(result.data, reply?.rootId) }
             }
 
             is ApiResult.Error -> showSendError(result)

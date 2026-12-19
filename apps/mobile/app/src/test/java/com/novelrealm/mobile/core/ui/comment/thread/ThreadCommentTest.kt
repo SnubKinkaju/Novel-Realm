@@ -21,7 +21,6 @@ class ThreadCommentTest {
             userId = ROOT_AUTHOR,
             pseudo = "Alice",
             body = null,
-            deleted = true,
             edited = true,
             reactions = listOf(
                 EmojiTallyResponse(count = 3, emoji = "🔥"),
@@ -37,7 +36,7 @@ class ThreadCommentTest {
         val thread = comment.toThreadComment()
 
         assertEquals("", thread.body)
-        assertEquals(true, thread.deleted)
+        assertEquals(false, thread.deleted)
         assertEquals(true, thread.edited)
         assertEquals(
             listOf(ThreadReaction("🔥", 3, mine = false), ThreadReaction("😂", 1, mine = true)),
@@ -49,6 +48,24 @@ class ThreadCommentTest {
         assertEquals(-1, thread.myVote)
         assertEquals(listOf(11L), thread.replies.map { it.id })
         assertEquals("Oui", thread.replies.single().body)
+    }
+
+    @Test
+    fun bothKindsOfDeletedRootHideTheirAuthorsAndLeaveTheReplyWithItsOwnSpoilerState() {
+        val chapter = chapterComment(id = 1, body = "Original").copy(deleted = true, mine = true, likes = 4,
+            replies = listOf(chapterComment(id = 2, body = "Reply")))
+        val passage = passageComment(id = 1, body = "Original").copy(deleted = true, userId = 0, spoiler = true,
+            replies = listOf(passageComment(id = 2, body = "Reply").copy(spoiler = true)))
+
+        val passageRoot = passage.toThreadComment()
+        listOf(chapter.toThreadComment() to false, passageRoot to true).forEach { (root, marked) ->
+            assertEquals(ThreadComment(1, null, null, null, "", createdAt = root.createdAt, deleted = true,
+                spoiler = marked, replies = root.replies), root)
+            assertEquals("Reply", root.replies.single().body)
+            assertNull(root.votesOf(root.id))
+        }
+
+        assertEquals(true, passageRoot.replies.single().spoiler)
     }
 
     @Test

@@ -25,6 +25,17 @@ class DiscussionTimelineTest {
     }
 
     @Test
+    fun aDeletedRootIsNeverANewMessageAndOnlyAppearsWithAVisibleReply() {
+        val marker = root.copy(deleted = true, replies = listOf(reply))
+        val fresh = listOf(marker)
+        val held = heldArrivals(emptyList(), fresh, emptySet())
+
+        assertEquals(setOf(reply.id), held)
+        assertEquals(emptyList<ThreadComment>(), visibleDiscussion(fresh, held, null, true))
+        assertEquals(fresh, visibleDiscussion(fresh, emptySet(), null, true))
+    }
+
+    @Test
     fun aLocalReplyOrEditOccupiesTheOriginalThreadAndDisappearsOnFailure() {
         val fresh = listOf(root.copy(replies = listOf(reply)))
         val pending = pendingComment(" Ma réponse ", AvatarIdentity(null, "Moi", null), null)

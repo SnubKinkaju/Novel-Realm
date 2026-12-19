@@ -47,8 +47,8 @@ private val MyRoot = chapterComment(id = 1, body = "Le mien").copy(userId = 10, 
 private val AnsweredRoot =
     chapterComment(id = 2, body = "Racine").copy(userId = 20, pseudo = "Bob", replies = listOf(Reply))
 
-private val ReplyToCarole =
-    ChapterCommentsAction.StartReply(rootId = 2, toUserId = 30, toPseudo = "Carole", mention = true)
+private val ReplyToCarole = ChapterCommentsAction.StartReply(rootId = 2, toUserId = 30,
+    toPseudo = "Carole", mention = true, toCommentId = Reply.id)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChapterCommentsViewModelSendingTest {
@@ -86,6 +86,8 @@ class ChapterCommentsViewModelSendingTest {
 
     @Test
     fun aSlowFailedReplyKeepsItsTargetDraftGifAndCaretForRetry() = runTest {
+        pages = listOf(listOf(AnsweredRoot))
+
         val finish = CompletableDeferred<Unit>()
         commentApi.onCreate = { finish.await(); throw IOException() }
 
@@ -149,10 +151,27 @@ class ChapterCommentsViewModelSendingTest {
 
             val requests = createRequests
             assertEquals(listOf(30L), requests[0].mentionedUserIds)
-            assertEquals(2L, requests[0].parentId)
+            assertEquals(Reply.id, requests[0].parentId)
             assertEquals(emptyList<Long>(), requests[1].mentionedUserIds)
             assertEquals(3, expectMostRecentItem().threads.single().replies.size)
         }
+    }
+
+    @Test
+    fun replyingBelowADeletedRootAddressesTheLiveReplyAndKeepsTheThread() = runTest {
+        pages = listOf(listOf(AnsweredRoot).withoutComment(AnsweredRoot.id, null))
+        count = 1
+
+        val model = viewModel()
+        model.onAction(ReplyToCarole)
+        model.onAction(ChapterCommentsAction.ChangeDraft("Thanks"))
+        model.onAction(ChapterCommentsAction.Send)
+
+        val root = model.uiState.value.threads.single()
+        assertEquals(Reply.id, createRequests.single().parentId)
+        assertTrue(root.deleted)
+        assertEquals(listOf(Reply.id, CREATED_ID), root.replies.map { it.id })
+        assertEquals(2L, model.uiState.value.total)
     }
 
     @Test

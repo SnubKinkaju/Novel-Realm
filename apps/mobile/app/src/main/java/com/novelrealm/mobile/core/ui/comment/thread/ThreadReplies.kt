@@ -79,6 +79,9 @@ internal data class ReplyPaging(val total: Int, val shown: Int) {
     }
 }
 
+/** Revealing a removed spoiler opens the first page of replies in the same tap. */
+private val ThreadComment.initialReplyCount: Int get() = if (deleted && spoiler) FIRST_PAGE else 0
+
 /**
  * The replies of a root, one level as on YouTube and TikTok, folded behind a toggle and hung from the root's avatar by
  * a rail. A reply being highlighted, sent or edited unfolds the replies down to it; the root highlighted unfolds their
@@ -93,7 +96,7 @@ internal fun NrAppearance.ThreadReplies(
 ) {
     val appearance = this
 
-    var shown by rememberSaveable(root.id) { mutableIntStateOf(0) }
+    var shown by rememberSaveable(root.id) { mutableIntStateOf(root.initialReplyCount) }
     val paging = ReplyPaging(root.replies.size, shown.coerceAtMost(root.replies.size))
     val focused = root.replies.indexOfLast { it.highlighted || it.sending || it.id == geometry.editor?.commentId }
     val reducedMotion = rememberReducedMotion(owner = appearance)
