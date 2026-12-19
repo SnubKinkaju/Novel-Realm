@@ -69,6 +69,60 @@ class FeedScreenScreenshotTest {
     @get:Rule val folder = TemporaryFolder()
 
     @Test
+    fun aDeletedPostOffersOnlyTheDiscussionEvenWithCachedAuthorDetails() {
+        val original = socialPost(1, text = "Withdrawn words")
+        val marker = original.copy(deleted = true, spoiler = true, mine = false, replyCount = 2)
+        val compose = screenshots.compose
+        val resources = compose.activity.resources
+        var replies = 0
+        val events = ArticleEvents({}, {}, {}, {}, {}, {}, reply = { replies++ }, share = {}, send = {})
+
+        screenshots.show { FocusedPost(marker, events) }
+
+        compose.onNodeWithText(resources.getString(R.string.feed_post_deleted_message)).assertIsDisplayed()
+        compose.onNodeWithText(original.author.pseudo).assertDoesNotExist()
+        compose.onNodeWithText("Withdrawn words").assertDoesNotExist()
+        compose.onNodeWithText(resources.getString(R.string.kit_spoiler_reveal_label)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(resources.getString(R.string.ui_post_like_description))
+            .assertDoesNotExist()
+        compose.onNodeWithContentDescription(resources.getString(R.string.common_share)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(resources.getString(R.string.common_send_in_message)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(resources.getString(R.string.ui_comment_reply_label)).performClick()
+        compose.runOnIdle { assertEquals(1, replies) }
+    }
+
+    @Test
+    fun aDeletedPostKeepsTheGateThatProtectsItsReplies() {
+        val marker = socialPost(1).copy(deleted = true, mine = false, spoilerHidden = true, replyCount = 1)
+        val compose = screenshots.compose
+        val resources = compose.activity.resources
+        var reveals = 0
+        val events = ArticleEvents({}, {}, {}, { reveals++ }, {}, {})
+
+        screenshots.show { FocusedPost(marker, events) }
+
+        compose.onNodeWithText(resources.getString(R.string.feed_hidden_replies_message)).assertIsDisplayed()
+        compose.onNodeWithText(resources.getString(R.string.kit_spoiler_reveal_label)).performClick()
+        compose.runOnIdle { assertEquals(1, reveals) }
+    }
+
+    @Test
+    fun removingTheReviewKeepsItsCaptionAndThePostActions() {
+        val post = socialPost(2, kind = SocialPostKind.REVIEW, text = "Caption")
+        val detached = post.copy(attachmentDeleted = true, content = post.content?.copy(reviewText = "Old review"))
+        val compose = screenshots.compose
+        val resources = compose.activity.resources
+
+        screenshots.show { FocusedPost(detached, ArticleEvents({}, {}, {}, {}, {}, {})) }
+
+        compose.onNodeWithText(resources.getString(R.string.feed_review_deleted_message)).assertIsDisplayed()
+        compose.onNodeWithText("Caption").assertIsDisplayed()
+        compose.onNodeWithText("Old review").assertDoesNotExist()
+        compose.onNodeWithContentDescription(resources.getString(R.string.ui_post_like_description))
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun aDeletedReaderKeepsTheirPostWithANeutralLabelAndNoProfileLink() {
         val post = socialPost(1, text = "Chapter twelve")
         val anonymous = post.copy(author = post.author.copy(deleted = true))

@@ -39,7 +39,7 @@ internal fun PostOverlays(post: SocialPostResponse, page: PostUiState, hooks: Po
     }
 }
 
-/** The post's sheet on its page: the same as in the Fil, but a deletion leaves the page once its « Annuler » ends. */
+/** The post's sheet on its page, with the same actions as in the Fil. */
 private fun postMenu(post: SocialPostResponse, hooks: PostHooks, send: (PostAction) -> Unit): PostMenuEvents {
     val local = hooks.local
 

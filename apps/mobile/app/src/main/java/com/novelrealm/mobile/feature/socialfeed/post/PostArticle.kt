@@ -8,10 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,7 +22,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
-import com.novelrealm.mobile.core.designsystem.veil.veilOf
+import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.ui.activity.AVATAR
 import com.novelrealm.mobile.core.ui.activity.ArticleEvents
 import com.novelrealm.mobile.core.ui.activity.PostActionRow
@@ -34,8 +30,10 @@ import com.novelrealm.mobile.core.ui.activity.PostActionScale
 import com.novelrealm.mobile.core.ui.activity.PostAvatar
 import com.novelrealm.mobile.core.ui.activity.PostBody
 import com.novelrealm.mobile.core.ui.activity.PostBookCard
+import com.novelrealm.mobile.core.ui.activity.PostDeletionLabel
 import com.novelrealm.mobile.core.ui.activity.PostVeil
 import com.novelrealm.mobile.core.ui.activity.bookCard
+import com.novelrealm.mobile.core.ui.activity.postVeil
 import com.novelrealm.mobile.core.ui.avatar.displayName
 import com.novelrealm.mobile.core.ui.avatar.identity
 import com.novelrealm.mobile.core.ui.avatar.profileLink
@@ -49,30 +47,12 @@ import com.novelrealm.mobile.core.ui.date.rememberDatePatterns
  * it.
  */
 @Composable
-internal fun FocusedPost(post: SocialPostResponse, events: ArticleEvents) {
-    var unveiled by rememberSaveable(post.id) { mutableStateOf(false) }
-    val veil = veilOf(post.spoilerHidden, post.spoiler, post.mine, unveiled)
-    val reveal = {
-        unveiled = true
-
-        if (post.spoilerHidden) events.reveal()
-    }
-
+internal fun FocusedPost(post: SocialPostResponse, events: ArticleEvents,
+    veil: NrVeilReason? = post.postVeil(revealed = false)) {
     Column(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = NrSpace.lg, end = NrSpace.lg, top = NrSpace.md)) {
             FocusedHeader(post, events)
-
-            if (veil != null) {
-                PostVeil(veil, reveal, Modifier.padding(top = NrSpace.md))
-
-                if (post.spoilerHidden) NrText(NrTextRole.Meta,
-                    stringResource(com.novelrealm.mobile.R.string.feed_hidden_replies_message),
-                    Modifier.padding(top = NrSpace.xs))
-            } else {
-                SelectionContainer(Modifier.padding(top = NrSpace.md)) {
-                    Column { PostBody(post, events, focused = true) }
-                }
-            }
+            FocusedBody(post, events, veil)
 
             post.bookCard()?.let { book ->
                 PostBookCard(book, post.content?.rating, events.book, Modifier.padding(top = NrSpace.md))
@@ -90,7 +70,23 @@ internal fun FocusedPost(post: SocialPostResponse, events: ArticleEvents) {
 }
 
 @Composable
+private fun FocusedBody(post: SocialPostResponse, events: ArticleEvents, veil: NrVeilReason?) {
+    val inset = Modifier.padding(top = NrSpace.md)
+
+    if (veil != null) {
+        PostVeil(veil, events.reveal, inset)
+        NrText(NrTextRole.Meta,
+            stringResource(com.novelrealm.mobile.R.string.feed_hidden_replies_message),
+            Modifier.padding(top = NrSpace.xs))
+    } else if (!post.deleted) {
+        SelectionContainer(inset) { Column { PostBody(post, events, focused = true) } }
+    }
+}
+
+@Composable
 private fun FocusedHeader(post: SocialPostResponse, events: ArticleEvents) {
+    if (post.deleted) return PostDeletionLabel(post)
+
     val colors = materialAppearance().colors
     val author = post.author.identity
 
