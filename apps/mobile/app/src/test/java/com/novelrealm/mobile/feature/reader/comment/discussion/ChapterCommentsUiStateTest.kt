@@ -17,6 +17,20 @@ class ChapterCommentsUiStateTest {
     private val edit = ComposerTarget.Edit(chapterComment(id = 1, body = "Avant"), rootId = null)
 
     @Test
+    fun aReplyAlreadySeenByLiveUpdatesIsNotCountedTwiceOnRetry() {
+        val reply = chapterComment(id = 2, body = "Here")
+        val root = chapterComment(id = 1, body = "Hello").copy(replies = listOf(reply))
+        val state = ChapterCommentsUiState(threads = listOf(root), total = 2, draft = "Here", isSending = true)
+
+        val sent = state.withPublished(reply, root.id)
+
+        assertEquals(state.threads, sent.threads)
+        assertEquals(2L, sent.total)
+        assertFalse(sent.isSending)
+        assertEquals("", sent.draft)
+    }
+
+    @Test
     fun aBlankDraftCannotBeSentUnlessAGifCarriesTheNewMessage() {
         assertFalse(ChapterCommentsUiState(draft = "   ").canSend)
         assertTrue(ChapterCommentsUiState(draft = "Bravo").canSend)

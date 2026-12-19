@@ -147,13 +147,16 @@ internal fun ChapterCommentsUiState.withComposerClosed(): ChapterCommentsUiState
 private fun ChapterCommentsUiState.withDraftCleared() =
     copy(target = ComposerTarget.NewThread, draft = "", caret = 0, attachedGif = null)
 
-internal fun ChapterCommentsUiState.withPublished(created: ChapterCommentResponse, rootId: Long?) =
-    withComposerClosed().withDraftCleared().copy(
-        isSending = false,
-        threads = threads.withCreated(created, rootId),
-        total = total + 1,
-        highlightedCommentId = created.id,
-    )
+internal fun ChapterCommentsUiState.withPublished(
+    created: ChapterCommentResponse,
+    rootId: Long?,
+): ChapterCommentsUiState {
+    val sent = withComposerClosed().withDraftCleared().copy(isSending = false, highlightedCommentId = created.id)
+
+    if (holds(created.id)) return sent
+
+    return sent.copy(threads = threads.withCreated(created, rootId), total = total + 1)
+}
 
 internal fun ChapterCommentsUiState.withEdited(updated: ChapterCommentResponse, rootId: Long?) =
     withComposerClosed().withDraftCleared().copy(

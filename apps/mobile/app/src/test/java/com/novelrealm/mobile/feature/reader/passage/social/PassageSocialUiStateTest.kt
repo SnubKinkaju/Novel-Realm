@@ -18,6 +18,18 @@ private val Gif = gif(id = "wave", url = "https://gifs.example.org/wave.gif")
 class PassageSocialUiStateTest {
 
     @Test
+    fun aReplayKeepsTheCountWhenThePassageAlreadyShowsTheNewComment() {
+        val sent = comment(1)
+        val state = PassageSocialUiState(draftBlock = BLOCK, threadBlock = BLOCK, thread = listOf(sent),
+            activity = mapOf(BLOCK to blockActivity(BLOCK, commentCount = 1)))
+
+        val replay = state.afterPost(BLOCK, sent, null)
+
+        assertEquals(state.activity, replay.activity)
+        assertEquals(state.thread, replay.thread)
+    }
+
+    @Test
     fun aReplyKeepsItsTargetWithoutMentioningTheDeletedAuthor() {
         val original = comment(1).copy(userId = 5, pseudo = "Iris", authorDeleted = true)
 

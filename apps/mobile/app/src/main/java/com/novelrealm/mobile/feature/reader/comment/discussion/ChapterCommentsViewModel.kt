@@ -13,6 +13,7 @@ import com.novelrealm.mobile.core.data.discussion.CommentRepository
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
 import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.data.submission.SubmissionKeys
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.comment.actions.afterVote
@@ -58,6 +59,7 @@ class ChapterCommentsViewModel internal constructor(
 
     private val pages = ChapterCommentPages(chapterId, commentRepository, viewModelScope, mutableUiState::update)
     private val composer = ChapterCommentComposer(uiState, mentions, ::refreshGifs, mutableUiState::update)
+    private val submissions = SubmissionKeys<CreateChapterCommentRequest>()
     private var revealed = false
 
     init {
@@ -191,19 +193,20 @@ class ChapterCommentsViewModel internal constructor(
     }
 
     private suspend fun publish(body: String, reply: ComposerTarget.Reply?, gif: GifResponse?) {
-        val result = commentRepository.create(
-            chapterId = chapterId,
-            request = CreateChapterCommentRequest(
-                body = body,
-                parentId = reply?.toCommentId,
-                mentionedUserIds = composer.mentionedUserIds(body),
-                gifUrl = gif?.url,
-                gifPreviewUrl = gif?.previewUrl,
-                gifId = gif?.id?.takeIf { it.isNotBlank() },
-                gifWidth = gif?.width,
-                gifHeight = gif?.height,
-            ),
+        val request = CreateChapterCommentRequest(
+            body = body,
+            parentId = reply?.toCommentId,
+            mentionedUserIds = composer.mentionedUserIds(body),
+            gifUrl = gif?.url,
+            gifPreviewUrl = gif?.previewUrl,
+            gifId = gif?.id?.takeIf { it.isNotBlank() },
+            gifWidth = gif?.width,
+            gifHeight = gif?.height,
         )
+
+        val result = submissions.send(request, reply?.toCommentId) { key ->
+            commentRepository.create(chapterId, request, key)
+        }
 
         when (result) {
             is ApiResult.Success -> {
