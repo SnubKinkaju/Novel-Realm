@@ -3,6 +3,7 @@ package com.novelrealm.module.notification.bell;
 import java.util.List;
 import jakarta.validation.constraints.Size;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -41,10 +42,9 @@ class NotificationController {
     @GetMapping
     PageResponse<NotificationResponse> list(
             @RequestParam(defaultValue = "false") boolean unreadOnly,
-            @Parameter(description = "The highest seq the client holds. Above 0, the page holds only the notifications"
-                    + " that came or grew since, in ascending seq: read page 0, move after to the last seq of the page,"
-                    + " and ask again. 0, the default, lists the bell newest first by pages.")
-            @RequestParam(defaultValue = "0") long after,
+            @Parameter(description = "Read changes after this sequence, oldest first. Start unread catch-up at zero."
+                    + " Omit for newest first. With unreadOnly=false, zero still requests the newest page.")
+            @RequestParam(required = false) @Nullable Long after,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             Authentication authentication) {

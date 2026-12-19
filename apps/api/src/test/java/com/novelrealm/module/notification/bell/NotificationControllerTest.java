@@ -62,7 +62,7 @@ class NotificationControllerTest {
 
     @Test
     void listAnswersAPageOfTheBellOfTheSignedInUser() {
-        when(notificationService.list(EMAIL, true, 0L, 1, 5))
+        when(notificationService.list(EMAIL, true, null, 1, 5))
                 .thenReturn(new PageImpl<>(List.of(REPLY), PageRequest.of(1, 5), 6));
 
         assertThat(mvc.get().uri("/api/notifications")
@@ -87,7 +87,7 @@ class NotificationControllerTest {
 
     @Test
     void listDefaultsToTheFirstPageOfEverything() {
-        when(notificationService.list(EMAIL, false, 0L, 0, 20)).thenReturn(new PageImpl<>(List.of()));
+        when(notificationService.list(EMAIL, false, null, 0, 20)).thenReturn(new PageImpl<>(List.of()));
 
         assertThat(mvc.get().uri("/api/notifications").with(user(EMAIL)))
                 .hasStatusOk()
