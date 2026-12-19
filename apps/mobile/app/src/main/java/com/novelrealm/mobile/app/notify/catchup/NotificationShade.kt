@@ -10,9 +10,15 @@ class NotificationShade(
     private val notifications: NotificationRepository,
     private val posted: () -> List<Long>,
     private val dismiss: (Set<Long>) -> Unit,
-    private val reconcileDirect: suspend () -> Boolean = { true },
+    internal val reconcileDirect: suspend () -> Boolean = { true },
 ) {
     suspend fun reconcile(): Boolean {
+        val direct = reconcileDirect()
+
+        return reconcileBell() && direct
+    }
+
+    private suspend fun reconcileBell(): Boolean {
         val read = mutableSetOf<Long>()
 
         for (ids in posted().chunked(IDS_PER_REQUEST)) {
@@ -22,6 +28,6 @@ class NotificationShade(
 
         dismiss(read)
 
-        return reconcileDirect()
+        return true
     }
 }

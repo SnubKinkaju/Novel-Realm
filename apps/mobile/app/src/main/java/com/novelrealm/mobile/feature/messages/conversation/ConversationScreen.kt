@@ -79,12 +79,21 @@ internal fun ConversationScreen(navigation: ConversationNavigation, modifier: Mo
     }
 
     LifecycleResumeEffect(state.chat?.id) {
-        state.chat?.id?.let(navigation.onRead)
-        onPauseOrDispose {}
+        val id = state.chat?.id
+        id?.let(navigation.onRead)
+        onPauseOrDispose { id?.let(navigation.onLeave) }
     }
 
     Box(modifier) {
-        ReactionPalettePanel { palette -> ConversationContent(state, navigation, viewModel::onAction, palette) }
+        ReactionPalettePanel { palette ->
+            ConversationContent(state, navigation, { action ->
+                if (action is ConversationAction.Read && state.incoming) {
+                    state.chat?.let { navigation.onRequestViewed(it.id, action.id) }
+                }
+
+                viewModel.onAction(action)
+            }, palette)
+        }
     }
 }
 

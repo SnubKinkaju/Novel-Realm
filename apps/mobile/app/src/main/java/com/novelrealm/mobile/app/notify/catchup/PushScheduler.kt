@@ -1,12 +1,14 @@
 package com.novelrealm.mobile.app.notify.catchup
 
 import android.content.Context
+import android.os.Build
 import androidx.work.Constraints
 import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.google.android.gms.common.ConnectionResult
@@ -14,6 +16,8 @@ import com.google.android.gms.common.GoogleApiAvailabilityLight
 import java.util.concurrent.TimeUnit
 
 private const val CATCH_UP_WORK = "notification-catch-up"
+private const val DIRECT_WORK = "direct-alerts"
+internal const val URGENT_DIRECT_WORK = "direct-alerts-urgent"
 private const val SHADE_WORK = "notification-shade"
 private const val OPENED_PUSH_WORK = "notification-opened"
 private const val POLLING_WORK = "notification-polling"
@@ -40,6 +44,20 @@ class PushScheduler(context: Context) {
         val request = OneTimeWorkRequestBuilder<CatchUpWorker>().setConstraints(online).setInputData(input).build()
 
         WorkManager.getInstance(appContext).enqueueUniqueWork(SHADE_WORK, ExistingWorkPolicy.REPLACE, request)
+    }
+
+    /** A fresh snapshot covers every conversation, even when several deliveries collapsed into one push. */
+    fun direct(urgent: Boolean = false) {
+        val input = Data.Builder().putBoolean(CatchUpWorker.KEY_DIRECT_ONLY, true).build()
+        val request = OneTimeWorkRequestBuilder<CatchUpWorker>().setConstraints(online).setInputData(input)
+
+        if (urgent && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            request.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+        }
+
+        // A routine refresh must not cancel an expedited delivery that is still in flight.
+        val name = if (urgent) URGENT_DIRECT_WORK else DIRECT_WORK
+        WorkManager.getInstance(appContext).enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, request.build())
     }
 
     fun retryOpen(id: Long, account: Long?) {
@@ -70,6 +88,8 @@ class PushScheduler(context: Context) {
         if (!signedIn) {
             workManager.cancelUniqueWork(CATCH_UP_WORK)
             workManager.cancelUniqueWork(SHADE_WORK)
+            workManager.cancelUniqueWork(DIRECT_WORK)
+            workManager.cancelUniqueWork(URGENT_DIRECT_WORK)
             workManager.cancelAllWorkByTag(OPENED_PUSH_WORK)
         }
     }

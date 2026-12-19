@@ -40,7 +40,14 @@ class NotificationShadeTest {
     fun anUnreachableServerKeepsThePostedNotificationsForRetry() = runTest {
         api.onUnreadIds = { throw IOException("offline") }
 
-        assertFalse(shade.reconcile())
+        var directChecked = false
+        val combined = NotificationShade(notificationRepository(api), { posted }, dismissed::add) {
+            directChecked = true
+            true
+        }
+
+        assertFalse(combined.reconcile())
+        assertTrue(directChecked)
         assertTrue(dismissed.isEmpty())
     }
 }

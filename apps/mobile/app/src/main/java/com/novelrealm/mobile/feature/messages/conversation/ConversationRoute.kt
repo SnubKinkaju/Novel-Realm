@@ -24,4 +24,6 @@ data class ConversationNavigation(
     val quoteCard: @Composable (MessageShareResponse, Modifier) -> Unit,
     val onSettings: () -> Unit = {},
     val onPost: (Long) -> Unit = {},
+    val onLeave: (Long) -> Unit = {},
+    val onRequestViewed: (Long, Long) -> Unit = { _, _ -> },
 )

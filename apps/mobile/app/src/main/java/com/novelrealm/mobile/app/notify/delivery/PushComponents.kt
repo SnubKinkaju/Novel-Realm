@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.app.notify.delivery
 
 import android.content.Context
+import com.novelrealm.mobile.app.notify.direct.DirectAlertSync
 import com.novelrealm.mobile.app.notify.direct.DirectMessageNotifier
 import com.novelrealm.mobile.app.notify.direct.DirectPush
 import com.novelrealm.mobile.app.notify.direct.MessageDeliveryWorker
@@ -19,10 +20,15 @@ import com.novelrealm.mobile.core.data.notification.OpenedPushRepository
 import com.novelrealm.mobile.core.data.notification.PushDeviceRepository
 import com.novelrealm.mobile.core.data.notification.PushStore
 import com.novelrealm.mobile.core.data.session.SessionStore
-import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.network.isTransient
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
+
+private const val CHANGE_WINDOW_MS = 500L
 
 /**
  * What the push notifications need of the container, which the application hands over. [sync] takes the server's
@@ -34,6 +40,8 @@ data class PushSources(
     val store: PushStore,
     val devices: PushDeviceRepository,
     val conversations: () -> ConversationRepository,
+    val blockedMembers: Flow<Long>,
+    val alertChanges: Flow<Unit>,
     val sync: (Map<String, String>) -> Boolean = { false },
 )
 
@@ -41,14 +49,11 @@ data class PushSources(
  * The push notifications of the app, wired by the application from its container once something needs them. The
  * messaging service and the workers, which Android creates itself, reach them through [PushComponentsOwner], as a
  * ViewModel factory reaches the container.
- *
- * [foreground] tells whether an activity is visible, which the application follows from its start.
  */
 class PushComponents(
     context: Context,
     sources: PushSources,
     private val scope: CoroutineScope,
-    private val foreground: () -> Boolean,
 ) {
 
     private val appContext: Context = context
@@ -59,14 +64,17 @@ class PushComponents(
     private val conversations = sources.conversations
     private val notifier = PushNotifier(appContext)
     private val scheduler = PushScheduler(appContext)
-    private val direct = DirectMessageNotifier(appContext)
+    private val direct = DirectMessageNotifier(appContext) { MessageDeliveryWorker.enqueue(appContext, it) }
+    private val directSync = DirectAlertSync(session, conversations, store, direct)
+    private val blockedMembers = sources.blockedMembers
+    private val alertChanges = sources.alertChanges
 
     val handler = PushHandler(session, store, onChange = ::onPushChange, show = ::deliver)
     val openedPushRepository = OpenedPushRepository(notifications, session, scheduler::retryOpen)
 
     val workerFactory: WorkerFactory = PushWorkerFactory(
         NotificationCatchUp(notifications, store, session, ::deliver),
-        NotificationShade(notifications, notifier::postedIds, notifier::dismissRead, ::reconcileDirect),
+        NotificationShade(notifications, notifier::postedIds, notifier::dismissRead, directSync::reconcile),
         openedPushRepository,
     )
 
@@ -77,7 +85,7 @@ class PushComponents(
         onSessionChange = { signedIn ->
             scheduler.followSession(signedIn)
 
-            if (!signedIn) notifier.clearAll()
+            if (signedIn) scheduler.direct() else synchronized(direct) { notifier.clearAll() }
         },
     )
 
@@ -89,6 +97,22 @@ class PushComponents(
     fun start() {
         pushSession.start(scope)
         scope.launch {
+            val reads = conversations().readConversations.map { Unit }
+
+            merge(reads, alertChanges).conflate().collect {
+                if (!directSync.reconcile()) scheduler.direct()
+                delay(CHANGE_WINDOW_MS)
+            }
+        }
+
+        scope.launch {
+            blockedMembers.collect {
+                direct.blocked(it)
+                scheduler.direct()
+            }
+        }
+
+        scope.launch {
             notifications.changes.collect { revision ->
                 if (revision > 0 && session.isAuthenticated.value) scheduler.reconcileShade()
             }
@@ -97,21 +121,16 @@ class PushComponents(
 
     private fun deliver(message: PushMessage) = notifier.show(message)
 
-    /** A notification that arrived before deletion can still show the sender's old name. */
-    private suspend fun reconcileDirect(): Boolean {
-        val account = session.userId() ?: return true
-        var complete = true
+    fun enterConversation(id: Long) = direct.enter(id)
 
-        for (id in direct.postedConversations()) {
-            if (!complete || session.userId() != account) break
+    /** Viewing a request silences its displayed messages here without sending read receipts to the stranger. */
+    fun viewedRequest(id: Long, message: Long) {
+        session.userId()?.let { store.recordDirect(it, id, message) }
+    }
 
-            when (val result = conversations().get(id)) {
-                is ApiResult.Success -> if (result.data.member.deleted) direct.dismiss(id)
-                is ApiResult.Error -> complete = !result.isTransient
-            }
-        }
-
-        return complete
+    fun leaveConversation(id: Long) {
+        direct.leave(id)
+        scheduler.direct()
     }
 
     private fun onPushChange() {
@@ -121,6 +140,11 @@ class PushComponents(
 
     fun onMessage(data: Map<String, String>) {
         when {
+            data["sync"] == "direct-messages" -> {
+                val account = session.userId()
+
+                if (account != null && account == data["recipientId"]?.toLongOrNull()) scheduler.direct()
+            }
             sync(data) -> Unit
             data["payloadType"] != "DIRECT_MESSAGE" -> handler.onMessage(data)
             else -> DirectPush.parse(data, session.userId())?.let(::deliverDirect)
@@ -128,8 +152,9 @@ class PushComponents(
     }
 
     private fun deliverDirect(push: DirectPush) {
-        if (!foreground()) direct.show(push)
-        MessageDeliveryWorker.enqueue(appContext, push)
+        // A delayed payload may already have been read, edited or withdrawn. Only display verified previews.
+        store.startDirect(push.recipientId, push.messageId - 1, push.conversationId)
+        scheduler.direct(urgent = true)
     }
 
     fun onNewToken() {

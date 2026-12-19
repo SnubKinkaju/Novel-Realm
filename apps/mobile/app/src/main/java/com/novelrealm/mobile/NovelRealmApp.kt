@@ -25,7 +25,6 @@ import com.novelrealm.mobile.app.notify.delivery.PushComponents
 import com.novelrealm.mobile.app.notify.delivery.PushComponentsOwner
 import com.novelrealm.mobile.app.notify.delivery.PushSources
 import com.novelrealm.mobile.app.notify.direct.MessageDeliveryWorker
-import com.novelrealm.mobile.app.notify.direct.MessageVisibility
 import com.novelrealm.mobile.app.notify.display.createPushChannels
 import com.novelrealm.mobile.app.startup.DeferredStart
 import com.novelrealm.mobile.app.startup.TaskRestart
@@ -88,7 +87,6 @@ class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, Dow
     override lateinit var appContainer: AppContainer
         private set
 
-    private val visibility = MessageVisibility()
     private val taskRestart by lazy { TaskRestart(ContextCompat.getMainExecutor(this)) { restartTask() } }
     private val localized by lazy { LocalizedContext(this) }
     private var locales: LocaleList? = null
@@ -99,9 +97,9 @@ class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, Dow
             PushComponents(
                 context = localized,
                 sources = PushSources(sessionStore, notificationRepository, pushStore, pushDeviceRepository,
-                    { conversationRepository }) { sync.onPush(it) },
+                    { conversationRepository }, relationshipRepository.blockedMembers,
+                    messagingLiveRepository.alertChanges) { sync.onPush(it) },
                 scope = appScope,
-                foreground = { visibility.foreground },
             )
         }
     }
@@ -159,7 +157,6 @@ class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, Dow
         appContainer.appScope.launch { warmTextStack() }
         RoutePreparation.register(NovelRoute.preparer(appContainer.appScope, { appContainer.novelPages.page },
             { appContainer.novelPages.marks }))
-        registerActivityLifecycleCallbacks(visibility)
         appContainer.appScope.launch { appContainer.sessionStore.restore() }
         // As Mihon's AndroidSourceManager, built on its own scope: the client of the sites, the index and the sources
         // read their files off the main thread, before the first screen asks for them.
