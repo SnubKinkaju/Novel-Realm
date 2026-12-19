@@ -102,10 +102,10 @@ private fun menuRows(post: SocialPostResponse, events: PostMenuEvents, download:
         copy,
         MenuRow(UiText.Resource(R.string.feed_hide_label), Icons.Outlined.VisibilityOff, events.hide),
         MenuRow(UiText.Resource(R.string.feed_mute_member_label, listOf(pseudo)),
-            Icons.AutoMirrored.Outlined.VolumeOff, events.mute),
+            Icons.AutoMirrored.Outlined.VolumeOff, events.mute).takeUnless { post.author.deleted },
         MenuRow(UiText.Resource(R.string.common_report), Icons.Outlined.Flag, events.report),
         MenuRow(UiText.Resource(R.string.feed_block_member_label, listOf(pseudo)),
-            Icons.Outlined.Block, events.block, destructive = true),
+            Icons.Outlined.Block, events.block, destructive = true).takeUnless { post.author.deleted },
     )
 }
 

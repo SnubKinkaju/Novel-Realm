@@ -18,8 +18,9 @@ internal fun MessageMentionsPanel(lookup: MentionLookup, onPick: (DirectMemberRe
     val peer = lookup.peer
 
     SideEffect(lookup.query, peer.id) { viewModel.onAction(MessageMentionsAction.Query(lookup.query, peer)) }
-    MentionSuggestions(state, { onPick(DirectMemberResponse(it.avatarUrl, it.id, it.pseudo)) },
-        { viewModel.onAction(MessageMentionsAction.Query(null, peer)) }, modifier)
+    MentionSuggestions(state, { member ->
+        onPick(DirectMemberResponse(avatarUrl = member.avatarUrl, id = member.id, pseudo = member.pseudo))
+    }, { viewModel.onAction(MessageMentionsAction.Query(null, peer)) }, modifier)
 }
 
 /** What the suggestions answer: the [query] typed after the « @ », or none, in the conversation with [peer]. */

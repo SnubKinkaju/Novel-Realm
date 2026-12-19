@@ -12,10 +12,8 @@ import com.novelrealm.mobile.core.data.preferences.OwnAvatar
 import com.novelrealm.mobile.core.data.preferences.OwnAvatarStore
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.syncschedule.AppForeground
-import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -38,7 +36,7 @@ class ShellViewModel(
     updates: LibraryUpdateRepository,
     foreground: AppForeground? = null,
 ) : ViewModel() {
-    private val messageUnread = MutableStateFlow(0L)
+    private val messageUnread = messaging.unreadConversations
 
     val uiState: StateFlow<ShellUiState> = combine(notificationRepository.unread, sessionStore.pseudo,
         ownAvatarStore.avatar, messageUnread, sessionStore.account) { unread, pseudo, avatar, messages, _ ->
@@ -57,7 +55,7 @@ class ShellViewModel(
         when (action) {
             ShellAction.RefreshBell -> viewModelScope.launch { refreshBell() }
             ShellAction.Watch -> if (watch?.isActive != true) watch = viewModelScope.launch {
-                messaging.events.filter { it.kind != EventKind.TYPING }.collect { refreshMessages() }
+                messaging.events.filter { it.kind != EventKind.TYPING }.collect { messaging.unread() }
             }
             ShellAction.Unwatch -> watch?.cancel()
         }
@@ -65,12 +63,7 @@ class ShellViewModel(
 
     private suspend fun refreshBell() {
         notificationRepository.unreadCount()
-        refreshMessages()
-    }
-
-    /** The conversations with unread messages, for the envelope of the Fil and the dot of its tab. */
-    private suspend fun refreshMessages() {
-        messaging.unread().dataOrNull()?.let { messageUnread.value = it.unreadConversationCount }
+        messaging.unread()
     }
 
     private fun state(unread: Long, pseudo: String?, avatar: OwnAvatar, messages: Long): ShellUiState {

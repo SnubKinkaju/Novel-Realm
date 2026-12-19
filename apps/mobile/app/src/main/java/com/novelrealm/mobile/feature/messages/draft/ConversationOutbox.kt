@@ -120,16 +120,18 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
 
     /** Sends [entry] unless it left the outbox while this send waited for the one before, so that it goes once. */
     private suspend fun post(id: Long, entry: PendingMessage) = posting.withLock {
-        if (updates.snapshot().pending.none { it.key == entry.key }) return@withLock
+        val current = updates.snapshot()
+
+        if (current.peerDeleted || current.pending.none { it.key == entry.key }) return@withLock
 
         updates.mark(entry.key) { it.sending() }
 
         when (val result = repository.send(id, entry.draft.request(entry.clientId))) {
             is ApiResult.Success -> {
                 resend.reset()
-                updates.submit { current ->
-                    current.copy(pending = current.pending.filterNot { it.key == entry.key },
-                        messages = (current.messages + result.data).distinctBy { it.id }.sortedBy { it.id })
+                updates.submit { state ->
+                    state.copy(pending = state.pending.filterNot { it.key == entry.key },
+                        messages = (state.messages + result.data).distinctBy { it.id }.sortedBy { it.id })
                 }
             }
             is ApiResult.Error -> updates.failed(entry, result, resend::later)
@@ -158,7 +160,15 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
 
     fun reconcile() {
         val keys = updates.snapshot().messages.mapNotNull { it.clientId?.toString() }.toSet()
-        updates.submit { it.copy(pending = it.pending.filterNot { row -> row.key in keys }) }
+        updates.submit { state ->
+            val pending = state.pending.filterNot { it.key in keys }
+            val peer = state.chat?.member?.takeIf { it.deleted } ?: return@submit state.copy(pending = pending)
+            state.copy(draft = state.draft.withoutProfile(peer), stash = null, pending = pending.map {
+                it.copy(draft = it.draft.withoutProfile(peer), failed = true, waiting = false)
+            })
+        }
+
+        if (updates.snapshot().peerDeleted) saved["draft"] = Json.encodeToString(updates.snapshot().draft)
         persist()
     }
 

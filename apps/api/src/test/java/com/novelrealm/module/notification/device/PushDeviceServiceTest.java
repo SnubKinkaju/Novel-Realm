@@ -15,6 +15,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.account.directory.AccountDeletedEvent;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.notification.bell.NotificationType;
 
@@ -115,6 +116,18 @@ class PushDeviceServiceTest {
 
         devices.remove(ALICE, TOKEN);
         assertThat(deviceRepository.count()).isZero();
+    }
+
+    @Test
+    void deletingAnAccountForgetsItsPhonesAndKeepsTheOtherAccountsDevices() {
+        devices.register(ALICE, request(TOKEN, true, true));
+        devices.register(ALICE, request("tablet", true, true));
+        devices.register(BOB, request("bob-phone", true, true));
+
+        devices.onAccountDeleted(new AccountDeletedEvent(alice));
+
+        assertThat(deviceRepository.findByUserId(alice)).isEmpty();
+        assertThat(devices.tokensShowing(bob, NotificationType.MENTION)).containsExactly("bob-phone");
     }
 
     @Test

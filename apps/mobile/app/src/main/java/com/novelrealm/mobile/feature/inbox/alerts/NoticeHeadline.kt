@@ -7,9 +7,7 @@ internal data class NoticeHeadline(val text: UiText, val strong: List<UiText> = 
 
 /** A notice headline is one translated sentence; the actor arguments are styled by range in the screen. */
 internal fun NoticeGroup.headline(): NoticeHeadline {
-    val actors = actors.mapNotNull { it.pseudo?.takeIf(String::isNotBlank) }
-    val actor = UiText.Resource(R.string.inbox_notice_someone_name)
-    val first = actors.firstOrNull()?.let { UiText.Raw(it) } ?: actor
+    val first = actorNames().firstOrNull() ?: UiText.Resource(R.string.inbox_notice_someone_name)
 
     return when (lead.kind) {
         KIND_REPLY -> headline(R.string.inbox_notice_reply_headline, first)
@@ -24,13 +22,17 @@ internal fun NoticeGroup.headline(): NoticeHeadline {
     }
 }
 
+private fun NoticeGroup.actorNames(): List<UiText> = actors.mapNotNull { actor ->
+    if (actor.deleted) UiText.Resource(R.string.common_deleted_account_label)
+    else actor.pseudo?.takeIf(String::isNotBlank)?.let(UiText::Raw)
+}
+
 private fun headline(id: Int, actor: UiText) = NoticeHeadline(UiText.Resource(id, listOf(actor)), listOf(actor))
 
 private data class GroupedHeadlineResources(val one: Int, val two: Int, val many: Int)
 
 private fun NoticeGroup.groupedHeadline(first: UiText, resources: GroupedHeadlineResources): NoticeHeadline {
-    val names = actors.mapNotNull { it.pseudo?.takeIf(String::isNotBlank) }
-    val second = names.getOrNull(1)?.let { UiText.Raw(it) }
+    val second = actorNames().getOrNull(1)
     val others = people - 1
 
     return when {

@@ -30,8 +30,8 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
-import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
+import com.novelrealm.mobile.core.ui.avatar.displayName
 import com.novelrealm.mobile.core.ui.comment.thread.ThreadComment
 import com.novelrealm.mobile.core.ui.date.relativeTimeLabel
 import com.novelrealm.mobile.core.ui.date.rememberDateFormatter
@@ -49,12 +49,13 @@ internal fun CommentHeaderLine(
     onOpenUser: (Long) -> Unit,
 ) {
     val meta = foreground.copy(alpha = META_ALPHA)
+    val author = comment.author
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         NrText(NrTextRole.Label,
-            comment.pseudo.orEmpty().ifBlank { stringResource(R.string.ui_comment_reader_label) }, Modifier
+            author.displayName().ifBlank { stringResource(R.string.ui_comment_reader_label) }, Modifier
                 .weight(1f, fill = false)
-                .opensProfile(comment.userId, NrShape.tiny, onOpenUser),
+                .opensProfile(author.userId, NrShape.tiny, onOpenUser),
             NrTextOptions(fontWeight = FontWeight.SemiBold,
                 color = if (comment.mine) MaterialTheme.colorScheme.primary else foreground.copy(alpha = AUTHOR_ALPHA),
                 maxLines = 1, overflow = TextOverflow.Ellipsis))
@@ -82,15 +83,17 @@ internal fun NrAppearance.CommentAvatar(
     appearance: CommentAppearance,
     onOpenUser: (Long) -> Unit,
 ) {
-    val label = comment.pseudo?.let {
-        stringResource(R.string.ui_comment_member_profile_description, it)
-    } ?: stringResource(R.string.ui_comment_profile_description)
+    val author = comment.author
+    val label = when {
+        author.deleted -> author.displayName()
+        author.pseudo == null -> stringResource(R.string.ui_comment_profile_description)
+        else -> stringResource(R.string.ui_comment_member_profile_description, author.pseudo)
+    }
 
     Box(Modifier.compactTouchTarget(appearance.avatarSize, appearance.avatarSize)
-        .opensProfile(comment.userId, CircleShape, onOpenUser).semantics { contentDescription = label },
+        .opensProfile(author.userId, CircleShape, onOpenUser).semantics { contentDescription = label },
         contentAlignment = Alignment.Center) {
-        UserAvatar(AvatarIdentity(comment.userId, comment.pseudo, comment.avatarUrl), appearance.avatarSize, owner =
-            this@CommentAvatar)
+        UserAvatar(author, appearance.avatarSize, owner = this@CommentAvatar)
     }
 }
 

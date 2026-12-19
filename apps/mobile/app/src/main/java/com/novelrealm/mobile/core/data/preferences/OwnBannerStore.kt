@@ -27,7 +27,13 @@ class OwnBannerStore internal constructor(private val storage: SharedPreferences
     private val mutableBanner = MutableStateFlow(storage.read())
     val banner: StateFlow<OwnBanner> = mutableBanner.asStateFlow()
 
+    @Synchronized
+    fun forget(accountId: Long) {
+        if (mutableBanner.value.accountId == accountId) write(OwnBanner())
+    }
+
     /** A new banner forgets the colour of the previous one. */
+    @Synchronized
     fun remember(accountId: Long, url: String?) {
         val current = mutableBanner.value
 
@@ -37,6 +43,7 @@ class OwnBannerStore internal constructor(private val storage: SharedPreferences
     }
 
     /** Ignored when the banner changed while it was sampled. */
+    @Synchronized
     fun sampled(url: String, seed: Int?) {
         val current = mutableBanner.value
 

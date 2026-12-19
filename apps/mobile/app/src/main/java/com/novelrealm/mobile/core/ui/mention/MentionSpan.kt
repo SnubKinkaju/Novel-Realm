@@ -16,7 +16,7 @@ internal data class MentionSpan(val start: Int, val end: Int, val userId: Long) 
  */
 internal fun findMentionSpans(body: String, mentions: List<MentionResponse>): List<MentionSpan> =
     mentions
-        .filter { it.handle.isNotBlank() }
+        .filter { it.handle.isNotBlank() && it.pseudo.isNotBlank() }
         .sortedByDescending { it.handle.length }
         .fold(emptyList<MentionSpan>()) { taken, mention ->
             taken + occurrences(body, mention).filter { span -> taken.none(span::overlaps) }

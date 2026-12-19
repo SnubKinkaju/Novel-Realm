@@ -17,9 +17,9 @@
 CREATE TABLE IF NOT EXISTS users (
     id          BIGSERIAL PRIMARY KEY,
     pseudo      VARCHAR(255) NOT NULL,
-    email       VARCHAR(255) NOT NULL UNIQUE,
+    email       VARCHAR(255) UNIQUE,
     password    VARCHAR(255),                          -- NULL pour un compte OAuth
-    provider    VARCHAR(20)  NOT NULL DEFAULT 'LOCAL'
+    provider    VARCHAR(20)  DEFAULT 'LOCAL'
                 CHECK (provider IN ('LOCAL', 'GOOGLE')),
     bio         TEXT,                                  -- bio courte du profil (nullable)
     avatar_url  VARCHAR(500),                          -- /uploads/avatars/… ou URL Google
@@ -29,7 +29,13 @@ CREATE TABLE IF NOT EXISTS users (
     created_at  TIMESTAMP NOT NULL,
     updated_at  TIMESTAMP NOT NULL,
     -- the tokens issued before are refused: set at creation and at each password change (2026-12-08_17_session_validity)
-    sessions_valid_from TIMESTAMPTZ NOT NULL DEFAULT 'epoch'
+    sessions_valid_from TIMESTAMPTZ NOT NULL DEFAULT 'epoch',
+    deleted_at TIMESTAMPTZ,
+    CONSTRAINT users_account_check CHECK (
+        (deleted_at IS NULL AND email IS NOT NULL AND provider IS NOT NULL)
+        OR (deleted_at IS NOT NULL AND email IS NULL AND provider IS NULL AND password IS NULL
+            AND pseudo = 'Deleted account' AND bio IS NULL AND avatar_url IS NULL AND banner_url IS NULL AND language IS NULL)
+    )
 );
 
 -- One account per address whatever its case (#115): the API looks every address up with lower(email).
@@ -645,11 +651,21 @@ LANGUAGE sql STABLE AS $$
         OR EXISTS (SELECT 1 FROM social_report WHERE reporter_id = viewer AND member_id = member AND kind = 'MEMBER')
 $$;
 
+-- Approved readers retain access to a private author's posts after both sides of the follow have gone.
+CREATE TABLE IF NOT EXISTS social_retained_reader (
+    author_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    viewer_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    PRIMARY KEY (author_id, viewer_id),
+    CHECK (author_id <> viewer_id)
+);
+CREATE INDEX IF NOT EXISTS social_retained_viewer ON social_retained_reader (viewer_id);
+
 CREATE OR REPLACE FUNCTION social_can_read(viewer bigint, member bigint) RETURNS boolean
 LANGUAGE sql STABLE AS $$
     SELECT viewer = member OR (NOT social_hidden(viewer, member) AND (
         NOT EXISTS (SELECT 1 FROM social_preference WHERE user_id = member AND private_profile)
         OR EXISTS (SELECT 1 FROM social_follow WHERE follower_id = viewer AND followed_id = member AND status = 'FOLLOWING')
+        OR EXISTS (SELECT 1 FROM social_retained_reader WHERE author_id = member AND viewer_id = viewer)
     ))
 $$;
 

@@ -76,7 +76,7 @@ internal fun NewMessageUiState.rows(): List<NewMessageRow> {
 
     if (query.isNotBlank()) return people
 
-    val recent = recents.map { chat ->
+    val recent = recents.filterNot { it.member.deleted }.map { chat ->
         recentDetails[chat.member.id]?.person()?.copy(conversationId = chat.id)
             ?: NewMessageRow.Person(chat.member.id, chat.member.pseudo, chat.member.avatarUrl, chat.id)
     }
@@ -115,7 +115,8 @@ internal class NewMessageViewModel(private val directory: MessageDirectoryReposi
             val recents = conversations.list(Mailbox.Inbox, limit = RECENT_COUNT).dataOrNull()?.items.orEmpty()
             state.update { it.copy(recents = recents) }
 
-            val details = recents.map { async { directory.candidate(it.member.id).dataOrNull() } }.awaitAll()
+            val details = recents.filterNot { it.member.deleted }
+                .map { async { directory.candidate(it.member.id).dataOrNull() } }.awaitAll()
             state.update { it.copy(recentDetails = details.filterNotNull().associateBy { row -> row.member.id }) }
         }
 

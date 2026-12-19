@@ -23,7 +23,8 @@ import com.novelrealm.platform.web.CursorPageResponse;
 class PostConversationService {
 
     private static final String REPLY = """
-            SELECT r.id, r.author_id, u.pseudo, u.avatar_url, r.body, r.published_at, u.id = :viewer AS mine,
+            SELECT r.id, r.author_id, u.pseudo, u.avatar_url, u.deleted_at IS NOT NULL AS author_deleted,
+                r.body, r.published_at, u.id = :viewer AS mine,
                 (:admin OR u.id = :viewer OR p.author_id = :viewer) AS removable
             FROM social_reply r JOIN users u ON u.id = r.author_id JOIN social_post p ON p.id = r.post_id
             """;
@@ -76,6 +77,7 @@ class PostConversationService {
      */
     void removeReply(Reader reader, long post, long reply) {
         long viewer = access.viewer(reader.email());
+        access.lockMembers(viewer, viewer);
         boolean removable = jdbc.sql("""
                 SELECT r.id FROM social_reply r JOIN social_post p ON p.id = r.post_id
                 WHERE r.id = :reply AND r.post_id = :post
@@ -112,7 +114,7 @@ class PostConversationService {
     private void lockPost(long viewer, long post) {
         long author = jdbc.sql("SELECT author_id FROM social_post WHERE id = ?").param(post)
                 .query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
-        access.lockMembers(viewer, author);
+        access.lockAuthor(viewer, author);
 
         boolean exists = jdbc.sql("SELECT id FROM social_post WHERE id = ? FOR KEY SHARE").param(post)
                 .query(Long.class).optional().isPresent();
@@ -129,7 +131,8 @@ class PostConversationService {
     }
 
     private static SocialReplyResponse read(ResultSet row, int index) throws SQLException {
-        var author = new SocialActorResponse(row.getLong("author_id"), row.getString("pseudo"), row.getString("avatar_url"));
+        var author = new SocialActorResponse(row.getLong("author_id"), row.getString("pseudo"),
+                row.getString("avatar_url"), row.getBoolean("author_deleted"));
 
         return new SocialReplyResponse(row.getLong("id"), author, row.getString("body"), row.getTimestamp("published_at").toInstant(),
                 row.getBoolean("mine"), row.getBoolean("removable"));

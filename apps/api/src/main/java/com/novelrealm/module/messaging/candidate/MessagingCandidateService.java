@@ -41,7 +41,7 @@ public class MessagingCandidateService {
             LEFT JOIN dm_conversation c ON c.kind = 'DIRECT' AND c.direct_low = least(:viewer, u.id)
                 AND c.direct_high = greatest(:viewer, u.id)
             """;
-    private static final String ELIGIBLE = " u.id <> :viewer AND NOT social_blocked(:viewer, u.id) ";
+    private static final String ELIGIBLE = " u.id <> :viewer AND u.deleted_at IS NULL AND NOT social_blocked(:viewer, u.id) ";
     private static final String FOLDED = "lower(regexp_replace(normalize(%s, NFD), '[\\u0300-\\u036f]', '', 'g'))";
     /** The novels the viewer reads that the member shows in public, as the suggestions of readers count them. */
     private static final String COMMON_NOVELS = """
@@ -144,7 +144,7 @@ public class MessagingCandidateService {
         boolean allowed = ConversationService.canWrite(audience, new FollowProjection(following, followsYou), () -> readable);
         MessagingReach reach = !allowed ? MessagingReach.CLOSED
                 : !followsYou && !r.getBoolean("started") ? MessagingReach.REQUEST : MessagingReach.OPEN;
-        var member = new DirectMemberResponse(r.getLong("id"), r.getString("pseudo"), r.getString("avatar_url"));
+        var member = new DirectMemberResponse(r.getLong("id"), r.getString("pseudo"), r.getString("avatar_url"), false);
 
         return new MessagingCandidateResponse(member, r.getString("bio"), followsYou, following, reach,
                 r.getObject("conversation_id", Long.class), null);

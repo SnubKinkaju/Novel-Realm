@@ -3,6 +3,7 @@ package com.novelrealm.module.discussion.comment;
 import java.time.Instant;
 import java.util.List;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 
 import com.novelrealm.module.discussion.mention.MentionResponse;
@@ -12,6 +13,7 @@ import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
  * A message under a chapter as it shows: its author by pseudo and avatar, never by email. {@code mine} comes from the
  * token, so the client needs not know its own id. A deleted message that still has replies comes as a tombstone:
  * {@code deleted} is true, its body, author, mentions, reactions and votes are empty, its replies stay readable.
+ * {@code authorDeleted} marks a live message whose author has closed their account.
  * {@code myVote} is +1, -1, or 0 when the reader did not vote.
  * {@code gifId} is the key under which a reader keeps the GIF among their favourite GIFs, null when it cannot be one;
  * its size is null when the GIF was sent without it.
@@ -38,5 +40,6 @@ public record ChapterCommentResponse(
         long likes,
         long dislikes,
         int myVote,
-        List<ChapterCommentResponse> replies
+        List<ChapterCommentResponse> replies,
+        @Schema(defaultValue = "false") boolean authorDeleted
 ) {}

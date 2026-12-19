@@ -39,8 +39,8 @@ class CommentReactorServiceTest {
         reactions.toggle(SourceKind.PASSAGE_COMMENT, MESSAGE_ID, bob, HEART);
 
         assertThat(reactors.reactors(SourceKind.CHAPTER_COMMENT, MESSAGE_ID, bob)).containsExactly(
-                new ReactorResponse(FIRE, bob, "bob", null, true),
-                new ReactorResponse(HEART, alice, "alice", null, false));
+                new ReactorResponse(FIRE, bob, "bob", null, true, false),
+                new ReactorResponse(HEART, alice, "alice", null, false, false));
     }
 
     @Test

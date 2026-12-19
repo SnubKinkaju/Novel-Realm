@@ -223,7 +223,8 @@ class SendToViewModelTest {
             writes += "open $member"
 
             return wireJson.encodeToString(DirectConversationResponse(false, 100 + member, null,
-                DirectMemberResponse(null, member, "Membre"), false, false, ConversationStatus.ACTIVE, 0))
+                DirectMemberResponse(avatarUrl = null, id = member, pseudo = "Membre"),
+                false, false, ConversationStatus.ACTIVE, 0))
         }
 
         private fun send(path: String, body: String): Pair<Int, String> {

@@ -7,6 +7,7 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.messages.Mailbox
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.ui.avatar.displayName
 import com.novelrealm.mobile.feature.messages.mailbox.MailboxRowSpec
 
 /** The row's spoken description, including its message, unread state, and conversation settings. */
@@ -24,7 +25,7 @@ internal fun rowDescription(row: MailboxRowSpec, time: String): String {
         else chat.previewLine().resolveText().messageExcerpt().ifEmpty { null }
     val pinned = stringResource(R.string.messages_mailbox_pinned_state).takeIf { chat.pinned }
     val muted = stringResource(R.string.messages_mailbox_muted_state).takeIf { chat.muted }
-    val parts = listOfNotNull(chat.member.pseudo, unread, time.ifEmpty { null }, message, pinned, muted)
+    val parts = listOfNotNull(chat.member.avatar().displayName(), unread, time.ifEmpty { null }, message, pinned, muted)
 
     return parts.joinToString(", ")
 }

@@ -69,7 +69,7 @@ class MemberProfileService {
                 FROM users u LEFT JOIN social_preference p ON p.user_id = u.id
                 LEFT JOIN social_follow f ON f.followed_id = u.id AND f.follower_id = :viewer
                 CROSS JOIN LATERAL (SELECT social_can_read(:viewer, u.id) AS allowed) rights
-                WHERE u.id = :member AND NOT EXISTS (SELECT 1 FROM social_restriction WHERE owner_id = u.id
+                WHERE u.id = :member AND u.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM social_restriction WHERE owner_id = u.id
                     AND member_id = :viewer AND kind = 'BLOCK')
                 """).param("member", member).param("viewer", viewer)
                 .query((r, i) -> new Profile(MemberSummaryResponse.from(r), r.getString("banner"), r.getBoolean("private_profile"),
@@ -145,7 +145,7 @@ class MemberProfileService {
     CursorPageResponse<SharedShelfNovelResponse> shelf(String email, long member, long shelf, @Nullable String cursor,
             int limit) {
         long viewer = access.viewer(email);
-        access.requireReadable(viewer, member);
+        access.requireProfile(viewer, member);
 
         boolean shared = jdbc.sql("""
                 SELECT EXISTS (SELECT 1 FROM social_shared_shelf s JOIN social_preference p ON p.user_id = s.user_id

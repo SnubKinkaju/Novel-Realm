@@ -144,9 +144,12 @@ The following table lists every event, who publishes it and when, who listens an
 | `ProfileOpenedEvent` | `social.member` | A member makes their profile public. | `social.follow`, which accepts the requests waiting for them. | In the transaction |
 | `DirectPushEvent` | `messaging.sending` | A direct message is sent. | `notification.push`, which rings the devices of the recipient with the payload of `messaging.delivery`. | After the commit |
 | `MessagingEvent` | `messaging.stream`, for the sending, the interactions and the conversations of `messaging` | A message is sent, changed or read, a member types, or a conversation changes. | `messaging.stream` itself, which writes to the streams of the members. | After the commit |
-| `AccountDeletedEvent` | `account.profile` | An account is deleted. | `notification.stream` and `messaging.stream`, which close the streams of the account. | After the commit |
+| `AccountDeletedEvent` | `account.profile` | The account has been marked deleted and flushed. | `catalog`, `discussion`, `messaging`, `notification`, `passage`, `social` and `sync` remove private state and preserve shared content and access rules. | In the transaction |
+| `AccountDeletedEvent` | `account.profile` | The deletion commits. | `notification.stream` and `messaging.stream` close the account's streams on this instance. | After the commit |
 
-`MessagePostedEvent` of `discussion.message` is the message that the reply, mention and reaction events carry, never published alone. A listener that writes in the transaction of the fact makes the fact and its notification commit together, so a message never exists without its notifications nor the reverse; a listener that rings a device or writes to a stream waits for the commit, so a fact rolled back rings nobody. How the bell groups reactions and orders its notifications belongs to [Notifications](../features/notifications.md).
+`MessagePostedEvent` of `discussion.message` carries the message in reply, mention and reaction events. A listener writes an eligible recipient's notification in the same transaction. Push and stream delivery wait for the commit. [Notifications](../features/notifications.md) describes how the bell groups and orders its notifications.
+
+`ProfileService.deleteAccount` takes a transaction advisory lock to serialise account closures, then locks the account row. This avoids two private authors waiting on each other's rows when they follow each other. The synchronous listeners share the transaction, so a failed database cleanup rolls back the deletion. Writers check that their account is still active under lock. A mention writer takes a shared key lock on each target before resolving handles, so a concurrent closure can remove every link to the former profile. Only after commit does the server [clean up uploads](security.md#uploads) and tell connected conversation partners to refresh their history.
 
 ## Streams of server-sent events
 

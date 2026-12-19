@@ -22,8 +22,8 @@ import org.junit.Test
 class ReaderSearchViewModelTest {
     @get:Rule val main = MainDispatcherRule(StandardTestDispatcher())
 
-    private val api = MemberApiFixture()
     private val recents = RecentReaderStore(InMemorySharedPreferences(), 1)
+    private val api = MemberApiFixture { recents.forget(it) }
 
     private fun viewModel() = ReaderSearchViewModel(SavedStateHandle(), api.relationships, recents)
 
@@ -90,6 +90,24 @@ class ReaderSearchViewModelTest {
 
         assertEquals(MemberRelationStatus.FOLLOWING, model.uiState.value.results.rows.single().relation)
         assertEquals(listOf(MEMBER_ID), recents.read().map { it.id })
+    }
+
+    @Test
+    fun anUnavailableProfileLeavesTheSuggestionsSearchResultsAndRecents() = runTest {
+        api.suggested = listOf(suggestion(MEMBER_ID))
+
+        val model = viewModel()
+        model.onAction(ReaderSearchAction.Opened(PersonIdentity(MEMBER_ID, "Noé", null)))
+        model.onAction(ReaderSearchAction.Query("Noé"))
+        advanceUntilIdle()
+
+        api.relationships.profileUnavailable(MEMBER_ID)
+        advanceUntilIdle()
+
+        assertTrue(model.uiState.value.suggestions.rows.isEmpty())
+        assertTrue(model.uiState.value.results.rows.isEmpty())
+        assertTrue(model.uiState.value.recents.isEmpty())
+        assertTrue(recents.read().isEmpty())
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.novelrealm.module.notification.bell;
 
 import java.time.Instant;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 
 import com.novelrealm.module.catalog.locator.ChapterRefResponse;
@@ -9,8 +10,7 @@ import com.novelrealm.module.catalog.locator.NovelRefResponse;
 import com.novelrealm.module.discussion.message.SourceKind;
 
 /**
- * A line of the bell, with what it shows and where it leads. The actor, novel and chapter fields are null when the
- * account or the novel is gone: the notification stays readable, only less clickable. {@code novelRef} locates
+ * A line of the bell, with what it shows and where it leads. A former actor has no profile link. {@code novelRef} locates
  * the edition of the chapter, or the work's default one, at its source, and {@code chapterRef} the chapter, null too
  * for a chapter without an address there.
  *
@@ -42,5 +42,6 @@ public record NotificationResponse(
         boolean read,
         Instant createdAt,
         @Nullable NovelRefResponse novelRef,
-        @Nullable ChapterRefResponse chapterRef
+        @Nullable ChapterRefResponse chapterRef,
+        @Schema(defaultValue = "false") boolean actorDeleted
 ) {}

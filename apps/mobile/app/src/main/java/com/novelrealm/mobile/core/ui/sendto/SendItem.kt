@@ -4,6 +4,7 @@ import com.novelrealm.client.model.DirectMemberResponse
 import com.novelrealm.client.model.MessagePostResponse
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.core.ui.avatar.identity
 import kotlinx.serialization.Serializable
 
 /** What « Envoyer en message » sends: a novel, a chapter or a quote as its card, or a post of the Fil. */
@@ -20,8 +21,10 @@ internal sealed interface SendItem {
         fun post(post: SocialPostResponse): SendItem = Post(MessagePostResponse(
             postId = post.id,
             available = true,
-            author = DirectMemberResponse(id = post.author.id, pseudo = post.author.pseudo,
-                avatarUrl = post.author.avatarUrl),
+            author = post.author.identity.let {
+                DirectMemberResponse(id = post.author.id, pseudo = it.pseudo.orEmpty(),
+                    avatarUrl = it.avatarUrl, deleted = it.deleted)
+            },
             excerpt = post.excerpt(),
             thumbnailUrl = post.content?.media?.firstOrNull()?.url ?: post.content?.card?.photoUrl,
             bookTitle = post.book?.title,

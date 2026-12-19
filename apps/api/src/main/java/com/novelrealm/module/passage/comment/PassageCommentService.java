@@ -66,6 +66,7 @@ class PassageCommentService {
     @Transactional
     PassageCommentResponse comment(String email, Long chapterId, CreatePassageCommentRequest request) {
         UserCardProjection author = userDirectory.requireCardByEmail(email);
+        userDirectory.lockWriter(author.id());
         Anchor displayed = anchorService.requireAnchor(chapterId, request.anchor());
         Optional<PassageAnnotationEntity> repliedTo = findReplyTarget(chapterId, request.parentId(), author.id());
         Optional<PassageAnnotationEntity> thread = repliedTo.map(PassageAnnotationEntity::getThreadRoot);
@@ -88,6 +89,7 @@ class PassageCommentService {
     @Transactional
     void delete(String email, Long annotationId) {
         Long userId = userDirectory.requireIdByEmail(email);
+        userDirectory.lockWriter(userId);
         PassageAnnotationEntity annotation = annotationRepository.findByIdAndUserId(annotationId, userId)
                 .filter(found -> isDeletedByItsAuthor(found.getKind()))
                 .orElseThrow(() -> new ApiException(PassageErrorKind.ANNOTATION_NOT_FOUND));

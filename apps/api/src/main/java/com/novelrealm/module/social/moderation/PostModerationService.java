@@ -22,6 +22,7 @@ class PostModerationService {
     /** A member hides any post they can read, their own aside; the post leaves their Fil and nothing else. */
     void hide(String email, long post, boolean hidden) {
         long viewer = access.viewer(email);
+        access.lockMembers(viewer, viewer);
 
         if (!hidden) {
             jdbc.sql("DELETE FROM social_hidden_post WHERE owner_id = ? AND post_id = ?").params(viewer, post).update();

@@ -84,12 +84,14 @@ class PushDispatchListener {
             return;
         }
 
-        notificationService.find(event.notificationId()).filter(notification -> !notification.read()).ifPresent(notification -> {
-            Map<String, String> data = dataOf(event.recipientId(), notification);
-            boolean urgent = isUrgent(event.type());
+        notificationService.find(event.notificationId())
+                .filter(notification -> !notification.read() && !notification.actorDeleted())
+                .ifPresent(notification -> {
+                    Map<String, String> data = dataOf(event.recipientId(), notification);
+                    boolean urgent = isUrgent(event.type());
 
-            tokens.forEach(token -> send(new PushRequest(token, data, urgent, SOCIAL)));
-        });
+                    tokens.forEach(token -> send(new PushRequest(token, data, urgent, SOCIAL)));
+                });
     }
 
     /** A reply or a mention wakes the device at once; a reaction waits until it is awake. */

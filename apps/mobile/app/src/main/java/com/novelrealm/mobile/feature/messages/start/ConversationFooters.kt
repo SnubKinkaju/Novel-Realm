@@ -31,6 +31,10 @@ internal fun OutgoingFooter(peer: String, modifier: Modifier = Modifier) =
 internal fun ClosedFooter(peer: String, modifier: Modifier = Modifier) =
     FooterLine(stringResource(com.novelrealm.mobile.R.string.messages_start_closed_member, peer), modifier)
 
+@Composable
+internal fun DeletedFooter(modifier: Modifier = Modifier) =
+    FooterLine(stringResource(com.novelrealm.mobile.R.string.messages_conversation_read_only), modifier)
+
 /** Above the field of a first message to a member who does not follow the reader: where it will arrive. */
 @Composable
 internal fun RequestNotice(peer: String, modifier: Modifier = Modifier) {

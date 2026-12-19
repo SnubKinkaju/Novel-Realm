@@ -52,13 +52,19 @@ class PublishingGraph internal constructor(
     }
 
     val drafts by lazy { PostDraftStore(folder, account, "draft") }
+    private val queued by lazy { PostDraftStore(folder, account, "outbox") }
+
+    internal fun forget(id: Long) {
+        drafts.erase(id.toString())
+        queued.erase(id.toString())
+    }
 
     val images by lazy { DraftImageEncoder(context.applicationContext, File(folder, "images"), Dispatchers.IO) }
 
     val tabs by lazy { FeedTabStore(context.applicationContext) }
 
     val outbox by lazy {
-        PostOutboxRepository(scope, PostDraftStore(folder, account, "outbox"),
+        PostOutboxRepository(scope, queued,
             OutboxServers(repository, publications, steps), sessions.isAuthenticated).also(sessions::register)
     }
 }

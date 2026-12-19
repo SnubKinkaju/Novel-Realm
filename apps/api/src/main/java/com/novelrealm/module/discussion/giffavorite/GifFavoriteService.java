@@ -12,11 +12,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.AccountDeletedEvent;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.GifUrlValidator;
@@ -40,6 +42,12 @@ class GifFavoriteService {
     GifFavoriteService(JdbcClient jdbc, UserDirectoryService userDirectory) {
         this.jdbc = jdbc;
         this.userDirectory = userDirectory;
+    }
+
+    @EventListener
+    @Transactional
+    void onAccountDeleted(AccountDeletedEvent event) {
+        jdbc.sql("DELETE FROM gif_favorite WHERE user_id = ?").param(event.userId()).update();
     }
 
     /** The member's favourites, the most recent first. */

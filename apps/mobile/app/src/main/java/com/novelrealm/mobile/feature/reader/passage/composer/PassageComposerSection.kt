@@ -38,8 +38,12 @@ internal fun PassageComposerSection(uiState: PassageSocialUiState, onAction: (Pa
     val reply = uiState.replyTo
     val placeholder = stringResource(if (reply == null) R.string.reader_passage_comment_hint
         else R.string.reader_passage_reply_hint)
-    val replyTitle = if (reply?.pseudo == null) stringResource(R.string.reader_passage_reply_default_label)
-        else stringResource(R.string.reader_passage_reply_label, reply.pseudo)
+    val replyTitle = if (reply?.pseudo == null || reply.authorDeleted) {
+        stringResource(R.string.reader_passage_reply_default_label)
+    } else {
+        stringResource(R.string.reader_passage_reply_label, reply.pseudo)
+    }
+
     SideEffect(reply?.id, uiState.gifPickerOpen) { if (!uiState.gifPickerOpen) focus.requestFocus() }
 
     Column(modifier.padding(horizontal = NrSpace.md)) {

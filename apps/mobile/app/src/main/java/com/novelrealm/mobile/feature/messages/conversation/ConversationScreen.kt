@@ -49,6 +49,7 @@ import com.novelrealm.mobile.feature.messages.requests.RequestFooter
 import com.novelrealm.mobile.feature.messages.requests.RequestFooterEvents
 import com.novelrealm.mobile.feature.messages.start.ClosedFooter
 import com.novelrealm.mobile.feature.messages.start.ConversationStartCard
+import com.novelrealm.mobile.feature.messages.start.DeletedFooter
 import com.novelrealm.mobile.feature.messages.start.OutgoingFooter
 import com.novelrealm.mobile.feature.messages.start.RequestNotice
 import com.novelrealm.mobile.feature.messages.start.StartCardSpec
@@ -123,7 +124,7 @@ private fun ConversationContent(state: ConversationUiState, nav: ConversationNav
         ConversationFrame(state, events, ConversationBars(composer, focus, { overlay.open(ConversationOverlay.Info) },
             { overlay.open(ConversationOverlay.Block) }))
 
-        if (overlay.current == ConversationOverlay.Gif) {
+        if (state.canWrite && overlay.current == ConversationOverlay.Gif) {
             BackHandler { overlay.close() }
             nav.gifPicker(this, true, { send(ConversationAction.Gif(it)); overlay.close() }, { overlay.close() })
         }
@@ -182,7 +183,7 @@ private fun ConversationContent(state: ConversationUiState, events: BubbleEvents
 
 @Composable
 private fun StartCard(state: ConversationUiState, events: BubbleEvents) {
-    val chat = state.chat ?: return
+    val chat = state.chat?.takeUnless { state.peerDeleted } ?: return
 
     ConversationStartCard(StartCardSpec(chat.member, state.profile, state.common),
         { events.nav.onMember(chat.member.id) })
@@ -193,8 +194,9 @@ private fun BottomBar(state: ConversationUiState, events: BubbleEvents, bars: Co
     val peer = state.chat?.member?.pseudo ?: state.profile?.member?.pseudo ?: return
 
     when {
-        state.incoming -> RequestFooter(peer, state.busy, RequestFooterEvents(
+        state.incoming -> RequestFooter(state, RequestFooterEvents(
             { events.send(ConversationAction.Decide(it)) }, bars.block))
+        state.peerDeleted -> DeletedFooter()
         state.outgoing -> OutgoingFooter(peer)
         state.closedToYou -> ClosedFooter(peer)
         state.canWrite -> Column {

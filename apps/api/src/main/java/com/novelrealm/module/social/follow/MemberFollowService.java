@@ -89,11 +89,18 @@ class MemberFollowService {
     @EventListener
     void profileOpened(ProfileOpenedEvent event) {
         long member = event.memberId();
+        // Lock each recipient before the follow and its notification, in the same order as account deletion.
         var accepted = jdbc.sql("""
-                UPDATE social_follow SET status = 'FOLLOWING'
-                WHERE followed_id = ? AND status = 'REQUESTED' AND NOT social_hidden(?, follower_id)
-                RETURNING id, follower_id
-                """).params(member, member).query((row, index) -> new MemberFollowEvent(row.getLong(1), row.getLong(2), member,
+                WITH requests AS (
+                    SELECT f.id FROM social_follow f JOIN users u ON u.id = f.follower_id
+                    WHERE f.followed_id = :member AND f.status = 'REQUESTED'
+                      AND u.deleted_at IS NULL AND NOT social_hidden(:member, u.id)
+                    ORDER BY u.id FOR KEY SHARE OF u
+                )
+                UPDATE social_follow f SET status = 'FOLLOWING'
+                FROM requests WHERE f.id = requests.id
+                RETURNING f.id, f.follower_id
+                """).param("member", member).query((row, index) -> new MemberFollowEvent(row.getLong(1), row.getLong(2), member,
                         FollowNoticeKind.FOLLOW_REQUEST_ACCEPTED)).list();
 
         accepted.stream().sorted(Comparator.comparingLong(MemberFollowEvent::recipientId)).forEach(events::publishEvent);

@@ -1,5 +1,6 @@
 package com.novelrealm.module.discussion.reaction;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -11,5 +12,6 @@ public record ReactorResponse(
         Long userId,
         String pseudo,
         @Nullable String avatarUrl,
-        boolean mine
+        boolean mine,
+        @Schema(defaultValue = "false") boolean authorDeleted
 ) {}

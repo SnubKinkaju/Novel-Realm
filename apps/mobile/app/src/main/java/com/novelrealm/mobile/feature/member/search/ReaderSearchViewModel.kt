@@ -44,6 +44,9 @@ class ReaderSearchViewModel(private val handle: SavedStateHandle, private val re
         }
 
         viewModelScope.launch { relationships.unsuggested.collect { id -> state.update { it.withoutSuggestion(id) } } }
+        viewModelScope.launch {
+            relationships.unavailableProfiles.collect { id -> state.update { it.withoutProfile(id) } }
+        }
     }
 
     fun onAction(action: ReaderSearchAction) {

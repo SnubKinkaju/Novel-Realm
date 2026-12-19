@@ -36,7 +36,8 @@ class MessageDraftTest {
     fun retryRetainsTheKeyReplyAndOnlyMentionsStillInTheText() {
         val target = ReplyResponse("Hi", 41, MessageKind.TEXT, false, 2)
         val draft = MessageDraft("@Aline !", reply = target, mentions = listOf(
-            DirectMemberResponse(null, 2, "Aline"), DirectMemberResponse(null, 3, "Alice")))
+            DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Aline"),
+            DirectMemberResponse(avatarUrl = null, id = 3, pseudo = "Alice")))
         val entry = PendingMessage.from(draft)
         val retry = entry.copy(failed = true)
 
@@ -49,7 +50,8 @@ class MessageDraftTest {
     fun aSharedQuoteSendsOnlyItsServerId() {
         val card = MessageShareResponse(0, 17, 1, null, null, 5, null, "Book", 42, "Private passage", false, false)
         val request = MessageDraft("Unsent @Aline", MessageKind.QUOTE, share = card,
-            mentions = listOf(DirectMemberResponse(null, 2, "Aline"))).request(UUID.randomUUID())
+            mentions = listOf(DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Aline")))
+            .request(UUID.randomUUID())
 
         assertEquals(42L, request.objectId)
         assertNull(request.text)
@@ -72,7 +74,7 @@ class MessageDraftTest {
     @Test
     fun anAttachmentWithTextSplitsIntoTheCardThenTheText() {
         val card = MessageShareResponse(null, null, null, null, null, 5, null, "Book", null, null, false, false)
-        val mention = DirectMemberResponse(null, 2, "Aline")
+        val mention = DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Aline")
         val parts = MessageDraft("Lis @Aline", MessageKind.NOVEL, share = card, mentions = listOf(mention)).split()
 
         assertEquals(listOf(MessageKind.NOVEL, MessageKind.TEXT), parts.map { it.kind })

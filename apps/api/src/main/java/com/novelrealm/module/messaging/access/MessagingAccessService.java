@@ -10,9 +10,11 @@ import com.novelrealm.platform.web.ApiException;
 public class MessagingAccessService {
 
     private static final String PARTICIPANTS = """
-            SELECT c.id, m.user_id AS viewer, p.user_id AS peer, c.first_sender, m.state, p.state AS peer_state
+            SELECT c.id, m.user_id AS viewer, p.user_id AS peer, c.first_sender, m.state, p.state AS peer_state,
+                u.deleted_at IS NOT NULL AS peer_deleted
             FROM dm_member m JOIN dm_conversation c ON c.id = m.conversation_id
             JOIN dm_member p ON p.conversation_id = c.id AND p.user_id <> m.user_id
+            JOIN users u ON u.id = p.user_id
             WHERE c.kind = 'DIRECT' AND c.id = ? AND m.user_id = ? AND m.state <> 'DECLINED'
                 AND NOT social_blocked(m.user_id, p.user_id)
             """;
@@ -40,8 +42,17 @@ public class MessagingAccessService {
         if (jdbc.sql("SELECT social_blocked(?, ?)").params(viewer, peer).query(Boolean.class).single()) {
             throw unavailable();
         }
+    }
 
-        directory.requireCard(peer);
+    /** A former member still owns one side of the history. Lock both identities in the same order as a new chat. */
+    private void lockParticipants(long viewer, long peer) {
+        if (viewer < peer) {
+            directory.lockWriter(viewer);
+            directory.lockIdentity(peer);
+        } else {
+            directory.lockIdentity(peer);
+            directory.lockWriter(viewer);
+        }
     }
 
     public boolean visible(long viewer, long conversation) {
@@ -55,12 +66,20 @@ public class MessagingAccessService {
 
     public ConversationAccessProjection lock(long viewer, long conversation) {
         var current = require(viewer, conversation);
-        lockPair(viewer, current.peer());
+        lockParticipants(viewer, current.peer());
 
         return require(viewer, conversation);
     }
 
+    public void requireContact(ConversationAccessProjection context) {
+        if (context.peerDeleted()) {
+            throw new ApiException(MessagingErrorKind.RECIPIENT_REFUSES_MESSAGES);
+        }
+    }
+
     public void requireAccepted(ConversationAccessProjection context) {
+        requireContact(context);
+
         if (!context.accepted()) {
             throw conflict(MessagingErrorKind.REQUEST_NOT_ACCEPTED);
         }

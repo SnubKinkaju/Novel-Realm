@@ -146,7 +146,7 @@ class ProfileServiceIntegrationTest {
     }
 
     @Test
-    void aDeletedAccountLeavesNoFileOfItsOwnAndKeepsTheOthers() throws IOException {
+    void aDeletedAccountLeavesNoUnpublishedFileOfItsOwnAndKeepsTheOthers() throws IOException {
         List<String> files = everyKindOfFile();
         Path neighbour = tracked(Files.write(UPLOADS.resolve("posts").resolve("u" + member + "0-neighbour.jpg"), jpeg()));
 
@@ -154,6 +154,25 @@ class ProfileServiceIntegrationTest {
 
         assertThat(files).allSatisfy(url -> assertThat(stored(url)).as(url).doesNotExist());
         assertThat(neighbour).as("a file of another member whose id starts alike").exists();
+    }
+
+    @Test
+    void onlyPicturesAttachedToPublicationsSurviveTheCommit() {
+        List<String> files = everyKindOfFile();
+        long post = jdbc.sql("INSERT INTO social_post(author_id, kind) VALUES (?, 'NOTE') RETURNING id")
+                .param(member).query(Long.class).single();
+        jdbc.sql("""
+                INSERT INTO social_media(owner_id, post_id, position, url, width, height, colour)
+                VALUES (?, ?, 0, ?, 64, 48, 0), (?, NULL, NULL, ?, 64, 48, 0)
+                """).params(member, post, files.get(2), member, files.getLast()).update();
+
+        profiles.deleteAccount(email);
+
+        assertThat(stored(files.get(2))).exists();
+        assertThat(stored(files.getFirst())).doesNotExist();
+        assertThat(stored(files.getLast())).doesNotExist();
+        assertThat(jdbc.sql("SELECT url FROM social_media WHERE owner_id = ?").param(member)
+                .query(String.class).list()).containsExactly(files.get(2));
     }
 
     /** An avatar, a banner, a post image and a quote-card photo, all of the member. */

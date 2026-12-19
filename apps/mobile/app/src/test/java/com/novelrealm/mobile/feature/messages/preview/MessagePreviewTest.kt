@@ -15,7 +15,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MessagePreviewTest {
-    private val peer = DirectMemberResponse(null, 2, "Margaux")
+    private val peer = DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Margaux")
     private val text = PendingMessage.from(MessageDraft("Tu as lu\n\nle  dernier ?")).bubble(1, 2)
     private val chat = DirectConversationResponse(false, 1, text, peer, false, false, ConversationStatus.ACTIVE, 0)
     private val book =

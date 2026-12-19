@@ -60,6 +60,10 @@ internal class DirectMessageNotifier(private val context: Context) {
 
     fun dismiss(conversationId: Long) { manager.cancel("dm:$conversationId", CHILD_ID) }
 
+    fun postedConversations(): List<Long> = manager.activeNotifications.mapNotNull { item ->
+        item.tag?.takeIf { it.startsWith("dm:") }?.removePrefix("dm:")?.toLongOrNull()
+    }
+
     private fun intent(push: DirectPush): PendingIntent? {
         val component = context.packageManager.getLaunchIntentForPackage(context.packageName)?.component ?: return null
         val data = Uri.Builder().scheme("novelrealm").authority("messages").appendPath(push.recipientId.toString())

@@ -8,9 +8,11 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.AccountDeletedEvent;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
@@ -89,6 +91,12 @@ public class MentionService {
                                         mention.getHandle(),
                                         Objects.requireNonNull(cards.get(mention.getMentionedUserId())).pseudo()),
                                 Collectors.toList())));
+    }
+
+    @EventListener
+    @Transactional
+    void onAccountDeleted(AccountDeletedEvent event) {
+        mentionRepository.deleteMentionsOf(event.userId());
     }
 
     /** Deletes the mentions of messages being deleted: no foreign key ties them to the message. */

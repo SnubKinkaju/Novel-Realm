@@ -2,7 +2,6 @@ package com.novelrealm.mobile.feature.socialfeed.post
 
 import android.content.ClipData
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,8 +41,10 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
-import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
+import com.novelrealm.mobile.core.ui.avatar.displayName
+import com.novelrealm.mobile.core.ui.avatar.identity
+import com.novelrealm.mobile.core.ui.avatar.profileLink
 import com.novelrealm.mobile.core.ui.date.compactTimeLabel
 import com.novelrealm.mobile.core.ui.date.rememberDatePatterns
 import kotlinx.coroutines.launch
@@ -55,11 +56,9 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ReplyRow(reply: SocialReplyResponse, member: (Long) -> Unit, menu: () -> Unit) {
-    val author = reply.author
+    val author = reply.author.identity
     val colors = materialAppearance().colors
-    val profile = Modifier.clickable(
-        onClickLabel = stringResource(com.novelrealm.mobile.R.string.feed_view_profile_description),
-    ) { member(author.id) }
+    val profile = Modifier.profileLink(author) { member(reply.author.id) }
 
     val press = Modifier.combinedClickable(
         onLongClickLabel = stringResource(com.novelrealm.mobile.R.string.feed_reply_actions_description),
@@ -68,11 +67,10 @@ internal fun ReplyRow(reply: SocialReplyResponse, member: (Long) -> Unit, menu: 
 
     Row(Modifier.fillMaxWidth().then(press).padding(horizontal = NrSpace.lg, vertical = NrSpace.md),
         horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
-        UserAvatar(AvatarIdentity(author.id, author.pseudo, author.avatarUrl), NrSize.iconState,
-            Modifier.clip(NrShape.circle).then(profile))
+        UserAvatar(author, NrSize.iconState, Modifier.clip(NrShape.circle).then(profile))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                NrText(NrTextRole.PostName, author.pseudo,
+                NrText(NrTextRole.PostName, author.displayName(),
                     Modifier.weight(1f, fill = false).clip(NrShape.small).then(profile),
                     NrTextOptions(color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis))
                 NrText(NrTextRole.Post,

@@ -94,6 +94,23 @@ class ShellViewModelTest {
     }
 
     @Test
+    fun readingConversationsOutsideTheFeedUpdatesTheEnvelopeWithoutAnotherForegroundEntry() = runTest {
+        notificationApi.onUnreadCount = { UnreadCountResponse(3) }
+        messageUnread = 2
+        viewModel.onAction(ShellAction.RefreshBell)
+        assertEquals(2L, viewModel.uiState.value.messageUnread)
+
+        messageUnread = 1
+        messaging.unread()
+        assertEquals(1L, viewModel.uiState.value.messageUnread)
+
+        messageUnread = 0
+        messaging.unread()
+        assertEquals(0L, viewModel.uiState.value.messageUnread)
+        assertEquals(3L, viewModel.uiState.value.unreadCount)
+    }
+
+    @Test
     fun aRemoteRefreshUpdatesTheSharedBadge() = runTest {
         notificationApi.onUnreadCount = { UnreadCountResponse(2) }
         assertEquals(0L, viewModel.uiState.value.unreadCount)

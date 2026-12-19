@@ -13,7 +13,7 @@ import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 private const val PREVIEW_LENGTH = 72
 private val Blanks = Regex("\\s+")
 
-internal fun DirectMemberResponse.avatar() = AvatarIdentity(id, pseudo, avatarUrl)
+internal fun DirectMemberResponse.avatar() = AvatarIdentity.of(id, pseudo, avatarUrl, deleted)
 
 /** One line of a message: its blanks folded, cut at [PREVIEW_LENGTH] code points with an ellipsis. */
 internal fun String.messageExcerpt(): String {
@@ -57,6 +57,8 @@ private fun DirectMessageResponse.chapterPreview(title: String?): UiText {
 /** A shared post names its author, or says it is unavailable. */
 private fun MessagePostResponse.postPreview(): UiText = when {
     !available -> UiText.Resource(R.string.messages_share_post_unavailable_message)
+    author?.deleted == true -> UiText.Resource(R.string.messages_preview_post_by,
+        listOf(UiText.Resource(R.string.common_deleted_account_label)))
     author?.pseudo != null -> UiText.Resource(R.string.messages_preview_post_by, listOf(author.pseudo))
     else -> UiText.Resource(R.string.messages_preview_post_label)
 }
@@ -65,7 +67,7 @@ private val SharedKinds = setOf(MessageKind.NOVEL, MessageKind.CHAPTER, MessageK
 
 /** The second line of a conversation row: « Demande envoyée » first while a request waits, « Vous : » before yours. */
 internal fun DirectConversationResponse.previewLine(): List<UiText> {
-    val waiting = if (status == ConversationStatus.OUTGOING_REQUEST) {
+    val waiting = if (status == ConversationStatus.OUTGOING_REQUEST && !member.deleted) {
         listOf(UiText.Resource(R.string.messages_preview_request_sent))
     } else emptyList()
 

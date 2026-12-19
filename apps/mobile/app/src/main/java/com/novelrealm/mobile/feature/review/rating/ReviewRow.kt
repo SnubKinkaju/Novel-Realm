@@ -22,18 +22,21 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.materialColors
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
+import com.novelrealm.mobile.core.ui.avatar.displayName
 import com.novelrealm.mobile.core.ui.date.dateLabel
 import com.novelrealm.mobile.core.ui.date.rememberDateFormatter
 import com.novelrealm.mobile.core.ui.discussion.SpoilerGuard
 
 @Composable
 internal fun ReviewRow(review: ReviewResponse, showBody: Boolean, modifier: Modifier = Modifier) {
+    val author = AvatarIdentity.of(review.userId, review.pseudo, review.avatarUrl, review.authorDeleted)
+
     Column(modifier.fillMaxWidth().padding(horizontal = NrSpace.lg, vertical = NrSpace.md),
         verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
         Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.md), verticalAlignment = Alignment.CenterVertically) {
-            UserAvatar(AvatarIdentity(review.userId, review.pseudo, review.avatarUrl), NrSize.iconState)
+            UserAvatar(author, NrSize.iconState)
             Column(Modifier.weight(1f)) {
-                NrText(NrTextRole.Item, review.pseudo)
+                NrText(NrTextRole.Item, author.displayName())
                 CompositionLocalProvider(LocalContentColor provides materialColors().inkMuted) {
                     NrText(NrTextRole.Meta, dateLabel(review.createdAt, formatter = rememberDateFormatter()))
                 }

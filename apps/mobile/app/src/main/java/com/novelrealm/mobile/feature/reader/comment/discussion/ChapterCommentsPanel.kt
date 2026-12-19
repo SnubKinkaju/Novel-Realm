@@ -234,8 +234,9 @@ private fun threadActions(
 
     return CommentThreadActions(
         onReply = { target, root ->
-            val mention = target.id != root.id
-            onAction(ChapterCommentsAction.StartReply(root.id, target.userId, target.pseudo, mention, target.id))
+            val author = target.author
+            val mention = target.id != root.id && author.userId != null
+            onAction(ChapterCommentsAction.StartReply(root.id, author.userId, author.pseudo, mention, target.id))
         },
         onDelete = { comment, root ->
             commentsById[comment.id]?.let { onAction(ChapterCommentsAction.Delete(it, rootOfReply(comment, root))) }

@@ -35,6 +35,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.HttpException
@@ -47,7 +48,8 @@ private const val UNAVAILABLE = 503
 private const val FIRST_RESEND_MILLIS = 5_001L
 
 class ConversationOutboxTest {
-    private val chat = DirectConversationResponse(false, 8, null, DirectMemberResponse(null, 2, "Margaux"), false,
+    private val chat = DirectConversationResponse(false, 8, null,
+        DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Margaux"), false,
         false, ConversationStatus.ACTIVE, 0)
     private val book =
         MessageShareResponse(null, null, null, null, null, 5, null, "Le Nom du vent", null, null, false, false)
@@ -81,6 +83,25 @@ class ConversationOutboxTest {
 
         assertEquals(2, server.bodies.size)
         assertEquals(server.bodies.first(), server.bodies.last())
+    }
+
+    @Test
+    fun anOfflineSendStopsRetryingWhenTheRecipientLeaves() = runTest {
+        state = state.copy(draft = MessageDraft("Hello @Margaux", mentions = listOf(chat.member)))
+        outbox.send()
+
+        val pending = state.pending.single()
+
+        state = state.copy(chat = chat.copy(member = chat.member.copy(deleted = true)))
+        outbox.reconcile()
+        outbox.online()
+        outbox.retry(pending.clientId)
+
+        assertFalse(state.canWrite)
+        assertTrue(state.pending.single().failed)
+        assertTrue(state.pending.single().draft.mentions.isEmpty())
+        assertEquals("Hello @Margaux", state.pending.single().draft.text)
+        assertEquals(1, server.bodies.size)
     }
 
     @Test

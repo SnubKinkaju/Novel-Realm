@@ -127,7 +127,8 @@ class ChapterCommentResponseService {
                 voteSummary.likes(),
                 voteSummary.dislikes(),
                 voteSummary.myVote(),
-                replies);
+                replies,
+                author == null || author.deleted());
     }
 
     private static ChapterCommentResponse tombstone(
@@ -135,7 +136,7 @@ class ChapterCommentResponseService {
         return new ChapterCommentResponse(
                 comment.getId(), null, null, null, null, true, false, false,
                 comment.getCreatedAt(), comment.getUpdatedAt(),
-                List.of(), null, null, null, null, null, List.of(), List.of(), 0L, 0L, 0, replies);
+                List.of(), null, null, null, null, null, List.of(), List.of(), 0L, 0L, 0, replies, false);
     }
 
     /** @param authors the cards of the authors, without those deleted between the two reads, who show blank */

@@ -389,10 +389,7 @@ class SocialFeedControllerIntegrationTest {
     @Test
     void aQuotePostCarriesTheCardOfItsAuthorOnlyOnceItIsOpen() throws Exception {
         long quote = privateQuote(chapter(12));
-        var design = Map.of("schema", 2, "look", Map.of("template", "LUEUR", "tint", "NIGHT"), "ratio", "SQUARE",
-                "picture", Map.of("source", "COVER", "zoom", 1),
-                "signature", Map.of("chapterTitle", true, "author", true, "reader", false));
-        call(author, "PUT", "/api/quotes/" + quote + "/card", design, 200);
+        saveDesign(quote);
         String path = POSTS + "/" + publish(author, "card", Map.of("quoteId", quote), 201).get("id").asLong();
 
         JsonNode own = get(author, path);
@@ -541,6 +538,158 @@ class SocialFeedControllerIntegrationTest {
         assertThat(get(viewer, posts).get("items").size()).isEqualTo(2);
         assertThat(get(author, "/api/me/quotes").at("/content/0/publishedPostId").asLong()).isEqualTo(published);
         call(viewer, "GET", posts + "?kind=POEM", null, 400);
+    }
+
+    @Test
+    void aPublicationStillAcceptsRepliesReactionsAndReportsAfterTheProfileIsGone() throws Exception {
+        long post = publish(author, "published", recap("Still here"), 201).get("id").asLong();
+        String path = POSTS + "/" + post;
+        String replies = path + "/replies";
+        long reply = call(author, "POST", replies, Map.of("body", "A detail"), 201).get("id").asLong();
+        call(author, "DELETE", "/api/users/me", null, 204);
+
+        JsonNode saved = get(viewer, path);
+        assertThat(saved.at("/author/deleted").asBoolean()).isTrue();
+        assertThat(saved.at("/author/pseudo").asString()).isEqualTo("Deleted account");
+        assertThat(saved.at("/author/avatarUrl").isNull()).isTrue();
+        assertThat(saved.at("/content/text").asString()).isEqualTo("Still here");
+        assertThat(get(viewer, replies).at("/items/0/author/deleted").asBoolean()).isTrue();
+        assertThat(call(viewer, "PUT", path + "/reaction", null, 200).get("reactionCount").asLong()).isEqualTo(1);
+        call(viewer, "POST", replies, Map.of("body", "My reply"), 201);
+        assertThat(get(viewer, path).get("replyCount").asLong()).isEqualTo(2);
+
+        call(viewer, "POST", replies + "/" + reply + "/reports", Map.of("reasonCode", "SPAM"), 204);
+        assertThat(get(viewer, path).get("replyCount").asLong()).isEqualTo(1);
+        call(viewer, "POST", path + "/reports", Map.of("reasonCode", "SPAM"), 204);
+        call(viewer, "GET", path, null, 404);
+        call(neighbor, "PUT", path + "/hidden", null, 204);
+        call(neighbor, "GET", path, null, 404);
+        call(neighbor, "DELETE", path + "/hidden", null, 204);
+        assertThat(get(neighbor, path).get("replyCount").asLong()).isEqualTo(2);
+    }
+
+    @Test
+    void retainedActivityGivesNoAccessToProfilesDiscoveryOrNewRelationships() throws Exception {
+        String member = "/api/members/" + author.id();
+        publish(author, "active", recap("Active"), 201);
+        call(author, "PATCH", PREFERENCES, Map.of("showComments", true, "showStats", true), 200);
+        assertThat(get(viewer, "/api/members/suggestions").at("/items/0/member/id").asLong()).isEqualTo(author.id());
+        call(author, "DELETE", "/api/users/me", null, 204);
+
+        assertThat(get(viewer, "/api/members/suggestions").get("items").size()).isZero();
+        assertThat(get(viewer, "/api/members/search?q=Deleted").get("items").size()).isZero();
+        assertThat(get(viewer, "/api/users/search?q=Deleted").size()).isZero();
+        call(viewer, "GET", "/api/users/" + author.id(), null, 404);
+
+        for (String page : List.of("profile", "followers", "following", "posts", "suggestions", "comments", "stats")) {
+            call(viewer, "GET", member + "/" + page, null, 404);
+        }
+
+        call(viewer, "PUT", author.follow(), null, 404);
+        call(viewer, "PUT", "/api/me/mutes/" + author.id(), null, 404);
+        call(viewer, "PUT", "/api/me/blocks/" + author.id(), null, 404);
+        call(viewer, "PUT", "/api/me/suggestion-dismissals/" + author.id(), null, 404);
+        call(viewer, "POST", member + "/reports", Map.of("reasonCode", "SPAM"), 404);
+    }
+
+    @Test
+    void aPrivatePostKeepsItsApprovedAudienceWithoutKeepingTheFollow() throws Exception {
+        call(author, "PATCH", PREFERENCES, Map.of("privateProfile", true), 200);
+        call(viewer, "PUT", author.follow(), null, 200);
+        call(neighbor, "PUT", author.follow(), null, 200);
+        call(author, "PUT", viewer.accept(), null, 204);
+        long post = publish(author, "private", recap("For followers"), 201).get("id").asLong();
+        String path = POSTS + "/" + post;
+        call(author, "DELETE", "/api/users/me", null, 204);
+
+        assertThat(get(viewer, path).at("/content/text").asString()).isEqualTo("For followers");
+        assertThat(get(viewer, COMMUNITY).at("/items/0/id").asLong()).isEqualTo(post);
+        assertThat(get(viewer, "/api/social/feed?scope=following").get("items").size()).isZero();
+        assertThat(get(viewer, "/api/members/" + viewer.id() + "/following").get("items").size()).isZero();
+        assertThat(get(viewer, INBOX).get("unreadCount").asLong()).isZero();
+        assertThat(get(neighbor, COMMUNITY).get("items").size()).isZero();
+        call(neighbor, "GET", path, null, 404);
+        call(neighbor, "POST", path + "/reveal", null, 404);
+        call(neighbor, "POST", path + "/replies", Map.of("body", "Pending"), 404);
+        call(neighbor, "POST", path + "/reports", Map.of("reasonCode", "SPAM"), 404);
+        call(viewer, "GET", author.profile(), null, 404);
+    }
+
+    @Test
+    void aMuteStillFiltersRetainedContributionsForTheReaderWhoChoseIt() throws Exception {
+        long post = publish(author, "muted", recap("Still here"), 201).get("id").asLong();
+        call(viewer, "PUT", "/api/me/mutes/" + author.id(), null, 204);
+        call(author, "DELETE", "/api/users/me", null, 204);
+
+        assertThat(get(viewer, COMMUNITY).get("items").size()).isZero();
+        call(viewer, "GET", POSTS + "/" + post, null, 404);
+        assertThat(get(neighbor, POSTS + "/" + post).at("/content/text").asString()).isEqualTo("Still here");
+    }
+
+    @Test
+    void twoFormerReadersKeepSeparateReviewsOfTheSameNovel() throws Exception {
+        String reviews = "/api/novels/" + novel + "/reviews";
+        call(author, "PUT", reviews, Map.of("body", "A different ending", "rating", 3), 200);
+        call(neighbor, "PUT", reviews, Map.of("body", "As expected", "rating", 5), 200);
+        call(author, "DELETE", "/api/users/me", null, 204);
+        call(neighbor, "DELETE", "/api/users/me", null, 204);
+
+        JsonNode rows = get(viewer, reviews).get("content");
+        assertThat(rows.size()).isEqualTo(2);
+        assertThat(rows.at("/0/authorDeleted").asBoolean()).isTrue();
+        assertThat(rows.at("/1/authorDeleted").asBoolean()).isTrue();
+        assertThat(rows.at("/0/userId").asLong()).isNotEqualTo(rows.at("/1/userId").asLong());
+        assertThat(rows.findValuesAsString("body")).containsExactlyInAnyOrder("As expected", "A different ending");
+        assertThat(get(viewer, reviews + "/summary").get("average").asDouble()).isEqualTo(4.0);
+    }
+
+    @Test
+    void accountDeletionKeepsPublishedCardsAndOnlyTheAnchorOfAQuoteSharedInMessages() throws Exception {
+        long published = privateQuote(chapter);
+        long shared = privateQuote(chapter);
+        long withdrawn = privateQuote(chapter);
+        long unshared = privateQuote(chapter);
+        saveDesign(published);
+        saveDesign(shared);
+        saveDesign(unshared);
+        long post = publish(author, "card", Map.of("quoteId", published), 201).get("id").asLong();
+        jdbc.sql("UPDATE passage_annotation SET is_spoiler = true WHERE id = ?").param(shared).update();
+        jdbc.sql("""
+                INSERT INTO passage_annotation(chapter_id, user_id, block_index, text_hash, start_offset, end_offset, kind, created_at)
+                VALUES (?, ?, 0, 'hash', 0, 14, 'HIGHLIGHT', now())
+                """).params(chapter, author.id()).update();
+        sendQuotes(shared, withdrawn);
+
+        call(author, "DELETE", "/api/users/me", null, 204);
+
+        assertThat(get(viewer, POSTS + "/" + post).at("/content/card/design/look/template").asString()).isEqualTo("LUEUR");
+        assertThat(jdbc.sql("SELECT id FROM passage_annotation WHERE user_id = ?").param(author.id())
+                .query(Long.class).list()).containsExactlyInAnyOrder(published, shared);
+        assertThat(jdbc.sql("SELECT is_spoiler FROM passage_annotation WHERE id = ?").param(shared)
+                .query(Boolean.class).single()).isTrue();
+        assertThat(jdbc.sql("SELECT quote_id FROM quote_card WHERE quote_id IN (?, ?, ?)").params(published, shared, unshared)
+                .query(Long.class).list()).containsExactly(published);
+    }
+
+    private void saveDesign(long quote) throws Exception {
+        var design = Map.of("schema", 2, "look", Map.of("template", "LUEUR", "tint", "NIGHT"), "ratio", "SQUARE",
+                "picture", Map.of("source", "COVER", "zoom", 1),
+                "signature", Map.of("chapterTitle", true, "author", true, "reader", false));
+        call(author, "PUT", "/api/quotes/" + quote + "/card", design, 200);
+    }
+
+    private void sendQuotes(long shared, long withdrawn) {
+        long conversation = jdbc.sql("INSERT INTO dm_conversation(direct_low, direct_high) VALUES (?, ?) RETURNING id")
+                .params(author.id(), viewer.id()).query(Long.class).single();
+        jdbc.sql("INSERT INTO dm_member(conversation_id, user_id) VALUES (?, ?), (?, ?)")
+                .params(conversation, author.id(), conversation, viewer.id()).update();
+        jdbc.sql("""
+                INSERT INTO dm_message(conversation_id, sender_id, client_id, fingerprint, kind, novel_id, chapter_id,
+                                       quote_id, quote_text, removed_at)
+                SELECT ?, user_id, gen_random_uuid(), repeat('a', 64), 'QUOTE', ?, chapter_id, id, quoted_text,
+                       CASE WHEN id = ? THEN now() END
+                FROM passage_annotation WHERE id IN (?, ?)
+                """).params(conversation, novel, withdrawn, shared, withdrawn).update();
     }
 
     private Member member(String name) {

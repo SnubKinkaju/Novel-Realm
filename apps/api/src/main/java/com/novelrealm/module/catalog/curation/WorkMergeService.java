@@ -75,6 +75,7 @@ class WorkMergeService {
 
     private WorkMergeResponse apply(String adminEmail, Long keptId, Long absorbedId, String absorbedTitle) {
         Long adminId = userDirectory.requireIdByEmail(adminEmail);
+        userDirectory.lockWriter(adminId);
 
         editions.moveEditions(absorbedId, keptId);
         chapters.moveToWork(absorbedId, keptId);

@@ -76,6 +76,7 @@ class OwnChapterCommentService {
     }
 
     private ChapterCommentEntity findOwned(Long authorId, Long commentId) {
+        userDirectory.lockWriter(authorId);
         ChapterCommentEntity comment = commentRepository.findById(commentId)
                 .filter(candidate -> !candidate.isDeleted())
                 .orElseThrow(() -> new ApiException(DiscussionErrorKind.COMMENT_NOT_FOUND));

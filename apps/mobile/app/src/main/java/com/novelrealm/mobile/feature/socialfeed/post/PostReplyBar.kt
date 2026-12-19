@@ -22,6 +22,8 @@ import com.novelrealm.mobile.core.designsystem.appbar.pageChromeColor
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
+import com.novelrealm.mobile.core.ui.avatar.displayName
+import com.novelrealm.mobile.core.ui.avatar.identity
 import com.novelrealm.mobile.core.ui.composer.ComposerBar
 import com.novelrealm.mobile.core.ui.composer.ComposerBarActions
 import com.novelrealm.mobile.core.ui.composer.ComposerBarContent
@@ -63,7 +65,7 @@ internal fun PostReplyBar(page: PostUiState, focusRequests: Int, send: (String) 
     }
 
     ComposerBar(ComposerBarContent(draft,
-        stringResource(com.novelrealm.mobile.R.string.feed_reply_hint, post.author.pseudo),
+        stringResource(com.novelrealm.mobile.R.string.feed_reply_hint, post.author.identity.displayName()),
         AvatarIdentity(me?.id, me?.pseudo, me?.avatarUrl), MAX_REPLY_LENGTH, canSend = draft.isNotBlank() && !page.busy,
         sending = page.busy, quickEmoji = false, mentionButton = false),
         ComposerBarActions({ text, _ -> draft = text }, { send(draft) }, onGif = null),

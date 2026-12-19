@@ -8,6 +8,7 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -29,6 +30,25 @@ interface QuoteRepository extends JpaRepository<PassageAnnotationEntity, Long> {
             """;
 
     String IN_THE_CHAPTERS = " and a.chapterId in :#{#search.chapterIds()}";
+
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            DELETE FROM quote_card c USING passage_annotation a
+            WHERE c.quote_id = a.id AND a.user_id = :member
+              AND NOT EXISTS (SELECT 1 FROM social_post p WHERE p.quote_id = a.id)
+            """)
+    void deleteUnpublishedCards(@Param("member") Long member);
+
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            DELETE FROM passage_annotation a
+            WHERE a.user_id = :member AND a.kind IN ('HIGHLIGHT', 'QUOTE')
+              AND NOT EXISTS (SELECT 1 FROM social_post p WHERE p.quote_id = a.id)
+              AND NOT EXISTS (SELECT 1 FROM dm_message m
+                              WHERE m.sender_id = :member AND m.kind = 'QUOTE'
+                                AND m.quote_id = a.id AND m.removed_at IS NULL)
+            """)
+    void deletePrivateAnnotations(@Param("member") Long member);
 
     @Query(value = "select a " + QUOTES_OF_THE_READER, countQuery = "select count(a) " + QUOTES_OF_THE_READER)
     Page<PassageAnnotationEntity> findQuotes(@Param("search") QuoteSearch search, Pageable pageable);

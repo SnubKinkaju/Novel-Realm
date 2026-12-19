@@ -8,7 +8,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class MailboxViewModelTest {
-    private val chat = DirectConversationResponse(false, 1, null, DirectMemberResponse(null, 2, "Reader"),
+    private val chat = DirectConversationResponse(false, 1, null,
+        DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Reader"),
         false, false, ConversationStatus.ACTIVE, 0)
 
     @Test

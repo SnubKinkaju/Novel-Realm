@@ -257,6 +257,65 @@ class DirectConversationControllerIntegrationTest {
     }
 
     @Test
+    void aFormerMemberLeavesTheHistoryAndCannotReceiveNewMessages() throws Exception {
+        long chat = active();
+        String thread = CHATS + "/" + chat;
+        String messages = thread + "/messages";
+        long first = send(alice, chat, "First message");
+        long hidden = send(alice, chat, "Hidden message");
+        call(bob, "DELETE", messages + "/" + hidden, null, 204);
+        var reply = Map.of("clientId", UUID.randomUUID(), "kind", "TEXT", "text", "@" + alice.name(),
+                "mentionedUserIds", List.of(alice.id()), "replyToId", first);
+        long id = call(bob, "POST", messages, reply, 201).get("id").asLong();
+        assertThat(get(bob, messages + "/" + id).get("mentions").size()).isOne();
+        assertThat(push.payload(new DirectPushEvent(alice.id(), chat, id))).isPresent();
+        call(bob, "POST", messages + "/" + first + "/reports", Map.of("reason", "Spam"), 204);
+        patch(bob, thread, Map.of("muted", true, "archived", true));
+
+        call(alice, "DELETE", "/api/users/me", null, 204);
+
+        var history = get(bob, messages).get("items");
+        assertThat(history.size()).isEqualTo(2);
+        assertThat(history.at("/0/text").asString()).isEqualTo("First message");
+        assertThat(history.at("/1/reply/excerpt").asString()).isEqualTo("First message");
+        assertThat(history.at("/1/text").asString()).isEqualTo("@" + alice.name());
+        assertThat(history.at("/1/mentions").size()).isZero();
+        assertThat(get(bob, thread).at("/member/deleted").asBoolean()).isTrue();
+        assertThat(get(bob, CHATS + "?filter=archived").at("/items/0/member/pseudo").asString()).isEqualTo("Deleted account");
+        assertThat(get(bob, thread).get("muted").asBoolean()).isTrue();
+        assertThat(jdbc.sql("SELECT count(*) FROM dm_report WHERE conversation_id = ?").param(chat).query(Long.class).single()).isEqualTo(1);
+        assertThat(push.payload(new DirectPushEvent(alice.id(), chat, id))).isEmpty();
+        assertThat(call(bob, "POST", messages, reply, 201).get("id").asLong()).isEqualTo(id);
+        call(bob, "POST", messages, text("New message"), 403);
+        call(bob, "POST", CHATS, Map.of("memberId", alice.id()), 404);
+        call(bob, "GET", "/api/messaging/candidates/" + alice.id(), null, 404);
+        call(bob, "PUT", thread + "/typing", Map.of("typing", true), 403);
+        call(bob, "PUT", messages + "/" + first + "/reaction", Map.of("emoji", "👍"), 403);
+        call(bob, "PATCH", messages + "/" + id, Map.of("text", "Edited"), 403);
+        put(bob, thread + "/read", Map.of("messageId", first));
+        call(bob, "DELETE", thread, null, 204);
+        assertThat(get(bob, messages).get("items").size()).isZero();
+    }
+
+    @Test
+    void aFormerMemberRequestCanStillBeReportedAndDeclined() throws Exception {
+        long chat = open(alice, bob);
+        String thread = CHATS + "/" + chat;
+        long first = send(alice, chat, "Hello");
+        assertThat(push.payload(new DirectPushEvent(bob.id(), chat, first))).isPresent();
+
+        call(alice, "DELETE", "/api/users/me", null, 204);
+
+        assertThat(get(bob, CHATS + "?filter=requests").at("/items/0/member/deleted").asBoolean()).isTrue();
+        assertThat(push.payload(new DirectPushEvent(bob.id(), chat, first))).isEmpty();
+        call(bob, "PUT", thread + "/accept", null, 403);
+        call(bob, "POST", thread + "/reports", Map.of("reason", "Spam"), 204);
+        call(bob, "DELETE", thread + "/request", null, 204);
+        assertThat(get(bob, UNREAD).get("requestCount").asLong()).isZero();
+        call(bob, "GET", thread, null, 404);
+    }
+
+    @Test
     void firstMessageQuotaSurvivesDeclinesAndDoesNotChargeAcceptedThreads() throws Exception {
         long ongoing = active();
 
@@ -403,6 +462,13 @@ class DirectConversationControllerIntegrationTest {
             assertThat(get(bob, target).at("/share/spoilerHidden").asBoolean()).isFalse();
             call(alice, "DELETE", target + "/everyone", null, 204);
             call(bob, "GET", target + "/anchor?reveal=true", null, 404);
+            long kept = call(alice, "POST", messages, share("QUOTE", quote), 201).get("id").asLong();
+
+            call(alice, "DELETE", "/api/users/me", null, 204);
+
+            assertThat(get(bob, messages + "/" + kept).at("/share/spoiler").asBoolean()).isTrue();
+            assertThat(get(bob, messages + "/" + kept).at("/share/quoteText").asString()).isEqualTo("Secret");
+            assertThat(get(bob, messages + "/" + kept + "/anchor").get("chapterId").asLong()).isEqualTo(chapter);
         } finally {
             Works.remove(jdbc, List.of(novel));
         }

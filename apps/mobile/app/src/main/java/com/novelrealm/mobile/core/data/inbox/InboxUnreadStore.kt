@@ -14,6 +14,8 @@ class InboxUnreadStore(private val storage: SharedPreferences,
 
     data class Snapshot(val owner: String?, val ids: Set<String>)
 
+    fun forget(id: Long) = storage.edit { remove("id-$id") }
+
     @Synchronized
     fun snapshot(): Snapshot {
         val owner = account()

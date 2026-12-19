@@ -7,6 +7,7 @@ import com.novelrealm.client.model.UnreadResponse
 import com.novelrealm.mobile.core.data.live.LiveSignal
 import com.novelrealm.mobile.core.data.live.ServerSentEvent
 import com.novelrealm.mobile.core.network.ApiResult
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -30,8 +31,8 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 private val UNREAD = UnreadResponse(0, 0, 0, 2, 3)
-private const val MESSAGE_EVENT =
-    """{"conversationId":7,"expiresAt":null,"kind":"MESSAGE","messageId":9,"typing":null}"""
+private const val RECEIPT_EVENT =
+    """{"conversationId":7,"expiresAt":null,"kind":"RECEIPT","messageId":9,"typing":null}"""
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MessagingLiveRepositoryTest {
@@ -150,27 +151,51 @@ class MessagingLiveRepositoryTest {
     }
 
     @Test
+    fun aFailedRefreshKeepsTheBadgeAndSignOutClearsItEvenWithARequestInFlight() = runTest {
+        val repository = repository(connection(held = Duration.INFINITE))
+        api.answer = CompletableDeferred(UNREAD)
+        repository.unread()
+
+        api.answer = CompletableDeferred<UnreadResponse>().also { it.completeExceptionally(IOException("offline")) }
+        repository.unread()
+        assertEquals(2L, repository.unreadConversations.value)
+
+        api.answer = CompletableDeferred()
+
+        val oldSession = async { repository.unread() }
+        runCurrent()
+        repository.onSessionEnded()
+        assertEquals(0L, repository.unreadConversations.value)
+
+        api.answer.complete(UNREAD)
+        oldSession.await()
+        assertEquals(0L, repository.unreadConversations.value)
+    }
+
+    @Test
     fun aRequestForTheUnreadCountsAfterAnEventIsNotAnsweredByOneSentBeforeIt() = runTest {
         val repository = repository(flow {
             emit(LiveSignal.Opened)
             delay(1.seconds)
-            emit(LiveSignal.Received(ServerSentEvent("messaging", MESSAGE_EVENT)))
+            emit(LiveSignal.Received(ServerSentEvent("messaging", RECEIPT_EVENT)))
             awaitCancellation()
         })
 
-        api.answer = CompletableDeferred()
+        val delayed = api.answer
         backgroundScope.launch { repository.events.collect {} }
         runCurrent()
 
         val before = async { repository.unread() }
         advanceTimeBy(1.seconds + 1.milliseconds)
 
-        val after = async { repository.unread() }
-        runCurrent()
-        api.answer.complete(UNREAD)
+        val read = UNREAD.copy(unreadConversationCount = 0, unreadCount = 0)
+        api.answer = CompletableDeferred(read)
+        assertEquals(ApiResult.Success(read), repository.unread())
 
-        assertEquals(setOf(ApiResult.Success(UNREAD)), listOf(before, after).awaitAll().toSet())
+        delayed.complete(UNREAD)
+        assertEquals(ApiResult.Success(UNREAD), before.await())
         assertEquals(2, api.unreadCalls)
+        assertEquals(0L, repository.unreadConversations.value)
     }
 
     private fun TestScope.repository(connection: Flow<LiveSignal>) =

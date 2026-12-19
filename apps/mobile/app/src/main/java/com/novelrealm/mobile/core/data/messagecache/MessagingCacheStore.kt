@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.core.data.messagecache
 
 import com.novelrealm.client.model.DirectConversationResponse
+import com.novelrealm.client.model.DirectMemberResponse
 import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.client.model.UnreadResponse
 import java.io.File
@@ -26,6 +27,12 @@ data class CachedInbox(val rows: List<DirectConversationResponse>, val next: Str
 data class CachedConversation(val chat: DirectConversationResponse, val messages: List<DirectMessageResponse>,
     val before: Long? = null)
 
+/** Leave the words intact and drop links to a member who no longer has a profile. */
+internal fun DirectMessageResponse.withoutProfile(member: DirectMemberResponse): DirectMessageResponse = copy(
+    mentions = mentions.filterNot { it.id == member.id },
+    post = post?.let { if (it.author?.id == member.id) it.copy(author = member) else it },
+)
+
 /**
  * The messages of the signed-in member kept on the device, one folder per account so another account never reads
  * them: the inbox, and the latest page of the conversations opened most recently.
@@ -45,6 +52,34 @@ class MessagingCacheStore(private val root: File, private val account: () -> Lon
         withContext(dispatcher) { folder()?.let(::trimConversations) }
     }
 
+    /** A mailbox refresh can learn about deletion before the cached conversation itself is reopened, and vice versa. */
+    suspend fun refreshFormerMembers(rows: List<DirectConversationResponse>) {
+        val former = rows.filter { it.member.deleted }.associateBy { it.id }
+
+        if (former.isEmpty()) return
+
+        withContext(dispatcher) {
+            val directory = folder() ?: return@withContext
+            val inbox = read<CachedInbox>(directory, INBOX)
+
+            if (inbox != null && inbox.rows.any { it.id in former && !it.member.deleted }) {
+                val updated = inbox.copy(rows = inbox.rows.map { former[it.id] ?: it })
+                write(directory, INBOX, json.encodeToString(CachedInbox.serializer(), updated))
+            }
+
+            for ((id, chat) in former) {
+                val name = "$CONVERSATION$id.json"
+                val page = read<CachedConversation>(directory, name) ?: continue
+
+                if (!page.chat.member.deleted) {
+                    val messages = page.messages.map { it.withoutProfile(chat.member) }
+                    val updated = page.copy(chat = chat, messages = messages)
+                    write(directory, name, json.encodeToString(CachedConversation.serializer(), updated))
+                }
+            }
+        }
+    }
+
     private fun folder(): File? = account()?.let { File(root, it.toString()) }
 
     private fun trimConversations(folder: File) {
@@ -54,9 +89,13 @@ class MessagingCacheStore(private val root: File, private val account: () -> Lon
     }
 
     private suspend inline fun <reified T> read(name: String): T? = withContext(dispatcher) {
-        val file = folder()?.let { File(it, name) }?.takeIf { it.isFile } ?: return@withContext null
+        folder()?.let { read<T>(it, name) }
+    }
 
-        try {
+    private inline fun <reified T> read(folder: File, name: String): T? {
+        val file = File(folder, name).takeIf { it.isFile } ?: return null
+
+        return try {
             json.decodeFromString<T>(file.readText())
         } catch (_: IOException) {
             null
@@ -66,11 +105,15 @@ class MessagingCacheStore(private val root: File, private val account: () -> Lon
     }
 
     private suspend fun write(name: String, text: String) = withContext(dispatcher) {
-        val folder = folder() ?: return@withContext
+        folder()?.let { write(it, name, text) }
+    }
+
+    private fun write(directory: File, name: String, text: String) {
+        if (directory != folder()) return
 
         try {
-            folder.mkdirs()
-            File(folder, name).writeText(text)
+            directory.mkdirs()
+            File(directory, name).writeText(text)
         } catch (_: IOException) {
             // A cache that cannot be written only costs the next cold start its instant list.
         }

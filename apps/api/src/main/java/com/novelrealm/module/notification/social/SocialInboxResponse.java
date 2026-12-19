@@ -3,6 +3,7 @@ package com.novelrealm.module.notification.social;
 import java.time.Instant;
 import java.util.List;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 
 import com.novelrealm.module.catalog.locator.ChapterRefResponse;
@@ -21,12 +22,13 @@ public record SocialInboxResponse(List<SocialNoticeResponse> items, @Nullable St
             @Nullable Long novelId, @Nullable String novelTitle, @Nullable Long chapterId, @Nullable Integer chapterNumber,
             @Nullable String commentKind, @Nullable Long commentId, @Nullable Integer blockIndex,
             @Nullable String excerpt, int eventCount, @Nullable NovelRefResponse novelRef,
-            @Nullable ChapterRefResponse chapterRef) {
+            @Nullable ChapterRefResponse chapterRef,
+            @Schema(defaultValue = "false") boolean actorDeleted) {
 
         SocialNoticeResponse located(LocatorProjection locators) {
             return new SocialNoticeResponse(id, seq, kind, read, createdAt, actorId, actorPseudo, actorAvatarUrl, novelId,
                     novelTitle, chapterId, chapterNumber, commentKind, commentId, blockIndex, excerpt, eventCount,
-                    locators.novel(novelId, chapterId), locators.chapter(chapterId));
+                    locators.novel(novelId, chapterId), locators.chapter(chapterId), actorDeleted);
         }
     }
 }

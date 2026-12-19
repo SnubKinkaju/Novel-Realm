@@ -6,6 +6,7 @@
     <string name="common_cancel">Annuler</string>
     <string name="common_undo">Annuler</string>
     <string name="common_delete">Supprimer</string>
+    <string name="common_deleted_account_label">Compte supprimé</string>
     <string name="common_close">Fermer</string>
     <string name="common_back">Retour</string>
     <string name="common_resume">Reprendre</string>
@@ -550,7 +551,7 @@
     <string name="account_delete_title">Supprimer mon compte</string>
     <string name="account_danger_zone_title">Zone de danger</string>
     <string name="account_delete_confirm">Supprimer votre compte ?</string>
-    <string name="account_delete_warning_message">Votre profil, votre bibliothèque, votre historique et vos publications seront définitivement supprimés.</string>
+    <string name="account_delete_warning_message">Votre profil, votre bibliothèque, votre historique et vos contenus non partagés seront supprimés. Vos contributions et messages resteront visibles sous la mention « Compte supprimé » pour les personnes qui y avaient accès. Cette action est irréversible.</string>
     <string name="account_password_title">Mot de passe</string>
     <string name="account_title">Compte</string>
     <string name="account_identity_title">Identité</string>
@@ -874,7 +875,6 @@
     <string name="feed_report_spam_reason">Spam</string>
     <string name="feed_report_other_reason">Autre</string>
     <string name="feed_hidden_replies_message">Les réponses sont masquées avec la publication.</string>
-    <string name="feed_view_profile_description">Voir le profil</string>
     <string name="feed_report_reply_title">Signaler la réponse</string>
     <string name="feed_reply_actions_description">Actions de la réponse</string>
     <string name="feed_reply_clip_label">Réponse</string>
@@ -1137,6 +1137,7 @@
     <string name="messages_conversation_muted_state">En sourdine</string>
     <string name="messages_conversation_info_description">Infos de la conversation</string>
     <string name="messages_conversation_title">Conversation</string>
+    <string name="messages_conversation_read_only">Ce compte a été supprimé. Vous pouvez toujours lire cette conversation.</string>
     <string name="messages_feedback_conversation_unavailable">Cette conversation est indisponible.</string>
     <string name="messages_feedback_too_many_requests">Trop de demandes. Réessayez plus tard.</string>
     <string name="messages_feedback_offline_label">Hors connexion</string>
@@ -1215,6 +1216,7 @@
     <string name="messages_status_sending">Envoi…</string>
     <string name="messages_status_waiting">En attente</string>
     <string name="messages_status_failed">Non envoyé · Réessayer</string>
+    <string name="messages_status_unsent">Non envoyé</string>
     <string name="messages_status_seen">Vu</string>
     <string name="messages_status_sent">Envoyé</string>
     <string name="messages_typing_accessibility_description">%1$s écrit</string>

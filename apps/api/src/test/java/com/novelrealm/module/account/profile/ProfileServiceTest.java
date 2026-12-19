@@ -16,6 +16,7 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -234,15 +235,23 @@ class ProfileServiceTest {
     }
 
     @Test
-    void deletingTheAccountDeletesTheUserAndEveryFileOfItsOwnAfterTheCommit() {
+    void deletingTheAccountKeepsAnAuthorAndItsPublishedFiles() {
         user.setAvatarUrl(OLD_AVATAR);
         user.setBannerUrl(OLD_BANNER);
 
+        List<String> files = List.of("/uploads/posts/u1-photo.png");
+        when(userRepository.lockForDeletion(EMAIL)).thenReturn(Optional.of(1L));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(userRepository.publishedFiles(1L)).thenReturn(files);
+
         service.deleteAccount(EMAIL);
 
-        verify(userRepository).delete(user);
+        assertThat(user.isDeleted()).isTrue();
+        assertThat(user.getAvatarUrl()).isNull();
+        assertThat(user.getBannerUrl()).isNull();
+        verify(userRepository).flush();
         verify(events).publishEvent(new AccountDeletedEvent(1L));
-        verify(fileStorageService).deleteAllOfOwnerAfterCommit(1L);
+        verify(fileStorageService).deleteUnpublishedAfterCommit(1L, files);
         verifyNoMoreInteractions(fileStorageService);
     }
 

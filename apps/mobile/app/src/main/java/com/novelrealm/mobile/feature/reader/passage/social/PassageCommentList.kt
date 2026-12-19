@@ -48,7 +48,7 @@ internal fun List<PassageCommentResponse>.participants(): List<UserSearchRespons
 internal fun PassageCommentResponse.asMentionCandidate(): UserSearchResponse? {
     val authorPseudo = pseudo
 
-    return if (mine || authorPseudo.isNullOrBlank()) {
+    return if (mine || authorDeleted || authorPseudo.isNullOrBlank()) {
         null
     } else {
         UserSearchResponse(id = userId, pseudo = authorPseudo, avatarUrl = avatarUrl)

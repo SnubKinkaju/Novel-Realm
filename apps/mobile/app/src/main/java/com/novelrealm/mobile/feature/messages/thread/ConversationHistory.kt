@@ -4,6 +4,7 @@ import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.mobile.core.network.hasReason
 import com.novelrealm.mobile.core.data.messagecache.CachedConversation
+import com.novelrealm.mobile.core.data.messagecache.withoutProfile
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.MessageRepository
 import com.novelrealm.mobile.core.network.ApiResult
@@ -50,6 +51,13 @@ internal class ConversationHistory(private val updates: ConversationUpdates,
     }
 
     private suspend fun reload(chat: DirectConversationResponse) {
+        if (chat.member.deleted) {
+            updates.submit { current ->
+                current.copy(chat = chat, profile = null, common = null, reach = null, typing = false,
+                    focusField = false, messages = current.messages.map { it.withoutProfile(chat.member) })
+            }
+        }
+
         val oldest = updates.snapshot().messages.firstOrNull()?.id
         val rows = mutableListOf<DirectMessageResponse>()
         var before: Long? = null

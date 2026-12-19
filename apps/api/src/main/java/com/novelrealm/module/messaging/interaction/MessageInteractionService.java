@@ -36,6 +36,7 @@ public class MessageInteractionService {
 
     public void edit(long viewer, long conversation, long id, EditRequest request) {
         var context = access.lock(viewer, conversation);
+        access.requireContact(context);
         var message = writer.requireMessage(viewer, conversation, id);
 
         if (message.senderId() != viewer) {

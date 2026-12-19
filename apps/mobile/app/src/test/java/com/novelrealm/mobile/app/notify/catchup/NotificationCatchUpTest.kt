@@ -63,6 +63,16 @@ class NotificationCatchUpTest {
     }
 
     @Test
+    fun anOldAlertFromAFormerMemberAdvancesTheCursorWithoutRingingAgain() = runTest {
+        store.recordSeq(5)
+        server = listOf(notification(id = 6), notification(id = 8).copy(actorDeleted = true))
+
+        assertTrue(catchUp.run())
+        assertEquals(listOf(6L), shown.map { it.seq })
+        assertEquals(8L, store.highestSeq.value)
+    }
+
+    @Test
     fun aFullPageAsksTheNextFromItsLastSeq() = runTest {
         store.recordSeq(0)
         server = (1L..CATCH_UP_PAGE_SIZE + 3L).map { notification(id = it) }

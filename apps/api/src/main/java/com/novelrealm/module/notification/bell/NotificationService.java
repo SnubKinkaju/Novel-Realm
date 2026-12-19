@@ -206,8 +206,7 @@ public class NotificationService {
     }
 
     /**
-     * What the notifications of a page name; an id of a deleted account, novel or chapter has no entry. An excerpt
-     * shows only when its notification is in {@code openExcerpts}.
+     * Former members keep an anonymous card. An excerpt shows only when its notification is in {@code openExcerpts}.
      */
     private record PageLabels(
             Map<Long, UserCardProjection> actors,
@@ -225,7 +224,7 @@ public class NotificationService {
                     notification.getId(),
                     notification.getSeq(),
                     notification.getType(),
-                    actor.map(UserCardProjection::id).orElse(null),
+                    actor.filter(card -> !card.deleted()).map(UserCardProjection::id).orElse(null),
                     actor.map(UserCardProjection::pseudo).orElse(null),
                     actor.map(UserCardProjection::avatarUrl).orElse(null),
                     novel.map(NovelResponse::id).orElse(null),
@@ -242,7 +241,8 @@ public class NotificationService {
                     notification.isRead(),
                     notification.getCreatedAt(),
                     novel.isPresent() ? located.novel(notification.getNovelId(), notification.getChapterId()) : null,
-                    chapter.isPresent() ? located.chapter(notification.getChapterId()) : null);
+                    chapter.isPresent() ? located.chapter(notification.getChapterId()) : null,
+                    actor.map(UserCardProjection::deleted).orElse(false));
         }
 
         private static <T> Optional<T> find(Map<Long, T> labels, @Nullable Long id) {

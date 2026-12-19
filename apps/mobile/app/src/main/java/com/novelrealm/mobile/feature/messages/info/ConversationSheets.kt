@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
+import com.novelrealm.mobile.core.ui.avatar.displayName
 import com.novelrealm.mobile.core.ui.comment.reaction.ReactorsDetails
 import com.novelrealm.mobile.core.ui.comment.reaction.ReactorsSheet
 import com.novelrealm.mobile.core.ui.comment.reaction.ReactorsSheetActions
@@ -22,6 +23,7 @@ import com.novelrealm.mobile.core.ui.emoji.picker.EmojiPickerSheet
 import com.novelrealm.mobile.feature.messages.bubble.BubbleEvents
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
 import com.novelrealm.mobile.feature.messages.conversation.ConversationUiState
+import com.novelrealm.mobile.feature.messages.preview.avatar
 import com.novelrealm.mobile.feature.messages.reaction.reactionCounts
 import com.novelrealm.mobile.feature.messages.reaction.reactors
 import com.novelrealm.mobile.feature.messages.sharing.AttachSheet
@@ -92,12 +94,19 @@ internal fun rememberCopy(): (String) -> Unit {
     }
 }
 
+private fun ConversationOverlay?.requiresComposer() = this == ConversationOverlay.Attach ||
+    this is ConversationOverlay.Share || this is ConversationOverlay.Emoji || this == ConversationOverlay.Gif
+
 @Composable
 internal fun ConversationSheets(state: ConversationUiState, overlay: OverlayState, events: BubbleEvents) {
+    val open = overlay.current
+
+    if (!state.canWrite && open.requiresComposer()) return
+
     val send = events.send
     val close = { overlay.close() }
 
-    when (val open = overlay.current) {
+    when (open) {
         ConversationOverlay.Info, ConversationOverlay.Block -> ConversationInfoSheet(state,
             if (open == ConversationOverlay.Block) InfoStep.Block else if (state.reportStep != null) InfoStep.Report
             else InfoStep.Menu, InfoSheetEvents(send, { step -> overlay.open(stepOverlay(step)) },
@@ -145,10 +154,10 @@ private fun MessageReactorsSheet(state: ConversationUiState, id: Long, events: B
 @Composable
 private fun MessageReportSheet(state: ConversationUiState, send: (ConversationAction) -> Unit, block: () -> Unit) {
     val step = state.reportStep?.takeIf { it.messageId != null } ?: return
-    val peer = state.chat?.member?.pseudo.orEmpty()
+    val peer = state.chat?.member?.avatar()?.displayName().orEmpty()
 
     ReportSheet(step, peer, ReportEvents({ send(ConversationAction.Report(it)) }, {
         send(ConversationAction.DismissReport)
         block()
-    }, { send(ConversationAction.DismissReport) }))
+    }, { send(ConversationAction.DismissReport) }, canBlock = !state.peerDeleted))
 }

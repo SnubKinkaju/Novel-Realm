@@ -39,6 +39,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.NrEmojiType
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
+import com.novelrealm.mobile.core.ui.avatar.displayName
 import kotlinx.coroutines.launch
 
 // Every tab shows in the same height, so the sheet does not resize when a tab holds fewer reactions.
@@ -125,12 +126,13 @@ private fun ReactorList(reactors: List<ReactorResponse>, tab: ReactorTab, onOpen
 
 @Composable
 private fun ReactorRow(reactor: ReactorResponse, showEmoji: Boolean, onOpenUser: (Long) -> Unit) {
-    val row = NrRowSpec(reactor.pseudo, supporting = stringResource(R.string.common_you).takeIf { reactor.mine },
-        onClick = { onOpenUser(reactor.userId) })
+    val author = AvatarIdentity.of(reactor.userId, reactor.pseudo, reactor.avatarUrl, reactor.authorDeleted)
+    val row = NrRowSpec(author.displayName(), supporting = stringResource(R.string.common_you).takeIf { reactor.mine },
+        onClick = author.userId?.let { id -> { onOpenUser(id) } })
 
     NrListRow(
         row,
-        leading = { UserAvatar(AvatarIdentity(reactor.userId, reactor.pseudo, reactor.avatarUrl), NrSize.touch) },
+        leading = { UserAvatar(author, NrSize.touch) },
         trailing = if (showEmoji) ({ NrText(NrTextRole.Inherit, reactor.emoji,
             options = NrTextOptions(style = NrEmojiType.reactor)) }) else null,
     )

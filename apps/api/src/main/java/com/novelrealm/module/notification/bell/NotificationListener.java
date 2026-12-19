@@ -7,6 +7,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.AccountDeletedEvent;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.discussion.message.MentionPostedEvent;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
@@ -38,6 +39,13 @@ class NotificationListener {
 
     @EventListener
     @Transactional
+    void onAccountDeleted(AccountDeletedEvent event) {
+        notificationRepository.lockBellOf(event.userId());
+        notificationRepository.deleteBellOf(event.userId());
+    }
+
+    @EventListener
+    @Transactional
     void onReply(ReplyPostedEvent event) {
         notifyOf(NotificationType.COMMENT_REPLY, event.recipientId(), event.message());
     }
@@ -63,7 +71,10 @@ class NotificationListener {
             return;
         }
 
-        notificationRepository.lockBellOf(recipientId);
+        if (!lockActiveBell(recipientId)) {
+            return;
+        }
+
         Optional<Long> openGroup = notificationRepository
                 .findOpenReactionGroup(recipientId, reactedTo.kind().name(), reactedTo.messageId());
         boolean grown = openGroup.isPresent()
@@ -74,16 +85,26 @@ class NotificationListener {
     }
 
     private void notifyOf(NotificationType type, Long recipientId, MessagePostedEvent message) {
-        if (recipientId.equals(message.authorId())) {
+        if (recipientId.equals(message.authorId()) || !lockActiveBell(recipientId)) {
             return;
         }
 
         Long novelId = novelOf(message);
-        notificationRepository.lockBellOf(recipientId);
         NotificationEntity notification =
                 notificationRepository.save(new NotificationEntity(type, recipientId, novelId, message));
 
         events.publishEvent(new NotificationCreatedEvent(notification.getId(), recipientId, type));
+    }
+
+    /** Take the user's key before the bell, in deletion order. A late reply cannot recreate an erased inbox. */
+    private boolean lockActiveBell(Long recipientId) {
+        if (!notificationRepository.lockActiveRecipient(recipientId)) {
+            return false;
+        }
+
+        notificationRepository.lockBellOf(recipientId);
+
+        return true;
     }
 
     private Long openReactionGroup(Long reactorId, MessagePostedEvent reactedTo) {

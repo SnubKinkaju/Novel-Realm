@@ -24,8 +24,9 @@ internal data class NoticeGroup(val notices: List<SocialNoticeResponse>) {
     val ids: Set<String> get() = notices.mapTo(LinkedHashSet()) { it.id }
     val read: Boolean get() = notices.all { it.read }
 
-    val actors: List<AvatarIdentity> get() = notices.filter { it.actorId != null || !it.actorPseudo.isNullOrBlank() }
-        .map { AvatarIdentity(it.actorId, it.actorPseudo, it.actorAvatarUrl) }
+    val actors: List<AvatarIdentity> get() = notices.filter { it.actorId != null || !it.actorPseudo.isNullOrBlank() ||
+        it.actorDeleted }
+        .map { AvatarIdentity.of(it.actorId, it.actorPseudo, it.actorAvatarUrl, it.actorDeleted) }
         .distinctBy { it.userId ?: it.pseudo }
 
     /**
@@ -33,8 +34,9 @@ internal data class NoticeGroup(val notices: List<SocialNoticeResponse>) {
      * largest server group, which names only the latest. The others it counts may be named by another notice of the
      * row, so they are never added up: the headline says fewer rather than people who do not exist.
      */
-    val people: Int get() = maxOf(actors.size + notices.count { it.actorId == null && it.actorPseudo.isNullOrBlank() },
-        notices.maxOf { it.eventCount })
+    val people: Int get() = maxOf(actors.size + notices.count {
+        !it.actorDeleted && it.actorId == null && it.actorPseudo.isNullOrBlank()
+    }, notices.maxOf { it.eventCount })
 }
 
 /** Groups [rows] in their order, each group standing where its newest notification stood. */

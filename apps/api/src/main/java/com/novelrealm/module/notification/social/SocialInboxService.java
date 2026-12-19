@@ -57,7 +57,9 @@ class SocialInboxService {
     SocialInboxResponse list(String email, boolean unreadOnly, @Nullable String cursor, int limit) {
         long viewer = directory.requireIdByEmail(email);
         var rows = jdbc.sql(ENTRIES + """
-                SELECT e.id, e.seq, e.kind, e.is_read AS read, e.created_at, e.actor_id, u.pseudo AS actor_pseudo, u.avatar_url AS actor_avatar_url,
+                SELECT e.id, e.seq, e.kind, e.is_read AS read, e.created_at,
+                    CASE WHEN u.deleted_at IS NULL THEN e.actor_id END AS actor_id, u.deleted_at IS NOT NULL AS actor_deleted,
+                    u.pseudo AS actor_pseudo, u.avatar_url AS actor_avatar_url,
                     e.novel_id, n.title AS novel_title, e.chapter_id, c.chapter_number, e.comment_kind, e.comment_id, e.block_index,
                     e.excerpt, e.event_count, NULL AS novel_ref, NULL AS chapter_ref
                 FROM entries e LEFT JOIN users u ON u.id = e.actor_id LEFT JOIN novels n ON n.id = e.novel_id

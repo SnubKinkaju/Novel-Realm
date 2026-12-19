@@ -50,6 +50,11 @@ internal data class MessageDraft(
         else -> MessageDraft(text = text, mentions = mentions)
     }
 
+    fun withoutProfile(member: DirectMemberResponse): MessageDraft = copy(
+        mentions = mentions.filterNot { it.id == member.id },
+        post = post?.let { if (it.author?.id == member.id) it.copy(author = member) else it },
+    )
+
     fun withTextLimit(): MessageDraft {
         if (text.codePointCount(0, text.length) <= MESSAGE_LIMIT) return this
 

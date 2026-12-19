@@ -3,6 +3,7 @@ package com.novelrealm.module.passage.comment;
 import java.time.Instant;
 import java.util.List;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 
 import com.novelrealm.module.discussion.mention.MentionResponse;
@@ -35,5 +36,6 @@ record PassageCommentResponse(
         long likes,
         long dislikes,
         int myVote,
-        List<PassageCommentResponse> replies
+        List<PassageCommentResponse> replies,
+        @Schema(defaultValue = "false") boolean authorDeleted
 ) {}

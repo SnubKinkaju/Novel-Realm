@@ -7,11 +7,13 @@ import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -40,6 +42,8 @@ import com.novelrealm.mobile.core.designsystem.hidingheader.NrHidingBarState
 import com.novelrealm.mobile.core.designsystem.navigation.NavigationBar
 import com.novelrealm.mobile.core.designsystem.navigation.NavigationDestination
 import com.novelrealm.mobile.core.designsystem.navigation.NavigationItems
+import com.novelrealm.mobile.core.ui.activity.ArticleEvents
+import com.novelrealm.mobile.feature.socialfeed.post.FocusedPost
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
@@ -64,22 +68,38 @@ class FeedScreenScreenshotTest {
     @get:Rule val screenshots = ScreenshotRule()
     @get:Rule val folder = TemporaryFolder()
 
+    @Test
+    fun aDeletedReaderKeepsTheirPostWithANeutralLabelAndNoProfileLink() {
+        val post = socialPost(1, text = "Chapter twelve")
+        val anonymous = post.copy(author = post.author.copy(deleted = true))
+        val compose = screenshots.compose
+        val label = compose.activity.getString(R.string.common_deleted_account_label)
+
+        screenshots.show { FocusedPost(anonymous, ArticleEvents({}, {}, {}, {}, {}, {})) }
+
+        compose.onNodeWithText("Chapter twelve").assertIsDisplayed()
+        compose.onNodeWithText(label).assertIsDisplayed().assertHasNoClickAction()
+        compose.onNodeWithText(post.author.pseudo).assertDoesNotExist()
+    }
+
     private val book = PostBookResponse(author = "Iris Valen", chapterId = 12, chapterNumber = 12,
         chapterTitle = "Le retour", coverImageUrl = "cover", novelId = 1, title = "Les Marées d’Ardent",
         chapterRef = null, novelRef = null)
 
     private val posts = listOf(
         socialPost(3, "2024-11-02T18:30:00Z", text = "Ce chapitre douze, quelle claque. La scène du ponton !")
-            .copy(author = SocialActorResponse(null, 2, "Maëlle"), book = book, reactionCount = 24, replyCount = 5),
+            .copy(author = SocialActorResponse(avatarUrl = null, id = 2, pseudo = "Maëlle"), book = book,
+                reactionCount = 24, replyCount = 5),
         socialPost(2, "2024-10-28T08:15:00Z", SocialPostKind.REVIEW).copy(
-            author = SocialActorResponse(null, 3, "Yanis"), book = book.copy(chapterId = null, chapterNumber = null,
+            author = SocialActorResponse(avatarUrl = null, id = 3, pseudo = "Yanis"),
+            book = book.copy(chapterId = null, chapterNumber = null,
                 chapterTitle = null),
             content = PostContentResponse(card = null, media = emptyList(), quoteId = null, quotedText = null,
                 rating = 4, reviewId = 9, reviewText = "Une ville portuaire qu’on sent respirer, des personnages " +
                     "qui doutent. Le dernier tiers traîne un peu, mais la fin rattrape tout.", text = null),
             reactionCount = 8),
         socialPost(1, "2024-10-20T21:40:00Z", text = "Quelqu’un a un conseil de lecture pour l’hiver ?")
-            .copy(author = SocialActorResponse(null, 4, "Lou"), replyCount = 11),
+            .copy(author = SocialActorResponse(avatarUrl = null, id = 4, pseudo = "Lou"), replyCount = 11),
     )
 
     @Test

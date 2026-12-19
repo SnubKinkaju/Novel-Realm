@@ -5,9 +5,11 @@ import java.util.Objects;
 import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.AccountDeletedEvent;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.catalog.chapter.ChapterResponse;
@@ -53,6 +55,14 @@ public class QuoteService {
         this.userDirectory = userDirectory;
         this.quoteCards = quoteCards;
         this.locators = locators;
+    }
+
+    /** A direct message needs the quote's anchor and spoiler flag. Only the feed shows its card. */
+    @EventListener
+    @Transactional
+    void onAccountDeleted(AccountDeletedEvent event) {
+        quoteRepository.deleteUnpublishedCards(event.userId());
+        quoteRepository.deletePrivateAnnotations(event.userId());
     }
 
     /**
@@ -128,7 +138,9 @@ public class QuoteService {
     /** Marks one of the reader's quotes as a spoiler, or takes the mark back; the same call twice changes nothing. */
     @Transactional
     void markSpoiler(String email, Long quoteId, boolean spoiler) {
-        findOwn(userDirectory.requireIdByEmail(email), quoteId).markSpoiler(spoiler);
+        long reader = userDirectory.requireIdByEmail(email);
+        userDirectory.lockWriter(reader);
+        findOwn(reader, quoteId).markSpoiler(spoiler);
     }
 
     /**

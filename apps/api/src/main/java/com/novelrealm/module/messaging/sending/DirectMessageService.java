@@ -32,6 +32,7 @@ public class DirectMessageService {
         var context = access.require(viewer, conversation);
         var content = MessageContentValidator.from(request);
         long id = writer.prior(viewer, request.clientId(), content.fingerprint(conversation)).orElseGet(() -> {
+            access.requireContact(context);
             var relation = conversations.followDirections(context);
             var share = content.object() == null ? null : shares.capture(viewer, content.kind(), content.object());
 

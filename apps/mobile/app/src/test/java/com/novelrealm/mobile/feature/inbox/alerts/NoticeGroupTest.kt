@@ -1,5 +1,8 @@
 package com.novelrealm.mobile.feature.inbox.alerts
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.feature.inbox.feed.inboxNotice
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
@@ -9,6 +12,16 @@ import org.junit.Test
 private val UTC = ZoneOffset.UTC
 
 class NoticeGroupTest {
+    @Test
+    fun aDeletedActorLeavesTheReplyWithANeutralAvatarAndNoProfile() {
+        val row = inboxNotice("bell-7").copy(actorId = 52L, actorPseudo = "Former", actorDeleted = true)
+        val group = NoticeGroup(listOf(row))
+
+        assertEquals(AvatarIdentity.Deleted, group.actors.single())
+        assertEquals(UiText.Resource(R.string.common_deleted_account_label), group.headline().strong.single())
+        assertEquals(1, group.people)
+    }
+
     @Test
     fun reactionsToOneCommentOnOneDayBecomeOneRowWhereTheNewestStood() {
         val reply = inboxNotice("bell-9")

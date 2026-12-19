@@ -6,13 +6,23 @@ import com.novelrealm.client.model.ConversationStatus
 import com.novelrealm.client.model.CursorPageResponseDirectConversationResponse
 import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.client.model.DirectMemberResponse
+import com.novelrealm.mobile.core.data.messagecache.CachedConversation
+import com.novelrealm.mobile.core.data.messagecache.CachedInbox
+import com.novelrealm.mobile.core.data.messagecache.MessagingCacheStore
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.testing.unusedApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class ConversationRepositoryTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
     private val cursors = mutableListOf<String?>()
 
     /** Three pages of two conversations, the cursor naming the next page. */
@@ -46,6 +56,31 @@ class ConversationRepositoryTest {
         assertEquals(null, all.data.nextCursor)
     }
 
-    private fun chat(id: Long) = DirectConversationResponse(false, id, null, DirectMemberResponse(null, 2, "Reader"),
-        false, false, ConversationStatus.ACTIVE, 0)
+    @Test
+    fun learningThatAPeerLeftAlsoUpdatesTheOfflineMailboxAndHistoryOfThisAccount() = runTest {
+        var account = 10L
+        val cache = MessagingCacheStore(folder.root, { account }, Json, StandardTestDispatcher(testScheduler))
+        val old = chat(1)
+        val former = old.copy(member = old.member.copy(deleted = true, pseudo = "Deleted account"))
+        val other = chat(2).copy(member = old.member.copy(id = 3))
+        val remote = object : DirectConversationApi by unusedApi<DirectConversationApi>() {
+            override suspend fun conversation(id: Long) = former
+        }
+
+        cache.saveInbox(CachedInbox(listOf(old, other)))
+        cache.saveConversation(CachedConversation(old, emptyList(), before = 91))
+        account = 11L
+        cache.saveInbox(CachedInbox(listOf(other)))
+        account = 10L
+
+        ConversationRepository(remote, cache).get(old.id)
+
+        assertEquals(listOf(former, other), cache.inbox()?.rows)
+        assertEquals(CachedConversation(former, emptyList(), before = 91), cache.conversation(old.id))
+        account = 11L
+        assertEquals(listOf(other), cache.inbox()?.rows)
+    }
+
+    private fun chat(id: Long) = DirectConversationResponse(false, id, null,
+        DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Reader"), false, false, ConversationStatus.ACTIVE, 0)
 }

@@ -14,8 +14,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NewMessageViewModelTest {
-    private val margaux = DirectMemberResponse(null, 2, "Margaux")
-    private val kenji = DirectMemberResponse(null, 3, "Kenji")
+    private val margaux = DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Margaux")
+    private val kenji = DirectMemberResponse(avatarUrl = null, id = 3, pseudo = "Kenji")
     private val recent = DirectConversationResponse(false, 9, null, margaux, false, false,
         ConversationStatus.ACTIVE, 0)
 
@@ -30,6 +30,15 @@ class NewMessageViewModelTest {
         assertEquals(listOf("header-recent", "person-2", "header-following", "person-3"),
             state.rows().map { it.key })
         assertEquals(9L, (state.rows()[1] as NewMessageRow.Person).conversationId)
+    }
+
+    @Test
+    fun aFormerMemberNeverAppearsAsARecipientEvenWithStaleDetails() {
+        val former = recent.copy(member = margaux.copy(deleted = true))
+        val state = NewMessageUiState(recents = listOf(former),
+            recentDetails = mapOf(margaux.id to candidate(margaux, MessagingReach.OPEN)))
+
+        assertTrue(state.rows().isEmpty())
     }
 
     @Test

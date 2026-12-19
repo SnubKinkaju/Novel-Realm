@@ -39,7 +39,7 @@ class ChapterCommentControllerTest {
     private static final Instant WRITTEN_AT = Instant.parse("2026-12-01T00:00:00Z");
     private static final ChapterCommentResponse COMMENT = new ChapterCommentResponse(
             10L, 3L, "reader", null, "Hello", false, true, false, WRITTEN_AT, WRITTEN_AT,
-            List.of(), null, null, null, null, null, List.of(), List.of(), 2L, 0L, 1, List.of());
+            List.of(), null, null, null, null, null, List.of(), List.of(), 2L, 0L, 1, List.of(), false);
 
     @Autowired
     private MockMvcTester mvc;
@@ -125,7 +125,7 @@ class ChapterCommentControllerTest {
                 .hasStatus(HttpStatus.OK)
                 .bodyJson().isStrictlyEqualTo("""
                         {"content": [{"id": 10, "userId": 3, "pseudo": "reader", "avatarUrl": null, "body": "Hello",
-                                      "deleted": false, "mine": true, "edited": false,
+                                      "deleted": false, "mine": true, "edited": false, "authorDeleted": false,
                                       "createdAt": "2026-12-01T00:00:00Z", "updatedAt": "2026-12-01T00:00:00Z",
                                       "mentions": [], "gifUrl": null, "gifPreviewUrl": null, "gifId": null,
                                       "gifWidth": null, "gifHeight": null, "reactions": [],

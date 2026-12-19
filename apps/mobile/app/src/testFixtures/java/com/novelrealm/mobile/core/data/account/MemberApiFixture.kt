@@ -25,7 +25,7 @@ import com.novelrealm.mobile.testing.unusedApi
 
 const val MEMBER_ID = 7L
 
-class MemberApiFixture {
+class MemberApiFixture(forgetRecent: (Long) -> Unit = {}) {
     var relation = MemberRelationStatus.NONE
     var audience = MemberAudience.MEMBERS
     var failure: Exception? = null
@@ -158,5 +158,5 @@ class MemberApiFixture {
     }
 
     val members = MemberRepository(profiles, unusedApi<SocialFeedApi>())
-    val relationships = RelationshipRepository(follows, safety, suggestions)
+    val relationships = RelationshipRepository(follows, safety, suggestions, forgetRecent)
 }

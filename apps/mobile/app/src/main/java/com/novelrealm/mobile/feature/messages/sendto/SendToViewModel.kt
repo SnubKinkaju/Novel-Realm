@@ -64,7 +64,8 @@ internal class SendToViewModel(private val directory: MessageDirectoryRepository
 
     private fun loadRecents() = viewModelScope.launch {
         val chats = conversationRepository.list(Mailbox.Inbox, limit = RECENT_COUNT).dataOrNull() ?: return@launch
-        val recents = chats.items.map { Recipient(it.member.id, it.member.pseudo, it.member.avatarUrl, it.id) }
+        val recents = chats.items.filterNot { it.member.deleted }
+            .map { Recipient(it.member.id, it.member.pseudo, it.member.avatarUrl, it.id) }
 
         state.update { it.copy(recents = recents).withFreshPicks() }
 
@@ -89,6 +90,7 @@ internal class SendToViewModel(private val directory: MessageDirectoryRepository
             when (val page = directory.candidates(query)) {
                 is ApiResult.Success -> {
                     val found = chats.await()?.dataOrNull()?.items.orEmpty()
+                        .filterNot { it.member.deleted }
                         .map { Recipient(it.member.id, it.member.pseudo, it.member.avatarUrl, it.id) }
                     val people = merged(found, page.data.items.map { it.recipient() })
                     state.update {

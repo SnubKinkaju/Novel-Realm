@@ -65,8 +65,7 @@ class MemberSafetyService {
         long viewer = access.viewer(email);
         long author = jdbc.sql("SELECT author_id FROM social_post WHERE id = ?").param(post)
                 .query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
-        access.lockOther(viewer, author);
-        access.requireReadable(viewer, author);
+        lockReportedAuthor(viewer, author);
         boolean postExists = jdbc.sql("SELECT id FROM social_post WHERE id = ? FOR KEY SHARE").param(post)
                 .query(Long.class).optional().isPresent();
 
@@ -90,9 +89,8 @@ class MemberSafetyService {
                 SELECT r.author_id AS reply_author, p.author_id AS post_author
                 FROM social_reply r JOIN social_post p ON p.id = r.post_id WHERE r.id = ? AND r.post_id = ?
                 """).params(reply, post).query(ReplyAuthors.class).optional().orElseThrow(SocialAccessService::unavailable);
-        access.lockOther(viewer, authors.replyAuthor());
+        lockReportedAuthor(viewer, authors.replyAuthor());
         access.requireReadable(viewer, authors.postAuthor());
-        access.requireReadable(viewer, authors.replyAuthor());
         boolean replyExists = jdbc.sql("SELECT id FROM social_reply WHERE id = ? FOR KEY SHARE").param(reply)
                 .query(Long.class).optional().isPresent();
 
@@ -106,6 +104,15 @@ class MemberSafetyService {
                 """).param(viewer).param(code(request)).param(describe(request)).param(reply).update();
     }
 
+    private void lockReportedAuthor(long viewer, long author) {
+        if (viewer == author) {
+            throw SocialAccessService.invalid(SocialErrorKind.SELF_TARGET);
+        }
+
+        access.lockAuthor(viewer, author);
+        access.requireReadable(viewer, author);
+    }
+
     /** The members the viewer blocked, as they are listed elsewhere: a block removed the follows of both sides. */
     @Transactional(readOnly = true)
     CursorPageResponse<MemberSummaryResponse> blocked(String email, @Nullable String cursor, int limit) {
@@ -116,7 +123,7 @@ class MemberSafetyService {
                     coalesce(p.private_profile, false) AS private_profile
                 FROM social_restriction b JOIN users u ON u.id = b.member_id
                 LEFT JOIN social_preference p ON p.user_id = u.id
-                WHERE b.owner_id = :viewer AND b.kind = 'BLOCK'
+                WHERE b.owner_id = :viewer AND b.kind = 'BLOCK' AND u.deleted_at IS NULL
                 ORDER BY b.created_at DESC, u.id DESC OFFSET :offset LIMIT :limit
                 """).param("viewer", viewer).param("offset", offset).param("limit", CursorPageResponse.limit(limit) + 1)
                 .query((r, i) -> MemberSummaryResponse.from(r)).list();

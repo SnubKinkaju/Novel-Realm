@@ -34,6 +34,8 @@ import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.network.resolveImageUrl
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
+import com.novelrealm.mobile.core.ui.avatar.displayName
+import com.novelrealm.mobile.feature.messages.preview.avatar
 import com.novelrealm.mobile.core.ui.bookcard.BookCard
 import com.novelrealm.mobile.core.ui.bookcard.BookCardContent
 import com.novelrealm.mobile.core.ui.bookcard.BookCardFrame
@@ -83,7 +85,7 @@ internal fun PostShareCard(post: MessagePostResponse, modifier: Modifier = Modif
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
-            PostAuthor(AvatarIdentity(author.id, author.pseudo, author.avatarUrl))
+            PostAuthor(author.avatar())
 
             if (veil != null) NrSpoilerLine(veil, onReveal) else PostWords(post)
 
@@ -96,7 +98,7 @@ internal fun PostShareCard(post: MessagePostResponse, modifier: Modifier = Modif
 private fun PostAuthor(author: AvatarIdentity) {
     Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.sm), verticalAlignment = Alignment.CenterVertically) {
         UserAvatar(author, NrSize.iconInline)
-        NrText(NrTextRole.Item, author.pseudo.orEmpty(),
+        NrText(NrTextRole.Item, author.displayName(),
             options = NrTextOptions(color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
                 overflow = TextOverflow.Ellipsis))
     }

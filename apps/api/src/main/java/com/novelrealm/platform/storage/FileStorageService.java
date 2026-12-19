@@ -15,6 +15,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import javax.imageio.IIOImage;
@@ -121,12 +122,10 @@ public class FileStorageService {
         UploadCleanupListener.afterCommit(() -> deleteIfLocal(publicUrl));
     }
 
-    /**
-     * Deletes every file this owner stored, in every directory of the uploads, once the transaction commits: the rows
-     * that named them may be gone by cascade, and the files are found by the owner their name carries.
-     */
-    public void deleteAllOfOwnerAfterCommit(long ownerId) {
-        UploadCleanupListener.afterCommit(() -> UploadCleanupListener.deleteAllOfOwner(root, ownerId));
+    /** Sweep private and orphaned files by owner, keeping the exact paths of images on retained posts. */
+    public void deleteUnpublishedAfterCommit(long ownerId, List<String> published) {
+        Set<String> retained = Set.copyOf(published);
+        UploadCleanupListener.afterCommit(() -> UploadCleanupListener.deleteUnpublished(root, ownerId, retained));
     }
 
     /** The stored file at a public path, while it is on disk; a path that leaves the upload directory names none. */

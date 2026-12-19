@@ -12,6 +12,7 @@ import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
 import com.novelrealm.mobile.core.data.quotecard.QuoteCard
+import com.novelrealm.mobile.core.ui.avatar.identity
 import com.novelrealm.mobile.feature.quote.gallery.export.GalleryExport
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -44,7 +45,7 @@ sealed interface GalleryItem {
     data class Image(
         val url: String,
         val alt: String? = null,
-        val author: String,
+        val author: String?,
         val publishedAt: String,
         val novelId: Long? = null,
         val bookLabel: String? = null,
@@ -100,14 +101,15 @@ internal fun postItems(post: SocialPostResponse): List<GalleryItem> {
 private fun SocialPostResponse.card(passage: CardPassage): GalleryItem.Card {
     val card = content?.card
 
-    return GalleryItem.Card(passage, content?.quoteId, id, author.pseudo, card?.design?.toCard(), card?.photoUrl)
+    return GalleryItem.Card(passage, content?.quoteId, id, author.identity.pseudo,
+        card?.design?.toCard(), card?.photoUrl)
 }
 
 /** The images of a post, named by their author and by their book, « Shadow Slave · Ch. 12 », when it has one. */
 private fun SocialPostResponse.images(): List<GalleryItem> {
     return content?.media.orEmpty().map {
-        GalleryItem.Image(it.url, it.alt, author.pseudo, publishedAt, book?.novelId, book?.title, book?.chapterNumber,
-            book?.novelRef)
+        GalleryItem.Image(it.url, it.alt, author.identity.pseudo, publishedAt, book?.novelId, book?.title,
+            book?.chapterNumber, book?.novelRef)
     }
 }
 

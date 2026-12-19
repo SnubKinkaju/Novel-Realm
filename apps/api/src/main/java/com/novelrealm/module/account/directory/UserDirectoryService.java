@@ -65,7 +65,17 @@ public class UserDirectoryService {
     /** Lock the reader because concurrent first writes have no progress row to lock. */
     @Transactional
     public void lockWriter(Long userId) {
-        userRepository.lockWriter(userId);
+        if (userRepository.lockWriter(userId) == null) {
+            throw new UserNotFoundException(userId);
+        }
+    }
+
+    /** A conversation still has a peer after their account is gone. */
+    @Transactional
+    public void lockIdentity(Long userId) {
+        if (userRepository.lockIdentity(userId) == null) {
+            throw new UserNotFoundException(userId);
+        }
     }
 
     /** The cards of the users that exist among these ids, by id: an unknown id has no entry. */
@@ -84,10 +94,14 @@ public class UserDirectoryService {
                 .toList();
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public Map<Long, UserCardProjection> mentionCards(Collection<Long> ids, @Nullable Long viewer, boolean writing) {
         if (ids.isEmpty()) {
             return Map.of();
+        }
+
+        if (writing) {
+            userRepository.lockMentionTargets(ids);
         }
 
         return userRepository.visibleMentions(ids, viewer, writing).stream()
@@ -116,6 +130,6 @@ public class UserDirectoryService {
     }
 
     private static UserCardProjection toCard(UserEntity user) {
-        return new UserCardProjection(user.getId(), user.getPseudo(), user.getAvatarUrl());
+        return new UserCardProjection(user.getId(), user.getPseudo(), user.getAvatarUrl(), user.isDeleted());
     }
 }

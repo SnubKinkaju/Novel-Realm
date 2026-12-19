@@ -14,6 +14,20 @@ import com.novelrealm.module.sync.merge.MemberSyncStateEntity;
 /** The sync state of the members, the batches they sent and the devices that sent them. */
 interface SyncDeviceRepository extends Repository<MemberSyncStateEntity, Long> {
 
+    /** Chapter progress, category memberships and shared shelves follow their parent rows. */
+    @Modifying
+    @Query(value = """
+            WITH novels AS (DELETE FROM member_novel WHERE user_id = :user),
+                 categories AS (DELETE FROM member_category WHERE user_id = :user),
+                 preferences AS (DELETE FROM member_preference WHERE user_id = :user),
+                 history AS (DELETE FROM member_history_clear WHERE user_id = :user),
+                 covers AS (DELETE FROM member_cover WHERE user_id = :user),
+                 devices AS (DELETE FROM sync_device WHERE user_id = :user),
+                 batches AS (DELETE FROM sync_batch WHERE user_id = :user)
+            DELETE FROM member_sync_state WHERE user_id = :user
+            """, nativeQuery = true)
+    void eraseLibraryAndSync(@Param("user") long userId);
+
     @Modifying
     @Query(value = "INSERT INTO member_sync_state (user_id) VALUES (:user) ON CONFLICT (user_id) DO NOTHING",
             nativeQuery = true)

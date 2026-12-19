@@ -24,7 +24,8 @@ public record MessagePostResponse(long postId, boolean available, @Nullable Dire
             return new MessagePostResponse(postId, false, null, null, null, null, false, false);
         }
 
-        var author = new DirectMemberResponse(post.author().id(), post.author().pseudo(), post.author().avatarUrl());
+        var author = new DirectMemberResponse(post.author().id(), post.author().pseudo(), post.author().avatarUrl(),
+                post.author().deleted());
         var content = post.content();
         String title = post.book() == null ? null : post.book().title();
 

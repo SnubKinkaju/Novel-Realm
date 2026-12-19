@@ -9,6 +9,7 @@ import com.novelrealm.mobile.core.data.carddesign.toCard
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
+import com.novelrealm.mobile.core.ui.avatar.identity
 import com.novelrealm.mobile.feature.quote.forge.ForgeNavigation
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryNavigation
 import com.novelrealm.mobile.feature.socialfeed.timeline.FeedNavigation
@@ -26,7 +27,9 @@ class CardPrinting(media: CardMediaRepository, val account: String?) {
     private val others = ForgeNavigation.sourcePrinter(media, null)
 
     val printPost: suspend (SocialPostResponse, Int) -> Bitmap? = { post, width ->
-        post.cardSource()?.let { source -> (if (post.mine) own else others)(source, post.author.pseudo, width) }
+        val printer = if (post.mine) own else others
+
+        post.cardSource()?.let { source -> printer(source, post.author.identity.pseudo, width) }
     }
 }
 

@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.designsystem.haptics.NrHaptics
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
+import com.novelrealm.mobile.core.ui.avatar.identity
 import com.novelrealm.mobile.feature.socialfeed.timeline.FeedNavigation
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
@@ -56,9 +57,11 @@ internal class PostSharing(
 
     private fun textIntent(post: SocialPostResponse): Intent {
         val words = post.content?.let { it.text ?: it.reviewText }.orEmpty()
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, UiText.Resource(R.string.feed_share_post_text,
-                listOf(words, post.author.pseudo)).resolve(context))
+        val text = post.author.identity.pseudo?.let { signature ->
+            UiText.Resource(R.string.feed_share_post_text, listOf(words, signature)).resolve(context)
+        } ?: words
+
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
 
         return Intent.createChooser(send, null)
     }

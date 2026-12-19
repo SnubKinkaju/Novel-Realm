@@ -56,7 +56,7 @@ internal class MessageMentionsViewModel(private val directory: MessageDirectoryR
         state.value = MentionSuggestionsUiState(query, mentionSuggestions(peer, emptyList(), query), loading = true)
         job = viewModelScope.launch {
             val following = directory.following(query).dataOrNull()?.items.orEmpty()
-                .map { DirectMemberResponse(it.avatarUrl, it.id, it.pseudo) }
+                .map { DirectMemberResponse(avatarUrl = it.avatarUrl, id = it.id, pseudo = it.pseudo) }
             state.value = MentionSuggestionsUiState(query, mentionSuggestions(peer, following, query))
         }
     }

@@ -65,6 +65,7 @@ public class SyncCoverService {
         }
 
         long userId = users.requireIdByEmail(email);
+        users.lockWriter(userId);
 
         if (covers.pathOf(userId, hash).isPresent()) {
             return;

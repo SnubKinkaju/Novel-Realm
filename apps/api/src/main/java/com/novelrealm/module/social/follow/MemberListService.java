@@ -74,7 +74,8 @@ class MemberListService {
                 FROM users u LEFT JOIN social_follow mine ON mine.followed_id = u.id AND mine.follower_id = :viewer
                 LEFT JOIN social_preference p ON p.user_id = u.id
                 CROSS JOIN LATERAL (SELECT %s AS name, %s AS wanted) n
-                WHERE u.id <> :viewer AND NOT social_hidden(:viewer, u.id) AND :query <> '' AND strpos(n.name, n.wanted) > 0
+                WHERE u.deleted_at IS NULL AND u.id <> :viewer AND NOT social_hidden(:viewer, u.id)
+                  AND :query <> '' AND strpos(n.name, n.wanted) > 0
                 ORDER BY CASE WHEN n.name = n.wanted THEN 0 WHEN starts_with(n.name, n.wanted) THEN 1 ELSE 2 END,
                          coalesce(mine.status = 'FOLLOWING', false) DESC, follows_you DESC, length(u.pseudo), u.id DESC
                 OFFSET :offset LIMIT :limit
@@ -90,7 +91,7 @@ class MemberListService {
             @Nullable String cursor, int limit) {
         long viewer = access.viewer(email);
         long owner = kind.viewerOwns ? viewer : member;
-        access.requireReadable(viewer, owner);
+        access.requireProfile(viewer, owner);
         String known = kind == ListKind.KNOWN ? "AND mine.status = 'FOLLOWING'" : "";
 
         var rows = jdbc.sql("""

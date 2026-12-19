@@ -58,6 +58,7 @@ class SheetService {
     @Transactional
     SheetReportResponse report(String email, SheetReportRequest request) {
         Long reporterId = directory.requireIdByEmail(email);
+        directory.lockWriter(reporterId);
         throttle.requireSheetReportAllowed(reporterId);
 
         SheetReportRequest report = validator.validated(request);
