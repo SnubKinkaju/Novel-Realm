@@ -30,7 +30,8 @@ import java.net.HttpURLConnection.HTTP_NOT_FOUND
 
 class ProfileViewModelTest {
     @get:Rule val main = MainDispatcherRule()
-    private val api = MemberApiFixture()
+    private val forgotten = mutableListOf<Long>()
+    private val api = MemberApiFixture { forgotten.add(it) }
     private var accountsRead = 0
     private var accountFailure: IOException? = null
     private var accountReply: CompletableDeferred<Unit>? = null
@@ -122,6 +123,7 @@ class ProfileViewModelTest {
         page.onAction(ProfileAction.Refresh)
         assertTrue(page.uiState.value.unavailable)
         assertNull(page.uiState.value.profile)
+        assertEquals(listOf(MEMBER_ID), forgotten)
 
         api.failure = null
         page.onAction(ProfileAction.Refresh)

@@ -17,6 +17,31 @@ class PostDraftStoreTest {
     private val store by lazy { PostDraftStore(folder.root, { account }, "draft") }
 
     @Test
+    fun erasingAnAccountAfterSignOutRemovesItsDraftQueueAndImagesOnly() {
+        val queue = PostDraftStore(folder.root, { account }, "outbox")
+        val images = folder.newFolder("images")
+        val picture = File(images, "mine.jpg").apply { createNewFile() }
+        val other = File(images, "theirs.jpg").apply { createNewFile() }
+        val draft = PostDraft(images = listOf(DraftImage(picture.path, 10, 10)))
+        store.save(draft)
+        queue.saveQueue(listOf(draft), "7")
+        account = "70"
+        store.save(PostDraft(images = listOf(DraftImage(other.path, 10, 10))))
+        account = null
+
+        store.erase("7")
+        queue.erase("7")
+
+        assertFalse(picture.exists())
+        assertTrue(queue.loadQueue("7").isEmpty())
+        account = "7"
+        assertNull(store.load())
+        account = "70"
+        assertEquals(other.path, store.load()?.images?.single()?.path)
+        assertTrue(other.exists())
+    }
+
+    @Test
     fun aDraftComesBackForItsAccountOnly() {
         val book = DraftBook("Les Marées d'Ardent", localNovelId = 3, chapterNumber = 12)
         val draft = PostDraft(text = "Brouillon", book = book)

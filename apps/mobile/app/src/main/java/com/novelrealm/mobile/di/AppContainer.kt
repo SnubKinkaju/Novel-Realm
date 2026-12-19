@@ -98,10 +98,13 @@ import com.novelrealm.mobile.core.data.preferences.OwnBannerStore
 import com.novelrealm.mobile.core.data.profile.ProfileContentRepository
 import com.novelrealm.mobile.core.data.publication.SocialFeedRepository
 import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
+import com.novelrealm.mobile.core.data.quotecard.QuoteCardStore
 import com.novelrealm.mobile.core.data.release.ReleaseRepository
 import com.novelrealm.mobile.core.data.release.ReleaseStore
 import com.novelrealm.mobile.core.data.review.ReviewRepository
 import com.novelrealm.mobile.core.data.session.InstallationStore
+import com.novelrealm.mobile.core.data.session.AccountKey
+import com.novelrealm.mobile.core.data.session.SessionScoped
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.core.data.startup.AppFolders
@@ -162,7 +165,28 @@ class AppContainer(context: Context) {
     private val tokenStore: TokenStore by lazy { TokenStore(appContext) }
 
     // Each holder of what belongs to the account registers as the container builds it: see SessionScoped.
-    val sessionStore: SessionStore by lazy { SessionStore(tokenStore) }
+    val sessionStore: SessionStore by lazy { SessionStore(tokenStore).also { it.register(DeletedAccounts()) } }
+
+    /** Registered before the first request, including when a stored session has already been deleted remotely. */
+    private inner class DeletedAccounts : SessionScoped {
+        override fun onSessionEnded() = Unit
+
+        override fun onAccountDeleted(account: AccountKey) {
+            appScope.launch {
+                val id = account.name.toLongOrNull() ?: return@launch
+                ownAvatarStore.forget(id)
+                ownBannerStore.forget(id)
+                RecentReaderStore(appContext, id).clear()
+                InboxUnreadStore(appContext, sessionStore).forget(id)
+                GifFavoritesStore(appContext, null).forget("id/$id")
+                ReactionFrequencyStore(appContext).onAccountDeleted(account)
+                sourcePreferences.onAccountDeleted(account)
+                publishing.forget(id)
+                QuoteCardStore.erase(cardMediaRepository.cards("id/$id"))
+                File(folders.files, "messaging/$id").deleteRecursively()
+            }
+        }
+    }
 
     // Mihon's preferences: one store, and the classes that name its keys. The store keeps every key in the device's
     // file, read from memory; the allow-listed ones also go, stamped, into the open profile, which the sync carries.
@@ -379,7 +403,9 @@ class AppContainer(context: Context) {
 
     val relationshipRepository by lazy {
         RelationshipRepository(retrofit.create(MemberFollowApi::class.java),
-            retrofit.create(MemberSafetyApi::class.java), retrofit.create(MemberSuggestionApi::class.java))
+            retrofit.create(MemberSafetyApi::class.java), retrofit.create(MemberSuggestionApi::class.java)) { id ->
+            recentReaderStore().forget(id)
+        }
     }
 
     val userRepository: UserRepository by lazy {

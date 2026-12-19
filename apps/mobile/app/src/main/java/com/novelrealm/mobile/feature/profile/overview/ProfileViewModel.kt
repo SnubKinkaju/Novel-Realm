@@ -76,6 +76,13 @@ class ProfileViewModel(
             val result = requestedId?.let { members.profile(it, preview) } ?: ownProfile()
             finishRead(result)
 
+            if (state.value.unavailable && requestedId != null && !preview) {
+                candidate?.cancel()
+                relationships.profileUnavailable(requestedId)
+
+                return@launch
+            }
+
             (candidate?.await() as? ApiResult.Success)?.let { found -> state.update { it.copy(reach = found.data) } }
         }
     }
@@ -114,7 +121,8 @@ class ProfileViewModel(
                 is ApiResult.Error -> {
                     val unavailable = result.code in setOf(HTTP_FORBIDDEN, HTTP_NOT_FOUND, HTTP_GONE)
                     current.copy(profile = current.profile.takeUnless { unavailable }, loading = false,
-                        refreshing = false, unavailable = unavailable, error = result)
+                        reach = current.reach.takeUnless { unavailable }, refreshing = false,
+                        unavailable = unavailable, error = result)
                 }
             }
         }

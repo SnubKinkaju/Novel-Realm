@@ -62,6 +62,18 @@ class PostDraftStore(private val root: File, private val account: () -> String?,
         if (!keepImages) draft?.images?.forEach { File(it.path).delete() }
     }
 
+    /** Both the draft and the queue can be read as a queue, including after sign-out. */
+    @Synchronized
+    internal fun erase(owner: String) {
+        val images = File(root, "images")
+        val slotFile = file(owner) ?: return
+
+        loadQueue(owner).flatMap { it.images }.map { File(it.path) }
+            .filter { it.parentFile == images }.forEach { it.delete() }
+        slotFile.delete()
+        File(slotFile.path + ".tmp").delete()
+    }
+
     var hinted: Boolean
         get() = flag().exists()
         set(value) {

@@ -53,6 +53,8 @@ class GifFavoritesStore internal constructor(storage: SharedPreferences, account
 
     fun isFavorite(id: String): Boolean = mutableFavorites.value.any { it.id == id }
 
+    fun forget(account: String) = saved.forget(account)
+
     /** Shows the favourites of [account], none while signed out. */
     @Synchronized
     fun select(account: String?) {
@@ -132,6 +134,8 @@ class GifFavoritesStore internal constructor(storage: SharedPreferences, account
 
 /** The favourites of every account as the preferences keep them, and those the device kept before the server did. */
 private class SavedFavorites(private val storage: SharedPreferences) {
+    fun forget(account: String) = storage.edit { remove(ACCOUNT_PREFIX + account) }
+
     private val json = Json { ignoreUnknownKeys = true }
 
     // An account the device never synced starts from the favourites kept on the device. Unreadable favourites, from a

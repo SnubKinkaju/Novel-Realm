@@ -14,7 +14,8 @@ import kotlinx.serialization.json.Json
 class QuoteCardStore internal constructor(root: File, cache: File, private val legacy: File, account: String) {
     private val folder = File(root, digest(account))
     private val file = File(folder, "cards.json")
-    internal val photos = CardPhotoStore(File(cache, digest(account)), File(folder, "photos"))
+    private val cached = File(cache, digest(account))
+    internal val photos = CardPhotoStore(cached, File(folder, "photos"))
 
     fun open(): CardArchive = synchronized(lock) {
         if (legacy.exists()) legacy.deleteRecursively()
@@ -78,6 +79,13 @@ class QuoteCardStore internal constructor(root: File, cache: File, private val l
         private val lock = Any()
 
         internal val json = Json { ignoreUnknownKeys = true }
+
+        internal fun erase(store: QuoteCardStore) {
+            synchronized(lock) {
+                store.folder.deleteRecursively()
+                store.cached.deleteRecursively()
+            }
+        }
 
         /** The key of a card whose quote is not kept yet: its novel, chapter and text. */
         fun passageKey(novelId: Long, chapter: Int, original: String): String =

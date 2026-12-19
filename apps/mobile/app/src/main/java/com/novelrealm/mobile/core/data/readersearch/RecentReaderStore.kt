@@ -20,8 +20,10 @@ internal fun recentReaders(previous: List<RecentReader>, reader: RecentReader): 
  * A session without a member ID keeps them in memory, until sign-in can identify the owner.
  */
 class RecentReaderStore internal constructor(private val preferences: SharedPreferences, private val memberId: Long?) {
-    constructor(context: Context, session: SessionStore) : this(
-        context.getSharedPreferences("reader-recents", Context.MODE_PRIVATE), session.userId(),
+    constructor(context: Context, session: SessionStore) : this(context, session.userId())
+
+    internal constructor(context: Context, id: Long?) : this(
+        context.getSharedPreferences("reader-recents", Context.MODE_PRIVATE), id,
     )
 
     private var entries = emptyList<RecentReader>()

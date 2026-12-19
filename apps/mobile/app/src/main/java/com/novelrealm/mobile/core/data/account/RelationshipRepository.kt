@@ -22,15 +22,24 @@ enum class MemberListTab { Known, Followers, Following, Received, Sent }
 data class RelationChange(val memberId: Long, val relation: MemberRelationStatus)
 
 class RelationshipRepository(private val follows: MemberFollowApi, private val safety: MemberSafetyApi,
-    private val suggestionApi: MemberSuggestionApi) {
+    private val suggestionApi: MemberSuggestionApi, private val forgetRecent: (Long) -> Unit = {}) {
     private val reports = MutableSharedFlow<Long>()
     val reportedMembers = reports.asSharedFlow()
     private val changes = MutableSharedFlow<RelationChange>(extraBufferCapacity = CHANGE_BUFFER)
     val relationChanges = changes.asSharedFlow()
     private val hidden = MutableSharedFlow<Long>(extraBufferCapacity = CHANGE_BUFFER)
+    private val unavailable = MutableSharedFlow<Long>(extraBufferCapacity = CHANGE_BUFFER)
+    val unavailableProfiles = unavailable.asSharedFlow()
 
-    /** Members no longer to suggest anywhere: dismissed, muted or blocked from any screen. */
+    /** Members no longer to suggest anywhere: unavailable, dismissed, muted or blocked from any screen. */
     val unsuggested = hidden.asSharedFlow()
+
+    /** Drop the local shortcut when a profile disappears, without uploading the reader's search history. */
+    fun profileUnavailable(memberId: Long) {
+        forgetRecent(memberId)
+        hidden.tryEmit(memberId)
+        unavailable.tryEmit(memberId)
+    }
 
     suspend fun readers(tab: MemberListTab, memberId: Long, query: String, cursor: String?) = safeApiCall {
         when (tab) {

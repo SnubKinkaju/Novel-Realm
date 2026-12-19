@@ -27,6 +27,15 @@ class OwnAvatarStore internal constructor(private val storage: SharedPreferences
     private val mutableAvatar = MutableStateFlow(storage.read())
     val avatar: StateFlow<OwnAvatar> = mutableAvatar.asStateFlow()
 
+    @Synchronized
+    fun forget(accountId: Long) {
+        if (mutableAvatar.value.accountId != accountId) return
+
+        mutableAvatar.value = OwnAvatar()
+        storage.edit { clear() }
+    }
+
+    @Synchronized
     fun remember(accountId: Long, pseudo: String?, url: String?) {
         val avatar = OwnAvatar(accountId, pseudo, url)
 
