@@ -90,9 +90,7 @@ internal class FeedModeration(
         val post = state.value.blocking ?: return
 
         change { it.copy(blocking = null) }
-        act({ services.relationships.change(post.author.id, MemberCommand.Block) }) {
-            change { it.copy(silenced = it.silenced + post.author.id) }
-        }
+        act({ services.relationships.change(post.author.id, MemberCommand.Block) })
     }
 
     /** Runs [call], then [done] when the server agreed, else says it failed. */
