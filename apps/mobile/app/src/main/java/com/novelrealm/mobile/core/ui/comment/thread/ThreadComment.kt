@@ -7,6 +7,7 @@ import com.novelrealm.client.model.EmojiTallyResponse
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.client.model.MentionResponse
 import com.novelrealm.client.model.PassageCommentResponse
+import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.gif.attachedGif
 
 /** An emoji reaction on a message: the emoji, how many readers set it, and whether the reader is one of them. */
@@ -42,7 +43,10 @@ data class ThreadComment(
     val replies: List<ThreadComment> = emptyList(),
     val highlighted: Boolean = false,
     val sending: Boolean = false,
-)
+    val authorDeleted: Boolean = false,
+) {
+    val author: AvatarIdentity get() = AvatarIdentity.of(userId, pseudo, avatarUrl, authorDeleted)
+}
 
 fun ThreadComment.highlighting(commentId: Long?): ThreadComment = when (commentId) {
     null -> this
@@ -62,6 +66,7 @@ fun ChapterCommentResponse.toThreadComment(): ThreadComment = ThreadComment(
     mine = mine,
     edited = edited,
     deleted = deleted,
+    authorDeleted = authorDeleted,
     reactions = threadReactions(reactions, myReactions),
     likeCount = likes,
     dislikeCount = dislikes,
@@ -80,6 +85,7 @@ fun PassageCommentResponse.toThreadComment(): ThreadComment = ThreadComment(
     createdAt = createdAt,
     mine = mine,
     spoiler = spoiler,
+    authorDeleted = authorDeleted,
     reactions = threadReactions(reactions, myReactions),
     likeCount = likes,
     dislikeCount = dislikes,
@@ -96,11 +102,7 @@ fun PassageCommentResponse.toThreadComment(): ThreadComment = ThreadComment(
 internal fun replyTargetOf(reply: ThreadComment, root: ThreadComment): String? =
     reply.mentions.firstOrNull()
         ?.takeIf { mention -> mention.userId != root.userId && mention.userId != reply.userId }
-        ?.let(::mentionDisplayName)
-
-/** The current pseudo, or failing that (account deleted since) the handle as it was written in the message. */
-private fun mentionDisplayName(mention: MentionResponse): String? =
-    mention.pseudo.takeIf { it.isNotBlank() } ?: mention.handle.takeIf { it.isNotBlank() }
+        ?.pseudo?.takeIf { it.isNotBlank() }
 
 private fun threadReactions(tallies: List<EmojiTallyResponse>, myEmojis: List<String>): List<ThreadReaction> {
     val mine = myEmojis.toSet()

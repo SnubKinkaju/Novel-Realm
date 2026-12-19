@@ -17,6 +17,17 @@ private val Gif = gif(id = "wave", url = "https://gifs.example.org/wave.gif")
 class PassageSocialUiStateTest {
 
     @Test
+    fun aReplyKeepsItsTargetWithoutMentioningTheDeletedAuthor() {
+        val original = comment(1).copy(userId = 5, pseudo = "Iris", authorDeleted = true)
+
+        val state = PassageSocialUiState().afterDraft(PassageSocialAction.StartReply(original))
+
+        assertEquals(original, state.replyTo)
+        assertEquals("", state.draft)
+        assertTrue(listOf(original).participants().isEmpty())
+    }
+
+    @Test
     fun aDraftIsSentWithTextOrWithAGifAlone() {
         assertTrue(PassageSocialUiState(draft = "Superbe").canSend)
         assertTrue(PassageSocialUiState(attachedGif = Gif).canSend)

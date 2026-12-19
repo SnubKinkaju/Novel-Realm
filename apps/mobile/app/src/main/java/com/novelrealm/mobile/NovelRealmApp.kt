@@ -98,9 +98,8 @@ class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, Dow
         with(appContainer) {
             PushComponents(
                 context = localized,
-                sources = PushSources(sessionStore, notificationRepository, pushStore, pushDeviceRepository) {
-                    sync.onPush(it)
-                },
+                sources = PushSources(sessionStore, notificationRepository, pushStore, pushDeviceRepository,
+                    { conversationRepository }) { sync.onPush(it) },
                 scope = appScope,
                 foreground = { visibility.foreground },
             )

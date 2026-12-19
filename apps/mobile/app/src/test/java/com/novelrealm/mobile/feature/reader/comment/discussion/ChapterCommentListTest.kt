@@ -95,8 +95,9 @@ class ChapterCommentListTest {
         val tombstone = chapterComment(id = 5).copy(userId = 40, pseudo = "Dan", deleted = true)
         val repeat = chapterComment(id = 6, body = "Encore").copy(userId = 20, pseudo = "Bob")
         val anonymous = chapterComment(id = 7).copy(userId = null, pseudo = "Personne")
+        val formerReader = chapterComment(id = 8).copy(userId = 50, pseudo = "Eva", authorDeleted = true)
 
-        val participants = (threads + tombstone + repeat + anonymous).participants(limit = 8)
+        val participants = (threads + tombstone + repeat + anonymous + formerReader).participants(limit = 8)
 
         assertEquals(listOf(mentionCandidate(20, "Bob"), mentionCandidate(30, "Carole")), participants)
     }

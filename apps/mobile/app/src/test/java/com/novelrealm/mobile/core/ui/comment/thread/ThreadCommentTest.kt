@@ -4,6 +4,7 @@ import com.novelrealm.client.model.EmojiTallyResponse
 import com.novelrealm.client.model.MentionResponse
 import com.novelrealm.mobile.core.data.discussion.chapterComment
 import com.novelrealm.mobile.core.data.passage.passageComment
+import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -51,6 +52,28 @@ class ThreadCommentTest {
     }
 
     @Test
+    fun deletingTheAuthorKeepsBothKindsOfCommentAndTheirReplies() {
+        val chapter = chapterComment(id = 1, body = "Original").copy(
+            authorDeleted = true,
+            pseudo = "Alice",
+            replies = listOf(chapterComment(id = 2, body = "Reply")),
+        )
+
+        val passage = passageComment(id = 3, body = "Excerpt").copy(authorDeleted = true, pseudo = "Alice")
+
+        val root = chapter.toThreadComment()
+        val note = passage.toThreadComment()
+
+        assertEquals(AvatarIdentity.Deleted, root.author)
+        assertEquals(false, root.deleted)
+        assertEquals("Original", root.body)
+        assertEquals("Reply", root.replies.single().body)
+        assertEquals(AvatarIdentity.Deleted, note.author)
+        assertEquals(false, note.deleted)
+        assertEquals("Excerpt", note.body)
+    }
+
+    @Test
     fun aPassageCommentKeepsItsSpoilerFlag() {
         val comment = passageComment(id = 20, body = "Il meurt").copy(spoiler = true, myReactions = listOf("😢"))
 
@@ -69,10 +92,10 @@ class ThreadCommentTest {
     }
 
     @Test
-    fun aDeletedAccountIsNamedByTheHandleWrittenInTheMessage() {
+    fun aReplyToADeletedAccountDoesNotRepeatTheOldHandle() {
         val reply = reply(mention = MentionResponse(handle = "carole", pseudo = "", userId = THIRD_READER))
 
-        assertEquals("carole", replyTargetOf(reply, root()))
+        assertNull(replyTargetOf(reply, root()))
     }
 
     @Test

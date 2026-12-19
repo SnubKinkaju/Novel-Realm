@@ -83,7 +83,7 @@ internal fun List<ChapterCommentResponse>.votesOf(commentId: Long): CommentVotes
  */
 internal fun List<ChapterCommentResponse>.participants(limit: Int): List<UserSearchResponse> =
     flatMap { thread -> listOf(thread) + thread.replies }
-        .filter { !it.mine && !it.deleted }
+        .filter { !it.mine && !it.deleted && !it.authorDeleted }
         .mapNotNull { comment -> participantOf(comment) }
         .distinctBy { it.id }
         .take(limit)

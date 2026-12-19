@@ -29,6 +29,14 @@ class NotificationShadeTest {
     }
 
     @Test
+    fun checkingOnlyDirectAlertsCanAskTheWorkerToRetry() = runTest {
+        val onlyDirect = NotificationShade(notificationRepository(api), { emptyList() }, dismissed::add) { false }
+
+        assertFalse(onlyDirect.reconcile())
+        assertEquals(listOf(emptySet<Long>()), dismissed)
+    }
+
+    @Test
     fun anUnreachableServerKeepsThePostedNotificationsForRetry() = runTest {
         api.onUnreadIds = { throw IOException("offline") }
 

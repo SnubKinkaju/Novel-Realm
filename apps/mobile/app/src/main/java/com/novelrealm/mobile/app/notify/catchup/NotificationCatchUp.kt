@@ -56,7 +56,7 @@ class NotificationCatchUp(
         do {
             page = notifications.unreadAfter(cursor).dataOrNull()
             page?.forEach { notification ->
-                show(pushMessageOf(notification))
+                if (!notification.actorDeleted) show(pushMessageOf(notification))
                 store.recordSeq(notification.seq)
                 cursor = maxOf(cursor, notification.seq)
             }

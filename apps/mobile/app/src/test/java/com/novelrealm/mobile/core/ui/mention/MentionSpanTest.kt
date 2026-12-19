@@ -39,6 +39,13 @@ class MentionSpanTest {
     }
 
     @Test
+    fun anOldMentionWithoutAProfileStaysPlainText() {
+        val formerReader = mention(JEAN_ID, "Jean").copy(pseudo = "")
+
+        assertEquals(emptyList<MentionSpan>(), findMentionSpans("Salut @Jean", listOf(formerReader)))
+    }
+
+    @Test
     fun findMentionSpansMatchesHandlesLiterallyEvenWithRegexCharacters() {
         val spans = findMentionSpans("salut @a.b*", listOf(mention(JEAN_ID, "a.b*")))
 

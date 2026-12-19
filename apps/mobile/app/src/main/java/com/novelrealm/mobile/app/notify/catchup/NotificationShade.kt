@@ -10,6 +10,7 @@ class NotificationShade(
     private val notifications: NotificationRepository,
     private val posted: () -> List<Long>,
     private val dismiss: (Set<Long>) -> Unit,
+    private val reconcileDirect: suspend () -> Boolean = { true },
 ) {
     suspend fun reconcile(): Boolean {
         val read = mutableSetOf<Long>()
@@ -21,6 +22,6 @@ class NotificationShade(
 
         dismiss(read)
 
-        return true
+        return reconcileDirect()
     }
 }

@@ -13,11 +13,14 @@ import com.novelrealm.mobile.app.notify.display.PushMessage
 import com.novelrealm.mobile.app.notify.display.PushNotifier
 import com.novelrealm.mobile.app.notify.display.createPushChannels
 import com.novelrealm.mobile.app.notify.display.deviceChannels
+import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.notification.NotificationRepository
 import com.novelrealm.mobile.core.data.notification.OpenedPushRepository
 import com.novelrealm.mobile.core.data.notification.PushDeviceRepository
 import com.novelrealm.mobile.core.data.notification.PushStore
 import com.novelrealm.mobile.core.data.session.SessionStore
+import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.isTransient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -30,6 +33,7 @@ data class PushSources(
     val notifications: NotificationRepository,
     val store: PushStore,
     val devices: PushDeviceRepository,
+    val conversations: () -> ConversationRepository,
     val sync: (Map<String, String>) -> Boolean = { false },
 )
 
@@ -52,6 +56,7 @@ class PushComponents(
     private val notifications = sources.notifications
     private val store = sources.store
     private val sync = sources.sync
+    private val conversations = sources.conversations
     private val notifier = PushNotifier(appContext)
     private val scheduler = PushScheduler(appContext)
     private val direct = DirectMessageNotifier(appContext)
@@ -61,7 +66,7 @@ class PushComponents(
 
     val workerFactory: WorkerFactory = PushWorkerFactory(
         NotificationCatchUp(notifications, store, session, ::deliver),
-        NotificationShade(notifications, notifier::postedIds, notifier::dismissRead),
+        NotificationShade(notifications, notifier::postedIds, notifier::dismissRead, ::reconcileDirect),
         openedPushRepository,
     )
 
@@ -91,6 +96,23 @@ class PushComponents(
     }
 
     private fun deliver(message: PushMessage) = notifier.show(message)
+
+    /** A notification that arrived before deletion can still show the sender's old name. */
+    private suspend fun reconcileDirect(): Boolean {
+        val account = session.userId() ?: return true
+        var complete = true
+
+        for (id in direct.postedConversations()) {
+            if (!complete || session.userId() != account) break
+
+            when (val result = conversations().get(id)) {
+                is ApiResult.Success -> if (result.data.member.deleted) direct.dismiss(id)
+                is ApiResult.Error -> complete = !result.isTransient
+            }
+        }
+
+        return complete
+    }
 
     private fun onPushChange() {
         scheduler.reconcileShade()
