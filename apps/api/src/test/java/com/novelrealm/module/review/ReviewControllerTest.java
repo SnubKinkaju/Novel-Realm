@@ -44,7 +44,7 @@ class ReviewControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void listsTheReviewsOfANovelInAPageEnvelope() {
-        when(reviewService.listForNovel(7L, 0, 10))
+        when(reviewService.listForNovel(EMAIL, 7L, 0, 10))
                 .thenReturn(new PageImpl<>(List.of(REVIEW), PageRequest.of(0, 10), 1));
 
         assertThat(mvc.get().uri("/api/novels/7/reviews"))
@@ -60,7 +60,7 @@ class ReviewControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void passesThePageAndTheSizeOfTheQuery() {
-        when(reviewService.listForNovel(7L, 2, 5)).thenReturn(new PageImpl<>(List.of(), PageRequest.of(2, 5), 10));
+        when(reviewService.listForNovel(EMAIL, 7L, 2, 5)).thenReturn(new PageImpl<>(List.of(), PageRequest.of(2, 5), 10));
 
         assertThat(mvc.get().uri("/api/novels/7/reviews").param("page", "2").param("size", "5"))
                 .hasStatusOk()
@@ -70,13 +70,13 @@ class ReviewControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void summarizesTheRatingsOfANovel() {
-        when(reviewService.summarizeWithDistribution(7L))
-                .thenReturn(new ReviewSummaryResponse(4.5, 2, Map.of(5, 1L, 4, 1L)));
+        when(reviewService.summarizeWithDistribution(EMAIL, 7L))
+                .thenReturn(new ReviewSummaryResponse(4.5, 2, Map.of(5, 1L, 4, 1L), true));
 
         assertThat(mvc.get().uri("/api/novels/7/reviews/summary"))
                 .hasStatusOk()
                 .bodyJson().isLenientlyEqualTo("""
-                        {"average": 4.5, "count": 2, "distribution": {"5": 1, "4": 1}}""");
+                        {"average": 4.5, "count": 2, "distribution": {"5": 1, "4": 1}, "reviewTextVisible": true}""");
     }
 
     @Test

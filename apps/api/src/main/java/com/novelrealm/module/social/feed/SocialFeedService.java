@@ -47,7 +47,8 @@ public class SocialFeedService {
 
     /**
      * A post anchored to a chapter passes the spoiler gate of the database, {@code spoiler_open}, unless the viewer asked
-     * to reveal it. A post is marked as a spoiler when its author declared it one or when its quote is one.
+     * to reveal it. A written review also needs a whole edition read, as on the novel page. A rating alone stays
+     * public. OFFSET 0 keeps PostgreSQL from repeating the gate for every column that uses it.
      */
     private static final String VISIBLE_AMONG = """
             FROM %s JOIN users u ON u.id = p.author_id
@@ -57,7 +58,13 @@ public class SocialFeedService {
             LEFT JOIN quote_card qc ON qc.quote_id = p.quote_id
             LEFT JOIN review r ON r.id = p.review_id
             CROSS JOIN LATERAL (SELECT (p.is_spoiler OR coalesce(q.is_spoiler, false)) AS marked) mark
-            CROSS JOIN LATERAL (SELECT (:reveal OR spoiler_open(:viewer, p.author_id, p.chapter_id, mark.marked)) AS open) gate
+            CROSS JOIN LATERAL (
+                SELECT (:reveal OR p.author_id = :viewer OR (
+                    spoiler_open(:viewer, p.author_id, p.chapter_id, mark.marked)
+                    AND ((NOT p.review_gate AND (p.review_id IS NULL OR (r.body IS NULL AND p.body IS NULL)))
+                        OR social_review_open(:viewer, p.novel_id, mark.marked))
+                )) AS open OFFSET 0
+            ) gate
             WHERE social_can_read(:viewer, p.author_id)
               AND (p.hidden_at IS NULL OR p.author_id = :viewer)
               AND NOT EXISTS (SELECT 1 FROM social_report WHERE reporter_id = :viewer AND post_id = p.id AND kind = 'POST')

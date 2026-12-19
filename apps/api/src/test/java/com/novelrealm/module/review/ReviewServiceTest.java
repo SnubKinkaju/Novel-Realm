@@ -22,6 +22,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.merge.WorkMergeLogService;
@@ -93,11 +94,14 @@ class ReviewServiceTest {
     void listsTheNewestReviewsFirstInABoundedPageWithTheirAuthors() {
         PageRequest bounded = PageRequest.of(0, 50, Sort.by(Sort.Direction.DESC, "createdAt"));
         when(novelCatalog.requireCurrentNovel(NOVEL_ID)).thenReturn(novel(NOVEL_ID));
+        when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(AUTHOR.id());
+        when(userDirectory.hiddenFrom(AUTHOR.id())).thenReturn(new HiddenMembersProjection(Set.of(9L)));
         ReviewEntity review = stored(new ReviewEntity(AUTHOR.id(), NOVEL_ID, (short) 3, null));
-        when(reviewRepository.findByNovelId(NOVEL_ID, bounded)).thenReturn(new PageImpl<>(List.of(review), bounded, 1));
+        when(reviewRepository.findByNovelIdAndUserIdNotIn(NOVEL_ID, Set.of(9L), bounded))
+                .thenReturn(new PageImpl<>(List.of(review), bounded, 1));
         when(userDirectory.cardsByIds(Set.of(AUTHOR.id()))).thenReturn(Map.of(AUTHOR.id(), AUTHOR));
 
-        Page<ReviewResponse> page = service.listForNovel(NOVEL_ID, -1, 500);
+        Page<ReviewResponse> page = service.listForNovel(EMAIL, NOVEL_ID, -1, 500);
 
         assertThat(page.getContent()).singleElement().satisfies(response -> {
             assertThat(response.pseudo()).isEqualTo(AUTHOR.pseudo());
@@ -108,14 +112,17 @@ class ReviewServiceTest {
     @Test
     void distributesTheRatingsOfTheWorkAMergeMovedTheNovelIntoOverTheFiveStarsFromTheHighest() {
         when(novelCatalog.requireCurrentNovel(3L)).thenReturn(novel(NOVEL_ID));
+        when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(AUTHOR.id());
+        when(reviewRepository.reviewTextVisible(AUTHOR.id(), NOVEL_ID)).thenReturn(true);
         when(reviewRepository.countByRating(NOVEL_ID)).thenReturn(List.of(bucket(5, 2), bucket(1, 1)));
         when(reviewRepository.summarizeByNovelId(NOVEL_ID)).thenReturn(summary(11.0 / 3, 3));
 
-        ReviewSummaryResponse response = service.summarizeWithDistribution(3L);
+        ReviewSummaryResponse response = service.summarizeWithDistribution(EMAIL, 3L);
 
         assertThat(response.distribution()).containsExactly(
                 Map.entry(5, 2L), Map.entry(4, 0L), Map.entry(3, 0L), Map.entry(2, 0L), Map.entry(1, 1L));
         assertThat(response.count()).isEqualTo(3);
+        assertThat(response.reviewTextVisible()).isTrue();
     }
 
     private static NovelResponse novel(long id) {
