@@ -5,6 +5,7 @@ import com.novelrealm.client.api.DirectMessageApi
 import com.novelrealm.client.api.MemberFollowApi
 import com.novelrealm.client.api.MemberProfileApi
 import com.novelrealm.client.api.MemberSafetyApi
+import com.novelrealm.client.api.MemberSuggestionApi
 import com.novelrealm.client.api.MessageReportApi
 import com.novelrealm.client.api.MessagingCandidateApi
 import com.novelrealm.client.api.ProfileApi
@@ -17,6 +18,7 @@ import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.client.model.MessagingReach
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.MemberRepository
+import com.novelrealm.mobile.core.data.account.RelationshipRepository
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
 import com.novelrealm.mobile.core.data.messages.MessageRepository
@@ -183,9 +185,11 @@ class SendToViewModelTest {
             .addConverterFactory(wireJson.asConverterFactory("application/json".toMediaType()))
             .build()
         val session = SessionStore(TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() })
+        val follows = retrofit.create(MemberFollowApi::class.java)
+        val relationships = RelationshipRepository(follows, retrofit.create(MemberSafetyApi::class.java),
+            retrofit.create(MemberSuggestionApi::class.java))
         val directory = MessageDirectoryRepository(retrofit.create(MessagingCandidateApi::class.java),
-            retrofit.create(MemberFollowApi::class.java), retrofit.create(MemberSafetyApi::class.java),
-            retrofit.create(ProfileApi::class.java), session, MemberRepository(
+            follows, relationships, retrofit.create(ProfileApi::class.java), session, MemberRepository(
                 retrofit.create(MemberProfileApi::class.java), retrofit.create(SocialFeedApi::class.java)))
 
         return SendToViewModel(directory, ConversationRepository(retrofit.create(DirectConversationApi::class.java)),

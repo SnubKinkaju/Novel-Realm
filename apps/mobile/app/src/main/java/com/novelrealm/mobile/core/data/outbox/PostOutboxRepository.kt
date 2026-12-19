@@ -70,7 +70,7 @@ class PostOutboxRepository(
 
         if (held?.phase is OutboxPhase.Sending) return false
 
-        val queued = OutboxPost(draft, OutboxPhase.Queued)
+        val queued = OutboxPost(draft.copy(earlierVersionPublished = false), OutboxPhase.Queued)
 
         held?.let { forgetImages(it.draft, draft) }
         commit(if (held == null) state.value + queued else state.value.replaced(draft.key) { queued })
@@ -91,7 +91,7 @@ class PostOutboxRepository(
         synchronized(lock) {
             follow()
 
-            if (state.value.failed(key) == null) return
+            if (state.value.none { it.key == key && it.canRetry }) return
 
             commit(state.value.replaced(key) { it.copy(phase = OutboxPhase.Queued) })
             pump()
@@ -183,7 +183,13 @@ class PostOutboxRepository(
 
         override fun phase(phase: OutboxPhase) {
             synchronized(lock) {
-                if (holds()) state.value = state.value.replaced(key) { it.copy(phase = phase) }
+                if (!holds()) return
+
+                if (phase.isAcceptedEarlierVersion()) {
+                    commit(state.value.replaced(key) { OutboxPost(it.draft.keepUnsentEdits(), phase) })
+                } else {
+                    state.value = state.value.replaced(key) { it.copy(phase = phase) }
+                }
             }
         }
 
@@ -248,5 +254,8 @@ private fun forgetImages(before: PostDraft, after: PostDraft?) {
 
 private fun List<OutboxPost>.replaced(key: String, change: (OutboxPost) -> OutboxPost): List<OutboxPost> =
     map { if (it.key == key) change(it) else it }
+
+private fun OutboxPhase.isAcceptedEarlierVersion(): Boolean =
+    this is OutboxPhase.Failed && reason is PostFailure.Request && reason.error.reason == "POST_KEY_REUSED"
 
 private const val ARRIVALS_BUFFER = 16

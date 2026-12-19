@@ -4,7 +4,10 @@ import com.novelrealm.client.api.SocialPublicationApi
 import com.novelrealm.client.model.CreateSocialPostRequest
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
+import com.novelrealm.mobile.core.data.composer.DraftCard
+import com.novelrealm.mobile.core.data.composer.DraftImage
 import com.novelrealm.mobile.core.data.composer.PostDraft
+import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.composer.PostDraftStore
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.data.publication.socialPost
@@ -12,12 +15,14 @@ import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.unusedApi
 import com.novelrealm.mobile.core.network.ApiResult
 import java.io.IOException
+import java.net.HttpURLConnection.HTTP_CONFLICT
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -37,6 +42,8 @@ class PostOutboxRepositoryTest {
     private var offline = true
     private var gate: CompletableDeferred<Unit>? = null
     private var expiring = false
+    private var acceptedKey: String? = null
+    private var conflict = "POST_KEY_REUSED"
     private var reading: (() -> Unit)? = null
     private var signingOut: Thread? = null
 
@@ -52,6 +59,12 @@ class PostOutboxRepositoryTest {
             if (expiring) expire()
 
             if (offline) throw IOException("offline")
+
+            if (idempotencyKey == acceptedKey) {
+                val error = """{"code":"$conflict","message":"Already published"}"""
+
+                throw HttpException(Response.error<Unit>(HTTP_CONFLICT, error.toResponseBody()))
+            }
 
             return socialPost(received.size.toLong(), text = createSocialPostRequest.text)
         }
@@ -130,6 +143,70 @@ class PostOutboxRepositoryTest {
         assertEquals(listOf("Premier, corrigé", "Second"), changed)
         assertEquals("A" to "Premier, enfin", received.last())
         assertEquals(listOf(second.key), outbox.posts.value.map { it.key })
+    }
+
+    @Test
+    fun anEditedInterruptedPostAlreadyAcceptedKeepsTheEditsForAnExplicitNewPublicationOnly() {
+        val original = PostDraft(text = "First")
+        slotOf("A").save(original)
+        offline = false
+        acceptedKey = original.key
+        outbox.send(requireNotNull(outbox.held(original.key)).copy(text = "Updated"))
+
+        val restarted = outbox()
+        val edits = restarted.posts.value.single().draft
+        assertNotEquals(original.key, edits.key)
+        assertEquals("Updated", edits.text)
+        restarted.retry(edits.key)
+        assertEquals(listOf("A" to "Updated"), received)
+
+        restarted.send(edits)
+        assertEquals(listOf("A" to "Updated", "A" to "Updated"), received)
+        assertEquals(emptyList<PostDraft>(), slotOf("A").loadQueue("A"))
+    }
+
+    @Test
+    fun aRecoveredQuoteKeepsItsCaptionAndOffersReviewInsteadOfPublishingTheCardTwice() {
+        val card = DraftCard(7, CardPassage("The sea", 2, "Book", null, 3, "The shore"))
+        val draft = PostDraft(text = "Edited caption", card = card)
+        offline = false
+        acceptedKey = draft.key
+        outbox.send(draft)
+
+        val held = outbox.posts.value.single()
+        assertEquals(true, held.reviewQuote)
+        assertEquals(false, held.canRetry)
+        assertEquals(draft.text, held.draft.text)
+        outbox.send(held.draft.copy(card = null))
+
+        assertEquals(emptyList<PostDraft>(), slotOf("A").loadQueue("A"))
+    }
+
+    @Test
+    fun anEditedImagePostKeepsTheFileButDoesNotReuseTheOriginalPostsMedia() {
+        val image = DraftImage(folder.newFile().path, 100, 100, mediaId = 12)
+        val draft = PostDraft(text = "Edited caption", images = listOf(image))
+        offline = false
+        acceptedKey = draft.key
+        outbox.send(draft)
+
+        val edits = slotOf("A").loadQueue("A").single()
+        assertEquals(listOf(image.copy(mediaId = null)), edits.images)
+        assertEquals(true, java.io.File(image.path).exists())
+    }
+
+    @Test
+    fun aDuplicateQuoteDoesNotTurnIntoANewPublication() {
+        val card = DraftCard(7, CardPassage("The sea", 2, "Book", null, 3, "The shore"))
+        val draft = PostDraft(text = "Quote", card = card)
+        offline = false
+        conflict = "QUOTE_ALREADY_POSTED"
+        acceptedKey = draft.key
+        outbox.send(draft)
+
+        assertEquals(draft, outbox.held(draft.key))
+        assertEquals(false, outbox.posts.value.single().canRetry)
+        assertEquals(listOf(draft), slotOf("A").loadQueue("A"))
     }
 
     @Test

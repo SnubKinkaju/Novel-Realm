@@ -38,7 +38,7 @@ class NotificationRepository(
     val localReads = reads.localReads
 
     suspend fun list(unreadOnly: Boolean, page: Int): ApiResult<PageResponseNotificationResponse> =
-        safeApiCall { notificationApi.list(unreadOnly = unreadOnly, page = page) }
+        safeApiCall { notificationApi.list(unreadOnly = unreadOnly, after = null, page = page) }
 
     /**
      * The unread notifications that came, or grew, after [after], the oldest first: one page of what the catch-up

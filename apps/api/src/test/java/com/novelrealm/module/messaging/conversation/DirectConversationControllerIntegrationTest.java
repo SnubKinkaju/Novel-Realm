@@ -45,6 +45,7 @@ import com.novelrealm.module.sync.link.MemberReadingGateTest.MemberRows;
 class DirectConversationControllerIntegrationTest {
 
     private static final String CHATS = "/api/messaging/conversations";
+    private static final String ALERTS = CHATS + "/alerts";
     private static final String UNREAD = "/api/messaging/unread";
     private static final String SETTINGS = "/api/messaging/settings";
     private static final String PRIVACY = "/api/me/social-preferences";
@@ -71,6 +72,125 @@ class DirectConversationControllerIntegrationTest {
     @AfterEach
     void clean() {
         jdbc.sql("DELETE FROM users WHERE id IN (:users)").param("users", users).update();
+    }
+
+    @Test
+    void missedDirectAlertsContainOnlyVisibleMessagesAndRespectPreviewSettings() throws Exception {
+        long chat = active();
+        long first = send(alice, chat, "First");
+        long second = send(alice, chat, "Second");
+
+        assertThat(get(alice, ALERTS).get("items").size()).isZero();
+        var alerts = get(bob, ALERTS);
+        assertThat(alerts.at("/items/0/messages/0/messageId").asLong()).isEqualTo(first);
+        assertThat(alerts.at("/items/0/messages/1/messageId").asLong()).isEqualTo(second);
+        assertThat(get(bob, ALERTS + "?after=" + chat).get("items").size()).isZero();
+
+        patch(bob, SETTINGS, Map.of("pushPreviews", false));
+        var hidden = get(bob, ALERTS);
+        assertThat(hidden.at("/items/0/messages/1/previewKind").asString()).isEqualTo("HIDDEN");
+        assertThat(hidden.toString()).doesNotContain("First", "Second");
+        patch(bob, CHATS + "/" + chat, Map.of("muted", true));
+        assertThat(get(bob, ALERTS).get("items").size()).isZero();
+        send(alice, chat, "Muted");
+        patch(bob, CHATS + "/" + chat, Map.of("muted", false));
+        assertThat(get(bob, ALERTS).get("items").size()).isZero();
+        long fresh = send(alice, chat, "Fresh");
+        patch(bob, CHATS + "/" + chat, Map.of("muted", false));
+        var after = get(bob, ALERTS).at("/items/0/messages");
+        assertThat(after.size()).isOne();
+        assertThat(after.get(0).get("messageId").asLong()).isEqualTo(fresh);
+        assertThat(get(bob, CHATS + "/" + chat).get("unreadCount").asLong()).isEqualTo(4);
+    }
+
+    @Test
+    void directAlertsPageByConversationAndKeepEachLatestFiveMessagesInOrder() throws Exception {
+        var chats = new ArrayList<Long>();
+        long start = Instant.now().getEpochSecond() - 10;
+
+        for (int i = 0; i < 26; i++) {
+            chats.add(unreadConversation(member("Sender" + i), start));
+        }
+
+        var first = get(bob, ALERTS);
+        assertThat(first.get("items").size()).isEqualTo(25);
+        String cursor = first.get("nextCursor").asString();
+        assertThat(cursor).isEqualTo(chats.get(24).toString());
+        var last = get(bob, ALERTS + "?after=" + cursor);
+        assertThat(last.get("items").size()).isOne();
+        assertThat(last.get("nextCursor").isNull()).isTrue();
+
+        for (int index = 0; index < chats.size(); index++) {
+            var item = index < 25 ? first.get("items").get(index) : last.at("/items/0");
+            assertThat(item.get("conversationId").asLong()).isEqualTo(chats.get(index));
+            var messages = item.get("messages");
+            assertThat(messages.size()).isEqualTo(5);
+
+            for (int i = 0; i < 5; i++) {
+                assertThat(messages.get(i).get("preview").asString()).isEqualTo("Message " + (i + 2));
+                assertThat(messages.get(i).get("sentAt").asLong()).isEqualTo((start + i + 2) * 1000);
+            }
+        }
+    }
+
+    @Test
+    void hidingAnUnreadMessageRemovesOnlyItsPreviewForThatReader() throws Exception {
+        long chat = active();
+        long first = send(alice, chat, "Keep");
+        long second = send(alice, chat, "Hide");
+        String url = CHATS + "/" + chat + "/messages/" + second;
+
+        call(alice, "DELETE", url, null, 204);
+        assertThat(get(bob, ALERTS).at("/items/0/messages").size()).isEqualTo(2);
+        call(bob, "DELETE", url, null, 204);
+
+        var remaining = get(bob, ALERTS).at("/items/0/messages");
+        assertThat(remaining.size()).isOne();
+        assertThat(remaining.at("/0/messageId").asLong()).isEqualTo(first);
+        assertThat(push.payload(new DirectPushEvent(bob.id(), chat, second))).isEmpty();
+    }
+
+    @Test
+    void decliningAnUnreadRequestRemovesItsAlertAndSuppressesDelayedPush() throws Exception {
+        long chat = open(alice, bob);
+        long message = send(alice, chat, "Request");
+        assertThat(get(bob, ALERTS).at("/items/0/messages/0/messageId").asLong()).isEqualTo(message);
+
+        call(bob, "DELETE", CHATS + "/" + chat + "/request", null, 204);
+
+        assertThat(get(bob, ALERTS).get("items").size()).isZero();
+        assertThat(push.payload(new DirectPushEvent(bob.id(), chat, message))).isEmpty();
+    }
+
+    @Test
+    void aRebuiltDirectAlertDropsOldTextAfterChangesOrABlock() throws Exception {
+        long chat = active();
+        long first = send(alice, chat, "Original");
+        long second = send(alice, chat, "Removed");
+        String url = CHATS + "/" + chat + "/messages/";
+
+        patch(alice, url + first, Map.of("text", "Changed"));
+        call(alice, "DELETE", url + second + "/everyone", null, 204);
+        assertThat(get(bob, ALERTS).toString()).contains("Changed").doesNotContain("Original", "Removed");
+
+        call(bob, "PUT", BLOCKS + alice.id(), null, 204);
+        assertThat(get(bob, ALERTS).get("items").size()).isZero();
+    }
+
+    @Test
+    void anotherDeviceReadingThroughAMessageClearsOnlyThatPartOfTheAlert() throws Exception {
+        long chat = active();
+        long first = send(alice, chat, "Read");
+        long second = send(alice, chat, "Unread");
+        patch(bob, SETTINGS, Map.of("readReceipts", false));
+
+        put(bob, CHATS + "/" + chat + "/read", Map.of("messageId", first));
+
+        var remaining = get(bob, ALERTS).at("/items/0/messages");
+        assertThat(remaining.size()).isOne();
+        assertThat(remaining.at("/0/messageId").asLong()).isEqualTo(second);
+        put(bob, CHATS + "/" + chat + "/read", Map.of("messageId", second));
+        assertThat(get(bob, ALERTS).get("items").size()).isZero();
     }
 
     @Test
@@ -177,6 +297,7 @@ class DirectConversationControllerIntegrationTest {
 
         for (Member blocker : List.of(alice, bob)) {
             Member blocked = blocker.equals(alice) ? bob : alice;
+            assertThat(get(bob, ALERTS).at("/items/0/messages/0/messageId").asLong()).isEqualTo(message);
             put(blocker, BLOCKS + blocked.id(), null);
 
             for (var reader : List.of(alice, bob)) {
@@ -185,6 +306,7 @@ class DirectConversationControllerIntegrationTest {
                 call(reader, "POST", thread + "/messages", text("No"), 404);
                 assertThat(get(reader, CHATS + "?filter=requests").get("items").size()).isZero();
                 assertThat(get(reader, CHATS).get("items").size()).isZero();
+                assertThat(get(reader, ALERTS).get("items").size()).isZero();
                 assertThat(get(reader, UNREAD).get("unreadCount").asLong()).isZero();
             }
 
@@ -502,6 +624,22 @@ class DirectConversationControllerIntegrationTest {
 
     private static Map<String, Object> share(String kind, long object) {
         return Map.of("kind", kind, "objectId", object, "clientId", UUID.randomUUID());
+    }
+
+    private long unreadConversation(Member sender, long start) {
+        long chat = jdbc.sql("""
+                INSERT INTO dm_conversation(direct_low, direct_high, first_sender, started_at)
+                VALUES (?, ?, ?, to_timestamp(?)) RETURNING id
+                """).params(bob.id(), sender.id(), sender.id(), start).query(Long.class).single();
+        jdbc.sql("INSERT INTO dm_member(conversation_id, user_id) VALUES (?, ?), (?, ?)")
+                .params(chat, sender.id(), chat, bob.id()).update();
+        jdbc.sql("""
+                INSERT INTO dm_message(conversation_id, sender_id, client_id, fingerprint, kind, body, created_at)
+                SELECT ?, ?, gen_random_uuid(), repeat('a', 64), 'TEXT', 'Message ' || n, to_timestamp(? + n)
+                FROM generate_series(1, 6) n ORDER BY n
+                """).params(chat, sender.id(), start).update();
+
+        return chat;
     }
 
     private long active() throws Exception {

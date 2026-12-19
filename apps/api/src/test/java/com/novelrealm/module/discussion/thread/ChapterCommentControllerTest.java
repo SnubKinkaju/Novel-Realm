@@ -72,7 +72,7 @@ class ChapterCommentControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void anInvalidMessageIsABadRequest() {
-        when(commentService.create(any(), any(), any())).thenThrow(
+        when(commentService.create(any(), any(), any(), any())).thenThrow(
                 new ApiException(DiscussionErrorKind.INVALID_EMOJI));
 
         assertThat(mvc.post().uri("/api/chapters/4/comments").with(csrf())
@@ -87,7 +87,7 @@ class ChapterCommentControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void tooManyMentionsIsABadRequest() {
-        when(commentService.create(any(), any(), any())).thenThrow(
+        when(commentService.create(any(), any(), any(), any())).thenThrow(
                 new ApiException(DiscussionErrorKind.TOO_MANY_MENTIONS, Map.of("max", 5)));
 
         assertThat(mvc.post().uri("/api/chapters/4/comments").with(csrf())
@@ -102,7 +102,7 @@ class ChapterCommentControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void aBurstOfMessagesIsTooManyRequests() {
-        when(commentService.create(any(), any(), any())).thenThrow(
+        when(commentService.create(any(), any(), any(), any())).thenThrow(
                 new ApiException(DiscussionErrorKind.COMMENT_RATE_LIMITED, Map.of("seconds", 1)));
 
         assertThat(mvc.post().uri("/api/chapters/4/comments").with(csrf())
@@ -168,7 +168,7 @@ class ChapterCommentControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void postsAMessageUnderTheChapter() {
-        when(commentService.create(EMAIL, 4L, new CreateChapterCommentRequest("Hello", null, null, null, null, null, null, null)))
+        when(commentService.create(EMAIL, 4L, null, new CreateChapterCommentRequest("Hello", null, null, null, null, null, null, null)))
                 .thenReturn(COMMENT);
 
         assertThat(mvc.post().uri("/api/chapters/4/comments").with(csrf())
@@ -181,7 +181,7 @@ class ChapterCommentControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void slowsDownAnAuthorWhoPostsTooFast() {
-        when(commentService.create(any(), any(), any())).thenThrow(new ApiException(DiscussionErrorKind.COMMENT_RATE_LIMITED, Map.of("seconds", 15)));
+        when(commentService.create(any(), any(), any(), any())).thenThrow(new ApiException(DiscussionErrorKind.COMMENT_RATE_LIMITED, Map.of("seconds", 15)));
 
         assertThat(mvc.post().uri("/api/chapters/4/comments").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)

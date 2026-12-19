@@ -20,6 +20,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.novelrealm.mobile.core.database.profile.DatabaseHandler
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 class ChapterRepository(private val handler: DatabaseHandler) {
@@ -36,6 +37,12 @@ class ChapterRepository(private val handler: DatabaseHandler) {
     fun subscribeChaptersByNovelId(novelId: Long): Flow<List<Chapter>> =
         handler.subscribeToList { chapterQueries.getChaptersByNovelId(novelId) }
             .map { rows -> rows.map { it.toChapter() } }
+
+    /** A complete edition on this phone, independent of filters or the next sync of the reader's progress. */
+    fun finishedEdition(serverNovelId: Long): Flow<Boolean> =
+        handler.subscribeToOneOrNull { novel_linkQueries.finishedEdition(serverNovelId) }
+            .map { it != null }
+            .distinctUntilChanged()
 
     suspend fun getChaptersByNovelIds(novelIds: List<Long>): Map<Long, List<Chapter>> = handler.await {
         chapterQueries.getChaptersByNovelIds(novelIds).awaitAsList().map { it.toChapter() }.groupBy { it.novelId }

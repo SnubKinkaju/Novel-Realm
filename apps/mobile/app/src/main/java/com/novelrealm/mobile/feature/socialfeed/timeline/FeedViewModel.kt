@@ -38,10 +38,12 @@ class FeedViewModel(
     private val moderation = FeedModeration(viewModelScope, services, state) { change -> state.update(change) }
     private val hearts = mutableSetOf<Long>()
     private val removalsDuringPage = mutableListOf<PostChange.Removal>()
+    private val blockedDuringPage = mutableSetOf<Long>()
 
     init {
         viewModelScope.launch { services.outbox.posts.collect { posts -> state.update { it.copy(outbox = posts) } } }
         viewModelScope.launch { services.outbox.sent.collect { post -> state.update { it.withSent(post) } } }
+        viewModelScope.launch { services.relationships.blockedMembers.collect(::forgetAuthor) }
         viewModelScope.launch {
             services.publications.changes.collect { change -> applyChange(change) }
         }
@@ -51,6 +53,18 @@ class FeedViewModel(
         val rows: List<SocialPostResponse> = emptyList())
 
     private var failed: Request? = null
+
+    /** A block can come from another screen. Discard old posts so unblocking only shows what is still public. */
+    private fun forgetAuthor(id: Long) {
+        if (state.value.busy) blockedDuringPage += id
+
+        failed = failed?.let { it.copy(rows = it.rows.filterNot { post -> post.author.id == id }) }
+        state.update { current ->
+            current.copy(posts = current.posts.filterNot { it.author.id == id },
+                pending = current.pending.filterNot { it.author.id == id },
+                revealed = current.revealed.filterValues { it.author.id != id })
+        }
+    }
 
     /** A refresh can have rows in a pending response, or saved for a retry, outside the visible tab. */
     private fun applyChange(change: PostChange) {
@@ -193,7 +207,7 @@ class FeedViewModel(
                 }
 
                 failed = null
-                applyPage(request.older, rows, page.nextCursor)
+                state.update { it.withPage(request.older, rows, page.nextCursor) }
             }
         }
 
@@ -201,16 +215,12 @@ class FeedViewModel(
     }
 
     private fun reconcile(rows: List<SocialPostResponse>): List<SocialPostResponse> {
-        val updated = removalsDuringPage.fold(rows) { posts, change -> posts.afterRemoval(change) }
+        val visible = if (blockedDuringPage.isEmpty()) rows else rows.filterNot { it.author.id in blockedDuringPage }
+        val updated = removalsDuringPage.fold(visible) { posts, change -> posts.afterRemoval(change) }
+        blockedDuringPage.clear()
         removalsDuringPage.clear()
 
         return updated
-    }
-
-    private fun applyPage(older: Boolean, rows: List<SocialPostResponse>, cursor: String?) = state.update {
-        val page = if (older) it.copy(posts = (it.posts + rows).distinctBy { row -> row.id }, cursor = cursor)
-            else it.refreshed(rows, cursor)
-        page.copy(loaded = true, busy = false, pulling = false, error = null, older = OlderPage.Idle)
     }
 
     companion object {
@@ -228,6 +238,13 @@ class FeedViewModel(
 }
 
 private fun scopeNamed(name: String): FeedScope? = FeedScope.entries.firstOrNull { it.name == name }
+
+private fun FeedUiState.withPage(older: Boolean, rows: List<SocialPostResponse>, cursor: String?): FeedUiState {
+    val page = if (older) copy(posts = (posts + rows).distinctBy { it.id }, cursor = cursor)
+        else refreshed(rows, cursor)
+
+    return page.copy(loaded = true, busy = false, pulling = false, error = null, older = OlderPage.Idle)
+}
 
 /** A post the member sent shows on top, where it was waiting, once the server has it. */
 private fun FeedUiState.withSent(post: SocialPostResponse): FeedUiState =

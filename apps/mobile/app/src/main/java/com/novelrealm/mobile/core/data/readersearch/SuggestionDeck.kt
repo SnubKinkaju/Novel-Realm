@@ -36,6 +36,7 @@ data class SuggestionSource(val limit: Int, val profileId: Long? = null)
 class SuggestionDeck(private val source: SuggestionSource, private val relationships: RelationshipRepository,
     private val scope: CoroutineScope) {
     private val state = MutableStateFlow(SuggestedReaders())
+    private val droppedDuringLoad = mutableSetOf<Long>()
     val uiState: StateFlow<SuggestedReaders> = state.asStateFlow()
 
     init {
@@ -103,14 +104,19 @@ class SuggestionDeck(private val source: SuggestionSource, private val relations
 
         state.update {
             when (result) {
-                is ApiResult.Success -> it.copy(rows = result.data.take(source.limit), loaded = true)
+                is ApiResult.Success -> it.copy(rows = result.data
+                    .filterNot { row -> row.member.id in droppedDuringLoad }.take(source.limit), loaded = true)
                 is ApiResult.Error -> it.copy(loaded = true, failed = true)
             }
         }
+
+        droppedDuringLoad.clear()
     }
 
-    private fun forget(id: Long) = state.update { current ->
-        current.copy(rows = current.rows.filterNot { it.member.id == id })
+    private fun forget(id: Long) {
+        if (!state.value.loaded) droppedDuringLoad += id
+
+        state.update { current -> current.copy(rows = current.rows.filterNot { it.member.id == id }) }
     }
 
     private fun relate(id: Long, relation: MemberRelationStatus) = state.update { current ->

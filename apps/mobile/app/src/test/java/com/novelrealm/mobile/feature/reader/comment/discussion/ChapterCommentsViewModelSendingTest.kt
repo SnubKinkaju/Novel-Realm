@@ -6,6 +6,7 @@ import app.cash.turbine.test
 import com.novelrealm.client.model.ChapterCommentResponse
 import com.novelrealm.client.model.CommentCountResponse
 import com.novelrealm.client.model.CreateChapterCommentRequest
+import com.novelrealm.mobile.core.data.anchor.refusal
 import com.novelrealm.mobile.core.data.account.FakeMentionApis
 import com.novelrealm.mobile.core.data.account.MentionQuery
 import com.novelrealm.mobile.core.data.account.userRepository
@@ -26,6 +27,7 @@ import com.novelrealm.mobile.core.data.notification.notificationRepository
 import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
+import java.net.HttpURLConnection.HTTP_GONE
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -33,6 +35,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -111,6 +114,65 @@ class ChapterCommentsViewModelSendingTest {
         assertEquals(6, state.caret)
         assertEquals(attachment, state.attachedGif)
         assertEquals(OFFLINE_MESSAGE, state.sendError)
+    }
+
+    @Test
+    fun aRetryKeepsItsKeyButAnotherMessageWithTheSameWordsGetsANewOne() = runTest {
+        val model = viewModel()
+        model.onAction(ChapterCommentsAction.StartNewThread)
+        model.onAction(ChapterCommentsAction.ChangeDraft("Hello"))
+        failure = IOException()
+        model.onAction(ChapterCommentsAction.Send)
+        failure = null
+        model.onAction(ChapterCommentsAction.Send)
+        model.onAction(ChapterCommentsAction.StartNewThread)
+        model.onAction(ChapterCommentsAction.ChangeDraft("Hello"))
+        model.onAction(ChapterCommentsAction.Send)
+
+        val keys = commentApi.submissionKeys
+        assertEquals(3, keys.size)
+        assertEquals(requireNotNull(keys[0]), keys[1])
+        assertNotEquals(keys[1], keys[2])
+    }
+
+    @Test
+    fun aReplyKeepsItsKeyWhileAnotherDraftIsSent() = runTest {
+        pages = listOf(listOf(AnsweredRoot))
+
+        val model = viewModel()
+        model.onAction(ReplyToCarole)
+        model.onAction(ChapterCommentsAction.ChangeDraft("Hello"))
+        failure = IOException()
+        model.onAction(ChapterCommentsAction.Send)
+        failure = null
+        model.onAction(ChapterCommentsAction.StartNewThread)
+        model.onAction(ChapterCommentsAction.ChangeDraft("Another"))
+        model.onAction(ChapterCommentsAction.Send)
+        model.onAction(ReplyToCarole)
+        model.onAction(ChapterCommentsAction.Send)
+
+        val keys = commentApi.submissionKeys
+        assertEquals(3, keys.size)
+        assertNotEquals(keys[0], keys[1])
+        assertEquals(requireNotNull(keys[0]), keys[2])
+    }
+
+    @Test
+    fun aDeletedMessageRequiresANewTapAndDoesNotReuseItsSpentKey() = runTest {
+        val model = viewModel()
+        model.onAction(ChapterCommentsAction.StartNewThread)
+        model.onAction(ChapterCommentsAction.ChangeDraft("Hello"))
+        failure = refusal(HTTP_GONE, "RESOURCE_GONE")
+        model.onAction(ChapterCommentsAction.Send)
+        assertEquals("Hello", model.uiState.value.draft)
+        assertEquals(1, commentApi.submissionKeys.size)
+
+        failure = null
+        model.onAction(ChapterCommentsAction.Send)
+
+        val keys = commentApi.submissionKeys
+        assertNotEquals(keys.first(), keys.last())
+        assertEquals("", model.uiState.value.draft)
     }
 
     @Test

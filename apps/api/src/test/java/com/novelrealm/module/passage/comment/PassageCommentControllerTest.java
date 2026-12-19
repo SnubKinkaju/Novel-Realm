@@ -84,7 +84,7 @@ class PassageCommentControllerTest {
     void postsACommentOnABlockWithoutSpoilerWhenTheFieldIsLeftOut() {
         CreatePassageCommentRequest unhashed = new CreatePassageCommentRequest(
                 2, "Wow", null, null, null, null, null, null, null, null, null, null, null, null);
-        when(commentService.comment(EMAIL, 4L, unhashed)).thenReturn(COMMENT);
+        when(commentService.comment(EMAIL, 4L, null, unhashed)).thenReturn(COMMENT);
 
         assertThat(mvc.post().uri("/api/chapters/4/passages/comments")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -119,7 +119,7 @@ class PassageCommentControllerTest {
                 .bodyJson().extractingPath("$.violations[0].code").isEqualTo("EXCERPT_TOO_LONG");
         assertThat(refused).bodyJson().extractingPath("$.violations[0].args.max").isEqualTo("150");
 
-        verify(commentService, never()).comment(any(), any(), any());
+        verify(commentService, never()).comment(any(), any(), any(), any());
     }
 
     @Test
@@ -130,7 +130,7 @@ class PassageCommentControllerTest {
                         .content("{\"body\":\"Wow\"}"))
                 .hasStatus(HttpStatus.BAD_REQUEST);
 
-        verify(commentService, never()).comment(any(), any(), any());
+        verify(commentService, never()).comment(any(), any(), any(), any());
     }
 
     @Test

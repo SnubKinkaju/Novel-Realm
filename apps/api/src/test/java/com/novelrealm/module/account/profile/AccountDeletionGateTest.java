@@ -96,6 +96,7 @@ class AccountDeletionGateTest {
                 "social_preference.user_id", "social_showcase.user_id", "social_follow.follower_id",
                 "social_follow.followed_id", "social_restriction.owner_id", "social_restriction.member_id",
                 "social_post.author_id", "social_media.owner_id", "social_hidden_post.owner_id",
+                "creation_receipt.author_id",
                 "social_post_receipt.author_id", "social_reaction.user_id", "social_reply.author_id",
                 "social_report.reporter_id", "social_report.member_id", "social_notice.user_id",
                 "social_notice.actor_id", "social_suggestion_dismissal.user_id", "social_suggestion_dismissal.member_id",

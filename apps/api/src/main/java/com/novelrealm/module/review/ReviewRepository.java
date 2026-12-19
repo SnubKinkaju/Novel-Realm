@@ -1,5 +1,6 @@
 package com.novelrealm.module.review;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -13,7 +14,10 @@ interface ReviewRepository extends JpaRepository<ReviewEntity, Long> {
 
     Optional<ReviewEntity> findByUserIdAndNovelId(Long userId, Long novelId);
 
-    Page<ReviewEntity> findByNovelId(Long novelId, Pageable pageable);
+    Page<ReviewEntity> findByNovelIdAndUserIdNotIn(Long novelId, Collection<Long> hidden, Pageable pageable);
+
+    @Query(value = "SELECT social_review_open(:viewer, :work, false)", nativeQuery = true)
+    boolean reviewTextVisible(@Param("viewer") long viewer, @Param("work") long work);
 
     @Query("""
             select coalesce(avg(r.rating), 0) as average, count(r) as count

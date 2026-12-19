@@ -41,6 +41,28 @@ class PushStore internal constructor(private val storage: SharedPreferences) {
         mutableHighestSeq.value = seq
     }
 
+    /** A late push may predate the first snapshot. Only its own conversation can start earlier, until shown. */
+    @Synchronized
+    fun startDirect(account: Long, after: Long, conversation: Long? = null) {
+        val baseline = "dm-start:$account"
+        val key = if (conversation == null) baseline else "dm:$account:$conversation"
+
+        if (!storage.contains(key)) storage.edit { putLong(key, minOf(after, storage.getLong(baseline, after))) }
+    }
+
+    /** A dismissed conversation stays quiet. Neither text nor the name of the sender is kept here. */
+    fun lastDirect(account: Long, conversation: Long): Long =
+        storage.getLong("dm:$account:$conversation", storage.getLong("dm-start:$account", 0))
+
+    @Synchronized
+    fun recordDirect(account: Long, conversation: Long, message: Long) {
+        val key = "dm:$account:$conversation"
+
+        if (message > storage.getLong(key, 0L)) {
+            storage.edit { putLong(key, maxOf(message, lastDirect(account, conversation))) }
+        }
+    }
+
     fun registeredToken(): String? = storage.getString(KEY_TOKEN, null)
 
     /** Whether the server was last told this very [token] with these very [channels]. */

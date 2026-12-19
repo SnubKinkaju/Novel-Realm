@@ -89,6 +89,7 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
     }.stateIn(viewModelScope, SharingStarted.Eagerly, state.value)
 
     private var read: Job? = null
+    private var summaryRead: Job? = null
 
     init {
         load(first = true, debounce = false)
@@ -97,6 +98,21 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
         viewModelScope.launch {
             relationships.relationChanges.collect { state.update { s -> s.withRelation(it.memberId, it.relation) } }
         }
+
+        viewModelScope.launch { relationships.unavailableProfiles.collect(::forget) }
+    }
+
+    private fun forget(id: Long) {
+        if (id == memberId && !owner) {
+            read?.cancel()
+            state.update { it.withRows(emptyList()).copy(privateList = true) }
+
+            return
+        }
+
+        state.update { it.copy(page = it.page.without(id) { member -> member.id }, summary = null) }
+
+        if (owner && tab != MemberListTab.Following) summary()
     }
 
     fun onAction(action: MemberListAction) {
@@ -157,8 +173,8 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
             val result = relationships.readers(tab, memberId, query, cursor)
             state.update { current ->
                 when (result) {
-                    is ApiResult.Success -> current.copy(refreshing = false, page = current.page.arrived(
-                        result.data.items, result.data.nextCursor, first) { it.id })
+                    is ApiResult.Success -> current.copy(refreshing = false, privateList = false,
+                        page = current.page.arrived(result.data.items, result.data.nextCursor, first) { it.id })
                     is ApiResult.Error -> current.copy(refreshing = false, page = current.page.failed(result, first),
                         privateList = result.code == HTTP_FORBIDDEN || result.code == HTTP_NOT_FOUND)
                 }
@@ -167,7 +183,8 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
     }
 
     private fun summary() {
-        viewModelScope.launch {
+        summaryRead?.cancel()
+        summaryRead = viewModelScope.launch {
             val result = relationships.requestSummary()
 
             if (result is ApiResult.Success) state.update { it.copy(summary = result.data) }

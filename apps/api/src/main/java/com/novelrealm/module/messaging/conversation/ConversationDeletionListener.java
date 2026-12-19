@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.AccountDeletedEvent;
+import com.novelrealm.module.messaging.delivery.DirectAlertEvent;
 import com.novelrealm.module.messaging.stream.MessagingEvent;
 import com.novelrealm.module.messaging.stream.MessagingEvent.EventKind;
 
@@ -29,7 +30,7 @@ class ConversationDeletionListener {
 
         // Without settings receipts default to enabled. Clear the private read positions before dropping the settings.
         jdbc.sql("""
-                UPDATE dm_member SET read_id = 0, seen_id = 0, muted = false, archived = false, pinned = false
+                UPDATE dm_member SET read_id = 0, seen_id = 0, alert_after_id = 0, muted = false, archived = false, pinned = false
                 WHERE user_id = ?
                 """).param(member).update();
         jdbc.sql("DELETE FROM dm_settings WHERE user_id = ?").param(member).update();
@@ -44,6 +45,9 @@ class ConversationDeletionListener {
                     AND u.deleted_at IS NULL AND NOT social_blocked(p.user_id, m.user_id)
                 """).param(member).query((row, index) ->
                     new MessagingEvent(row.getLong(1), row.getLong(2), null, EventKind.CONVERSATION, null)).list();
-        refreshes.forEach(events::publishEvent);
+        refreshes.forEach(refresh -> {
+            events.publishEvent(refresh);
+            events.publishEvent(new DirectAlertEvent(refresh.recipient()));
+        });
     }
 }

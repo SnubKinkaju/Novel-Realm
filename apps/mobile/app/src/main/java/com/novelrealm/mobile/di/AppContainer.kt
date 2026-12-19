@@ -219,9 +219,8 @@ class AppContainer(context: Context) {
 
     val messageDirectoryRepository by lazy {
         MessageDirectoryRepository(retrofit.create(MessagingCandidateApi::class.java),
-            retrofit.create(MemberFollowApi::class.java),
-            retrofit.create(MemberSafetyApi::class.java),
-            profileApi, sessionStore, memberRepository)
+            retrofit.create(MemberFollowApi::class.java), relationshipRepository, profileApi, sessionStore,
+            memberRepository)
     }
 
     val messagingSettingsRepository by lazy {

@@ -36,18 +36,27 @@ data class PeoplePage<T>(
     val error: ApiResult.Error? = null,
     val pageError: Boolean = false,
     val appending: Boolean = false,
+    private val droppedDuringLoad: Set<Long> = emptySet(),
 ) {
     /** The first page is on its way and nothing is shown yet: skeletons stand in for the rows. */
     val firstLoad: Boolean get() = rows.isEmpty() && error == null && (loading || !loaded)
 
     fun started(first: Boolean): PeoplePage<T> =
-        copy(loading = true, appending = !first && rows.isNotEmpty(), error = null, pageError = false)
+        copy(loading = true, appending = !first && rows.isNotEmpty(), error = null, pageError = false,
+            droppedDuringLoad = emptySet())
+
+    /** A page already in flight must not put a blocked member back. Later requests use the server's current policy. */
+    fun without(memberId: Long, id: (T) -> Long): PeoplePage<T> =
+        copy(rows = rows.filterNot { id(it) == memberId },
+            droppedDuringLoad = if (loading) droppedDuringLoad + memberId else emptySet())
 
     fun arrived(items: List<T>, next: String?, first: Boolean, id: (T) -> Long): PeoplePage<T> {
         val all = if (first) items else rows + items
 
-        return copy(rows = all.distinctBy(id), cursor = next, loading = false, appending = false, loaded = true,
-            error = null)
+        val visible = if (droppedDuringLoad.isEmpty()) all else all.filterNot { id(it) in droppedDuringLoad }
+
+        return copy(rows = visible.distinctBy(id), cursor = next, loading = false, appending = false, loaded = true,
+            error = null, droppedDuringLoad = emptySet())
     }
 
     fun failed(failure: ApiResult.Error, first: Boolean): PeoplePage<T> =

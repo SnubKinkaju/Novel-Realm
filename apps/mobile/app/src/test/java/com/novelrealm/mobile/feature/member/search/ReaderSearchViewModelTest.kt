@@ -1,14 +1,17 @@
 package com.novelrealm.mobile.feature.member.search
 
 import androidx.lifecycle.SavedStateHandle
+import com.novelrealm.client.model.CursorPageResponseMemberSummaryResponse
 import com.novelrealm.client.model.MemberRelationStatus
 import com.novelrealm.client.model.MemberSuggestionResponse
 import com.novelrealm.mobile.core.data.account.MEMBER_ID
 import com.novelrealm.mobile.core.data.account.MemberApiFixture
+import com.novelrealm.mobile.core.data.account.MemberCommand
 import com.novelrealm.mobile.core.data.readersearch.RecentReaderStore
 import com.novelrealm.mobile.core.ui.person.PersonIdentity
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -106,6 +109,28 @@ class ReaderSearchViewModelTest {
 
         assertTrue(model.uiState.value.suggestions.rows.isEmpty())
         assertTrue(model.uiState.value.results.rows.isEmpty())
+        assertTrue(model.uiState.value.recents.isEmpty())
+        assertTrue(recents.read().isEmpty())
+    }
+
+    @Test
+    fun aBlockDuringSearchClearsTheShortcutAndKeepsTheLateResultOut() = runTest {
+        val answer = CompletableDeferred<CursorPageResponseMemberSummaryResponse>()
+        api.searchPage = { _, _ -> answer.await() }
+        api.suggested = listOf(suggestion(MEMBER_ID), suggestion(3))
+
+        val model = viewModel()
+        model.onAction(ReaderSearchAction.Opened(PersonIdentity(MEMBER_ID, "Noé", null)))
+        model.onAction(ReaderSearchAction.Query("Noé"))
+        advanceUntilIdle()
+
+        api.relationships.change(MEMBER_ID, MemberCommand.Block)
+        advanceUntilIdle()
+        answer.complete(CursorPageResponseMemberSummaryResponse(listOf(api.reader), null))
+        advanceUntilIdle()
+
+        assertTrue(model.uiState.value.results.rows.isEmpty())
+        assertEquals(listOf(3L), model.uiState.value.suggestions.rows.map { it.member.id })
         assertTrue(model.uiState.value.recents.isEmpty())
         assertTrue(recents.read().isEmpty())
     }

@@ -31,6 +31,17 @@ SELECT *
 FROM novel_link
 WHERE server_novel_id = :serverNovelId;
 
+-- A complete local edition can open reviews before the last read flag reaches the server.
+finishedEdition:
+SELECT n.id
+FROM novel_link l
+JOIN novel n ON n.id = l.novel_id
+JOIN chapter c ON c.novel_id = n.id AND c.state_removed_at IS NULL
+WHERE l.server_novel_id = :serverNovelId AND n.state_chapter_list_complete_at IS NOT NULL
+GROUP BY n.id
+HAVING min(c.user_read) = 1
+LIMIT 1;
+
 upsertIds:
 INSERT INTO novel_link(novel_id, server_novel_id, server_edition_id)
 VALUES (:novelId, :serverNovelId, :serverEditionId)

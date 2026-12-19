@@ -138,7 +138,7 @@ class NotificationServiceTest {
     void anEmptyBellAsksForNoName() {
         bellOf();
 
-        assertThat(service.list(EMAIL, true, 0L, 0, 20).getContent()).isEmpty();
+        assertThat(service.list(EMAIL, true, null, 0, 20).getContent()).isEmpty();
         verify(userDirectory).requireIdByEmail(EMAIL);
         verifyNoInteractions(novelCatalog);
     }

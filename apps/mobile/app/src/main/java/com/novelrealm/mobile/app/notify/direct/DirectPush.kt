@@ -17,13 +17,13 @@ internal data class DirectPush(val conversationId: Long, val messageId: Long, va
             return if (conversation != null && message != null && sender != null) {
                 DirectPush(conversation, message, recipient, sender,
                     data["senderName"]?.takeIf(String::isNotBlank),
-                    preview(data["previewKind"], data["preview"]))
+                    directPreview(data["previewKind"], data["preview"]))
             } else null
         }
     }
 }
 
-private fun preview(kind: String?, text: String?): UiText? = when (kind) {
+internal fun directPreview(kind: String?, text: String?): UiText? = when (kind) {
     "TEXT" -> text?.takeIf(String::isNotBlank)?.let(UiText::Raw)
     "GIF" -> UiText.Resource(R.string.notification_direct_gif)
     "NOVEL" -> UiText.Resource(R.string.notification_direct_novel)

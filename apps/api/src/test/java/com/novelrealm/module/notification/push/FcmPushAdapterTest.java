@@ -56,6 +56,15 @@ class FcmPushAdapterTest {
     }
 
     @Test
+    void directMessagesNeverReplaceOneAnotherOrASilentRefresh() {
+        answerWith(200, "{}");
+
+        adapter().send(new PushRequest("device-token", Map.of("payloadType", "DIRECT_MESSAGE"), true, null));
+
+        assertThat(body.get()).contains("\"priority\":\"HIGH\"").doesNotContain("collapse_key");
+    }
+
+    @Test
     void aMessageThatMayWaitIsOfNormalPriority() {
         answerWith(200, "{}");
 

@@ -35,10 +35,17 @@ class FakeChapterCommentApi : ChapterCommentApi {
 
     override suspend fun countsByNovel(novelId: Long): Map<String, Long> = onCountsByNovel(novelId)
 
+    val submissionKeys = mutableListOf<String?>()
+
     override suspend fun create(
         chapterId: Long,
         createChapterCommentRequest: CreateChapterCommentRequest,
-    ): ChapterCommentResponse = onCreate(createChapterCommentRequest)
+        idempotencyKey: String?,
+    ): ChapterCommentResponse {
+        submissionKeys += idempotencyKey
+
+        return onCreate(createChapterCommentRequest)
+    }
 
     override suspend fun update(
         commentId: Long,

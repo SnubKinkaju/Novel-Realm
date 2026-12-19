@@ -12,7 +12,7 @@ import com.novelrealm.client.model.UnreadCountResponse
 private const val MAX_INBOX_PAGE_SIZE = 50
 
 /** What a list call asks, the seq it reads after and the size of its page included. */
-data class NotificationQuery(val unreadOnly: Boolean, val after: Long, val page: Int, val size: Int)
+data class NotificationQuery(val unreadOnly: Boolean, val after: Long?, val page: Int, val size: Int)
 
 /**
  * A [NotificationApi] that answers each call through its `on...` handler, which a test replaces to answer, record,
@@ -54,7 +54,7 @@ class FakeNotificationApi : NotificationApi, SocialInboxApi {
     ): PageResponseNotificationResponse {
         val query = NotificationQuery(
             unreadOnly = checkNotNull(unreadOnly),
-            after = checkNotNull(after),
+            after = after,
             page = checkNotNull(page),
             size = checkNotNull(size),
         )

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -89,9 +90,12 @@ class FcmPushAdapter implements PushPort {
     }
 
     private static Map<String, Object> messageOf(PushRequest request) {
-        Map<String, Object> android = Map.of(
-                "priority", request.urgent() ? "HIGH" : "NORMAL",
-                "collapse_key", request.collapseKey());
+        Map<String, Object> android = new HashMap<>();
+        android.put("priority", request.urgent() ? "HIGH" : "NORMAL");
+
+        if (request.collapseKey() != null) {
+            android.put("collapse_key", request.collapseKey());
+        }
 
         return Map.of("token", request.token(), "data", request.data(), "android", android);
     }

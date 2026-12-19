@@ -9,6 +9,7 @@ import com.novelrealm.client.model.CursorPageResponseMemberSummaryResponse
 import com.novelrealm.client.model.FollowRequestSummaryResponse
 import com.novelrealm.client.model.MemberRelationStatus
 import com.novelrealm.client.model.MemberSummaryResponse
+import com.novelrealm.mobile.core.data.account.MemberCommand
 import com.novelrealm.mobile.core.data.account.MemberListTab
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
 import com.novelrealm.mobile.core.data.session.SessionStore
@@ -66,6 +67,11 @@ class MemberListViewModelTest {
     }
 
     private val safety = object : MemberSafetyApi by unusedApi() {
+        override suspend fun block(memberId: Long) {
+            writes += "block $memberId"
+            rows = rows.filterNot { it.id == memberId }
+        }
+
         override suspend fun mute(memberId: Long) {
             writes += "mute $memberId"
         }
@@ -132,6 +138,21 @@ class MemberListViewModelTest {
         assertEquals(listOf(3L), model.uiState.value.rows.map { it.id })
         assertTrue(model.uiState.value.notices.isEmpty())
         assertEquals(1L, model.uiState.value.summary?.received)
+    }
+
+    @Test
+    fun aBlockOnAnotherScreenDropsTheMemberFromListsAndRefreshesTheRequestCount() = runTest {
+        val following = viewModel(MemberListTab.Following)
+        val received = viewModel(MemberListTab.Received)
+        advanceUntilIdle()
+
+        relationships.change(2, MemberCommand.Block)
+        advanceUntilIdle()
+
+        assertEquals(listOf(3L), following.uiState.value.rows.map { it.id })
+        assertEquals(listOf(3L), received.uiState.value.rows.map { it.id })
+        assertEquals(1L, received.uiState.value.summary?.received)
+        assertEquals(listOf("block 2"), writes)
     }
 
     @Test

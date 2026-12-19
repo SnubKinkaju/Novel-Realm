@@ -72,6 +72,31 @@ class SocialInboxServiceIntegrationTest {
     }
 
     @Test
+    void anEmptyBellCatchesUpOnTwentyOneUnreadMentionsWithoutReorderingTheInbox() throws Exception {
+        for (int i = 0; i < 21; i++) {
+            mention("CHAPTER_COMMENT", chapterComment(false), null, "Mention " + i);
+        }
+
+        var newest = bell("?unreadOnly=true").at("/content/0/seq").asLong();
+        var first = bell("?unreadOnly=true&after=0");
+        var cursor = first.at("/content/19/seq").asLong();
+        var next = bell("?unreadOnly=true&after=" + cursor);
+
+        assertThat(first.get("content").size()).isEqualTo(20);
+        assertThat(first.at("/content/0/seq").asLong()).isLessThan(cursor);
+        assertThat(next.get("content").size()).isOne();
+        assertThat(next.at("/content/0/seq").asLong()).isEqualTo(newest);
+        assertThat(bell("?after=0&size=1").at("/content/0/seq").asLong()).isEqualTo(newest);
+    }
+
+    private JsonNode bell(String query) throws Exception {
+        String body = mvc.perform(get("/api/notifications" + query).with(user(readerEmail))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        return JsonMapper.shared().readTree(body);
+    }
+
+    @Test
     void aChapterBeyondTheReadersProgressHidesTheTextButKeepsThePlaceOfThePassage() throws Exception {
         long passage = passageComment();
         mention("PASSAGE_COMMENT", passage, 3, "Le phare s'effondre");

@@ -14,7 +14,7 @@ A line keeps a frozen excerpt of the message it is about, so that it still reads
 
 The server announces no new chapter: a sheet report rings nobody, since one member's report adds a chapter for every reader of its edition. `2026-12-16_26_local_first.sql` deleted the `NEW_CHAPTER` lines the former ingestion wrote, and the type of `notification` no longer allows them. The app learns of new chapters through the chapter lists of the editions it follows, as [Sync](sync.md#chapter-lists) explains.
 
-`GET /api/notifications` pages the bell, the newest first, or the oldest first after a given number. The other endpoints count the unread lines and mark them read one at a time, by chapter, by comment or all at once. Marking a line read publishes a `NotificationReadEvent`, which the push and the stream use after the commit to clear the line elsewhere.
+`GET /api/notifications` pages the bell, the newest first, or the oldest first after a given number. An empty bell starts at zero. An explicit `after=0&unreadOnly=true` returns the oldest unread entries first so the first page cannot skip earlier entries. Omitting the cursor or asking for `after=0&unreadOnly=false` keeps the newest entry first for clients establishing their starting point. The other endpoints count the unread lines and mark them read one at a time, by chapter, by comment or all at once. Marking a line read publishes a `NotificationReadEvent`, which the push and the stream use after the commit to clear the line elsewhere.
 
 ## Social notices
 
@@ -32,7 +32,7 @@ A phone receives pushes once it has registered its token, with `POST /api/me/dev
 
 `FcmPushAdapter` talks to the HTTP v1 API of Firebase Cloud Messaging. It forgets a token only when Firebase answers that the token is no longer registered or invalid, never on a transient failure. Without Firebase credentials the API uses `NoopPushAdapter` and sends nothing, which [Configuration](../operations/configuration.md#environment-variables) explains.
 
-On the phone, `NovelRealmMessagingService` receives the data message and `PushHandler` shows it from the data alone, without calling the API, and remembers its number. Each push lands in a channel of Android (`app/notify/display/PushChannel.kt`). The following table gives the channels:
+On the phone, `NovelRealmMessagingService` receives the data message. `PushHandler` displays a bell alert from the data alone and remembers its number. [Direct messages](messaging.md#the-messaging-stream) require a fresh check of the conversation before display. Each push lands in a channel of Android (`app/notify/display/PushChannel.kt`). The following table gives the channels:
 
 | Channel | Label in the app | Importance | Receives |
 |---|---|---|---|

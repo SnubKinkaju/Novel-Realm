@@ -72,6 +72,10 @@ class PassageCommentDiscussionService {
         return kept;
     }
 
+    List<MentionResponse> mentionsOf(long id, long reader) {
+        return mentions.mentionsOf(SourceKind.PASSAGE_COMMENT, List.of(id), reader).getOrDefault(id, List.of());
+    }
+
     /** Deletes the mentions, reactions and votes of these comments, which no foreign key would cascade. */
     void forget(List<Long> commentIds) {
         mentions.deleteFor(SourceKind.PASSAGE_COMMENT, commentIds);

@@ -17,7 +17,7 @@ class LinkRepository(private val handler: DatabaseHandler) {
         novel_linkQueries.getLink(novelId).awaitAsOneOrNull()?.toNovelLink()
     }
 
-    /** The link of [novelId] as it changes, for the figures of the novel screen: no other query reads the table. */
+    /** The link of [novelId] as it changes, for the figures of the novel screen. */
     fun subscribeNovelLink(novelId: Long): Flow<NovelLink?> =
         handler.subscribeToOneOrNull { novel_linkQueries.getLink(novelId) }
             .map { it?.toNovelLink() }

@@ -32,7 +32,7 @@ The following diagram shows a message from the composer to the other member:
 ```mermaid
 sequenceDiagram
   accTitle: Delivery of a direct message
-  accDescr: The outbox posts the message with its clientId. The API stores it in dm_message, then, once committed, the messaging stream tells the other member's app and the push goes to their phone when it is in the background.
+  accDescr: The outbox posts the message with its clientId. The API stores it in dm_message, then, once committed, the messaging stream tells the other member's app and the receiving phone checks current unread messages before displaying a notification.
   actor Sender
   participant Outbox as ConversationOutbox
   participant API as API, messaging module
@@ -46,7 +46,8 @@ sequenceDiagram
   Outbox->>Outbox: Drops the pending entry
   API-)Peer: MessagingEvent MESSAGE on GET /api/messaging/stream, after commit
   API-)FCM: DirectPushEvent, after commit
-  FCM-)Peer: Push on the direct_messages channel
+  FCM-)Peer: Signal a new direct message
+  Peer->>API: GET /api/messaging/conversations/alerts
   Peer->>API: PUT /api/messaging/conversations/{id}/delivered
 ```
 
@@ -83,7 +84,13 @@ While the app runs, it holds one stream, `GET /api/messaging/stream?device=<id>`
 
 The server sends events only after commit. Reconnecting with the same device id replaces the previous stream. Each member can hold up to ten streams. After account closure the server closes the former member's messaging streams and sends a `CONVERSATION` event to connected partners who can still see the conversation. [The API and its modules](../architecture/api.md#streams-of-server-sent-events) describes the scope of stream delivery.
 
-When the app is in the background, the push takes over. `DirectMessagePushListener` of the `notification` module receives the `DirectPushEvent` after commit and asks `MessagingPushService` for the payload. That service checks again that the recipient should be told. Both accounts must still be active, the conversation must not be muted or declined, the message must be unread, neither removed nor hidden, and neither member may have blocked the other. The push goes on the `direct_messages` channel with high priority, grouped by conversation, with the sender's pseudo and a preview of up to 120 characters, or **Nouveau message** (new message) when the recipient turned previews off. On the phone, `app/notify/direct` shows it only when the app is not in the foreground, and `MessageDeliveryWorker` tells the API that the message was delivered. [Notifications](notifications.md#push-notifications) explains the channels.
+After a message commits, `DirectMessagePushListener` asks `MessagingPushService` whether it still warrants a high priority push. Each new message travels without a collapse key. For edits, removals, reads, changes in visibility and blocks, the API groups changes for each affected member over two seconds and sends a silent `direct-messages` signal without message content.
+
+The phone checks `GET /api/messaging/conversations/alerts` before showing a preview. The API returns up to 25 conversations per page and the last five eligible unread messages in each. It checks account status, blocks, conversation mutes, declined requests, hidden and removed messages and the recipient's preview setting. The app waits for every page before replacing or clearing notifications. New messages can ring while the app is open, except in the conversation on screen. An edit updates the notification silently. A read on another device removes just the messages covered by that read.
+
+Viewing a message request suppresses another alert for the messages actually seen on that phone without sending a read receipt to the sender. Each message received while a conversation is muted advances `dm_member.alert_after_id` for the recipient. Unmuting keeps those messages unread and quiet. The migration also keeps the existing backlog of a muted conversation quiet.
+
+The first refresh at sign-in skips existing unread history. The phone remembers message numbers per conversation so a dismissed notification stays dismissed until another message arrives. It keeps no preview text in these preferences. A push, a live update, a return to the foreground or a [catch-up](notifications.md#catch-up-in-the-app) can refresh the notifications. If the device is offline, changes appear after the next successful refresh. `MessageDeliveryWorker` acknowledges newly displayed alerts.
 
 ## Settings and reports
 

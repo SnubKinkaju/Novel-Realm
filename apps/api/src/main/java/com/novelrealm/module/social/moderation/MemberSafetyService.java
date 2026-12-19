@@ -3,6 +3,7 @@ package com.novelrealm.module.social.moderation;
 import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.SimplePropertyRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -11,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.module.social.access.SocialErrorKind;
+import com.novelrealm.module.social.follow.MemberBlockedEvent;
 import com.novelrealm.module.social.member.MemberSummaryResponse;
 import com.novelrealm.platform.web.CursorPageResponse;
 
@@ -27,7 +29,10 @@ class MemberSafetyService {
     private final JdbcClient jdbc;
     private final SocialAccessService access;
 
-    MemberSafetyService(JdbcClient jdbc, SocialAccessService access) {
+    private final ApplicationEventPublisher events;
+
+    MemberSafetyService(JdbcClient jdbc, SocialAccessService access, ApplicationEventPublisher events) {
+        this.events = events;
         this.jdbc = jdbc;
         this.access = access;
     }
@@ -49,6 +54,7 @@ class MemberSafetyService {
             jdbc.sql("""
                     DELETE FROM social_follow WHERE (follower_id = ? AND followed_id = ?) OR (follower_id = ? AND followed_id = ?)
                     """).params(viewer, member, member, viewer).update();
+            events.publishEvent(new MemberBlockedEvent(viewer, member));
         }
     }
 

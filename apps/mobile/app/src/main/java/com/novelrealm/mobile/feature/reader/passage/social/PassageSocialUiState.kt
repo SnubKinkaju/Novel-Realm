@@ -152,12 +152,13 @@ internal fun PassageSocialUiState.withThreadClosed(): PassageSocialUiState = cop
     highlightedCommentId = null,
 )
 
-internal fun PassageSocialUiState.withCommentSent(blockIndex: Int, createdId: Long): PassageSocialUiState =
-    withDraftCleared().copy(
-        isSending = false,
-        activity = activity.withCommentCountChange(blockIndex, change = 1),
-        highlightedCommentId = createdId,
-    )
+internal fun PassageSocialUiState.withCommentSent(blockIndex: Int, createdId: Long): PassageSocialUiState {
+    val sent = withDraftCleared().copy(isSending = false, highlightedCommentId = createdId)
+
+    if (thread.any { root -> root.id == createdId || root.replies.any { it.id == createdId } }) return sent
+
+    return sent.copy(activity = activity.withCommentCountChange(blockIndex, change = 1))
+}
 
 internal fun PassageSocialUiState.withPendingRemovals(): PassageSocialUiState {
     val block = threadBlock ?: return this

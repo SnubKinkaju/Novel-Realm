@@ -1,5 +1,6 @@
 package com.novelrealm.module.messaging.settings;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -7,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.module.messaging.access.MessagingErrorKind;
+import com.novelrealm.module.messaging.delivery.DirectAlertEvent;
 
 @Service
 public class MessagingSettingsService {
@@ -14,7 +16,10 @@ public class MessagingSettingsService {
     private final JdbcClient jdbc;
     private final UserDirectoryService directory;
 
-    MessagingSettingsService(JdbcClient jdbc, UserDirectoryService directory) {
+    private final ApplicationEventPublisher events;
+
+    MessagingSettingsService(JdbcClient jdbc, UserDirectoryService directory, ApplicationEventPublisher events) {
+        this.events = events;
         this.jdbc = jdbc;
         this.directory = directory;
     }
@@ -48,6 +53,10 @@ public class MessagingSettingsService {
 
         if (Boolean.FALSE.equals(request.readReceipts())) {
             jdbc.sql("UPDATE dm_member SET seen_id = 0 WHERE user_id = ? AND seen_id <> 0").param(user).update();
+        }
+
+        if (request.pushPreviews() != null) {
+            events.publishEvent(new DirectAlertEvent(user));
         }
 
         return get(user);

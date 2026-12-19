@@ -63,8 +63,9 @@ class PassageRepository(
         return failure ?: ApiResult.Success(merged)
     }
 
-    suspend fun comment(chapterId: Long, request: CreatePassageCommentRequest): ApiResult<PassageCommentResponse> =
-        safeApiCall { passageCommentApi.comment(chapterId, request) }
+    suspend fun comment(chapterId: Long, request: CreatePassageCommentRequest,
+        key: String): ApiResult<PassageCommentResponse> =
+        safeApiCall { passageCommentApi.comment(chapterId, request, key) }
             .alsoLogMismatch(chapterId, request.blockIndex, mismatchLog)
 
     /**

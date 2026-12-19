@@ -42,11 +42,13 @@ class ReviewService {
         this.mergeLog = mergeLog;
     }
 
+    /** The reader's restrictions apply before pagination. The book's aggregate rating remains common to everyone. */
     @Transactional(readOnly = true)
-    Page<ReviewResponse> listForNovel(Long novelId, int page, int size) {
+    Page<ReviewResponse> listForNovel(String email, Long novelId, int page, int size) {
         Long workId = novelCatalog.requireCurrentNovel(novelId).id();
+        var hidden = userDirectory.hiddenFrom(userDirectory.requireIdByEmail(email));
         PageRequest request = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAX_PAGE_SIZE), NEWEST_FIRST);
-        Page<ReviewEntity> reviews = reviewRepository.findByNovelId(workId, request);
+        Page<ReviewEntity> reviews = reviewRepository.findByNovelIdAndUserIdNotIn(workId, hidden.asParameter(), request);
 
         Set<Long> authorIds = reviews.stream().map(ReviewEntity::getUserId).collect(Collectors.toSet());
         Map<Long, UserCardProjection> authors = userDirectory.cardsByIds(authorIds);
@@ -92,7 +94,7 @@ class ReviewService {
     }
 
     @Transactional(readOnly = true)
-    ReviewSummaryResponse summarizeWithDistribution(Long novelId) {
+    ReviewSummaryResponse summarizeWithDistribution(String email, Long novelId) {
         Long workId = novelCatalog.requireCurrentNovel(novelId).id();
         Map<Integer, Long> counts = reviewRepository.countByRating(workId).stream()
                 .collect(Collectors.toMap(
@@ -106,8 +108,9 @@ class ReviewService {
         }
 
         ReviewRepository.RatingSummary summary = reviewRepository.summarizeByNovelId(workId);
+        boolean visible = reviewRepository.reviewTextVisible(userDirectory.requireIdByEmail(email), workId);
 
-        return new ReviewSummaryResponse(summary.getAverage(), summary.getCount(), distribution);
+        return new ReviewSummaryResponse(summary.getAverage(), summary.getCount(), distribution, visible);
     }
 
     private ReviewEntity requireReview(Long userId, Long novelId) {

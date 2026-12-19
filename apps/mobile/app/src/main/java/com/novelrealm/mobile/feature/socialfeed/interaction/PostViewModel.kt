@@ -1,6 +1,8 @@
 package com.novelrealm.mobile.feature.socialfeed.interaction
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -30,7 +32,8 @@ import kotlinx.coroutines.launch
  * of the post or of a reply waits for its « Annuler » to expire, and is sent when the page goes first.
  */
 class PostViewModel(private val posts: SocialPublicationRepository, private val members: MemberRepository,
-    private val relationships: RelationshipRepository, private val users: UserRepository? = null) : ViewModel() {
+    private val relationships: RelationshipRepository, private val users: UserRepository? = null,
+    private val saved: SavedStateHandle = SavedStateHandle()) : ViewModel() {
     private val state = MutableStateFlow(PostUiState())
     val uiState: StateFlow<PostUiState> = state.asStateFlow()
     private val removals by lazy {
@@ -71,14 +74,13 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
                 if (state.value.busy) return
 
                 val failed = state.value.failed
-                val request = if (failed is PostAction.Reply && action == failed.copy(before = null)) failed else action
                 state.update {
-                    it.copy(busy = true, sendingReply = request is PostAction.Reply, error = null, failed = null)
+                    it.copy(busy = true, sendingReply = action is PostAction.Reply, error = null, failed = null)
                 }
 
                 viewModelScope.launch {
                     try {
-                        execute(request, request == failed)
+                        execute(action, action == failed)
                     } finally {
                         state.update { it.copy(busy = false, sendingReply = false) }
                     }
@@ -178,20 +180,11 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
     }
 
     private suspend fun reply(action: PostAction.Reply) {
-        when (val observed = posts.checkReply(action)) {
-            is ApiResult.Error -> action.applyResult(observed) { this }
-            is ApiResult.Success -> {
-                val (before, existing) = observed.data
-                val result = existing?.let { ApiResult.Success(it) }
-                    ?: posts.replyToPost(action.id, action.reveal, action.body)
-                action.copy(before = before).applyResult(result) { row ->
-                    copy(replies = (listOf(row) + replies).distinctBy { it.id }, sent = row.id,
-                        post = post?.copy(replyCount = post.replyCount + 1))
-                }
+        val result = saved.submitReply(action, posts)
 
-                if (result is ApiResult.Success) state.value.replyChange()?.let(posts::announce)
-            }
-        }
+        action.applyResult(result) { row -> withConfirmedReply(row) }
+
+        if (result is ApiResult.Success) state.value.replyChange()?.let(posts::announce)
     }
 
     /** The reply leaves at once; the server removes it once its « Annuler » ends, or it comes back with the failure. */
@@ -235,7 +228,7 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
             initializer {
                 val graph = appContainer()
                 PostViewModel(graph.socialPublicationRepository, graph.memberRepository, graph.relationshipRepository,
-                    graph.userRepository)
+                    graph.userRepository, createSavedStateHandle())
             }
         }
     }

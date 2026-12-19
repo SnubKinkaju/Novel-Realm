@@ -12,11 +12,13 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
+import org.jspecify.annotations.Nullable;
 
 import com.novelrealm.module.discussion.comment.ChapterCommentPageResponse;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
@@ -73,9 +75,10 @@ class ChapterCommentController {
     @ResponseStatus(HttpStatus.CREATED)
     ChapterCommentResponse create(
             @PathVariable Long chapterId,
+            @RequestHeader(value = "Idempotency-Key", required = false) @Nullable String key,
             @Valid @RequestBody CreateChapterCommentRequest request,
             Authentication authentication) {
-        return commentService.create(authentication.getName(), chapterId, request);
+        return commentService.create(authentication.getName(), chapterId, key, request);
     }
 
     @PatchMapping("/comments/{commentId}")

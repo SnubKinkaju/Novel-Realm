@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.novelrealm.client.model.CreatePassageCommentRequest
 import com.novelrealm.client.model.PassageCommentResponse
 import com.novelrealm.client.model.SourceKind
 import com.novelrealm.mobile.core.data.anchor.AnchorRepository
@@ -12,6 +13,7 @@ import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
 import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.data.submission.SubmissionKeys
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.comment.actions.afterVote
@@ -64,6 +66,7 @@ class PassageSocialViewModel internal constructor(
 
     private var threadRequest = 0L
     private var activityRequest = 0L
+    private val submissions = SubmissionKeys<CreatePassageCommentRequest>()
     private val sendingBlocks = mutableSetOf<Int>()
     private val drafts = PassageDrafts(uiState, mentions, mutableUiState::update)
     private var refreshAfterSend = false
@@ -200,14 +203,17 @@ class PassageSocialViewModel internal constructor(
         }
 
         viewModelScope.launch {
-            val result = passageRepository.comment(
-                chapterId = chapterId,
-                request = current.commentRequest(blockIndex, mentionedUserIds, anchors),
-            )
+            val request = current.commentRequest(blockIndex, mentionedUserIds, anchors)
+            val retry = submissions.isRetry(request, blockIndex.toLong())
+            val result = submissions.send(request, blockIndex.toLong()) { key ->
+                passageRepository.comment(chapterId, request, key)
+            }
 
             sendingBlocks.remove(blockIndex)
 
             drafts.finishSend(result, blockIndex, current.replyTo?.id)
+
+            if (retry && result is ApiResult.Success && !refreshAfterSend) loadActivity()
 
             refreshAfterPosting()
         }

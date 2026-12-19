@@ -18,8 +18,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.novelrealm.module.account.directory.CreationReceiptService;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
@@ -56,7 +58,7 @@ class ChapterCommentServiceTest {
             commentRepository, mock(ChapterLookupService.class), userDirectory,
             new ChapterCommentDiscussionService(
                     mentions, mock(CommentReactionService.class), mock(CommentVoteService.class), events),
-            events);
+            new CreationReceiptService(mock(JdbcClient.class)), events);
 
     @BeforeEach
     void signIn() {
@@ -70,7 +72,7 @@ class ChapterCommentServiceTest {
         ChapterCommentEntity reply = withId(new ChapterCommentEntity(CHAPTER_ID, MENTIONED_ID, root, "Reply"), 11L);
         when(commentRepository.findForInteractionById(11L)).thenReturn(Optional.of(reply));
 
-        service.create(EMAIL, CHAPTER_ID, request("Hi", 11L));
+        service.create(EMAIL, CHAPTER_ID, null, request("Hi", 11L));
 
         ArgumentCaptor<ChapterCommentEntity> saved = ArgumentCaptor.forClass(ChapterCommentEntity.class);
         verify(commentRepository).save(saved.capture());
@@ -85,7 +87,7 @@ class ChapterCommentServiceTest {
                 new MentionResponse(THREAD_AUTHOR_ID, "author", "author"),
                 new MentionResponse(MENTIONED_ID, "friend", "friend")));
 
-        ChapterCommentResponse response = service.create(EMAIL, CHAPTER_ID, request(" Hi ", 10L));
+        ChapterCommentResponse response = service.create(EMAIL, CHAPTER_ID, null, request(" Hi ", 10L));
 
         MessagePostedEvent message =
                 new MessagePostedEvent(SourceKind.CHAPTER_COMMENT, SAVED_ID, AUTHOR.id(), CHAPTER_ID, null, "Hi");
@@ -105,7 +107,7 @@ class ChapterCommentServiceTest {
                 withId(new ChapterCommentEntity(CHAPTER_ID, MENTIONED_ID, tombstone, "Reply"), 11L);
         when(commentRepository.findForInteractionById(11L)).thenReturn(Optional.of(reply));
 
-        service.create(EMAIL, CHAPTER_ID, request("Hi", 11L));
+        service.create(EMAIL, CHAPTER_ID, null, request("Hi", 11L));
 
         MessagePostedEvent message =
                 new MessagePostedEvent(SourceKind.CHAPTER_COMMENT, SAVED_ID, AUTHOR.id(), CHAPTER_ID, null, "Hi");
@@ -121,7 +123,7 @@ class ChapterCommentServiceTest {
         when(mentions.attach(any(), eq(List.of(THREAD_AUTHOR_ID, MENTIONED_ID))))
                 .thenReturn(List.of(new MentionResponse(MENTIONED_ID, "friend", "friend")));
 
-        service.create(EMAIL, CHAPTER_ID, request("Hi @friend", 11L));
+        service.create(EMAIL, CHAPTER_ID, null, request("Hi @friend", 11L));
 
         MessagePostedEvent message = new MessagePostedEvent(
                 SourceKind.CHAPTER_COMMENT, SAVED_ID, AUTHOR.id(), CHAPTER_ID, null, "Hi @friend");
@@ -132,7 +134,7 @@ class ChapterCommentServiceTest {
 
     @Test
     void tellsTheReadersOfTheChapterThatItsDiscussionChanged() {
-        service.create(EMAIL, CHAPTER_ID, request("Hi", null));
+        service.create(EMAIL, CHAPTER_ID, null, request("Hi", null));
 
         verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.CHAPTER_COMMENT, null));
     }
@@ -142,7 +144,7 @@ class ChapterCommentServiceTest {
         ChapterCommentEntity elsewhere = withId(new ChapterCommentEntity(99L, THREAD_AUTHOR_ID, null, "Root"), 10L);
         when(commentRepository.findForInteractionById(10L)).thenReturn(Optional.of(elsewhere));
 
-        assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, request("Hi", 10L)))
+        assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, null, request("Hi", 10L)))
                 .isInstanceOfSatisfying(ApiException.class, error -> {
                     assertThat(error.code()).isEqualTo(DiscussionErrorKind.COMMENT_NOT_FOUND);
                     assertThat(error.args()).isEqualTo(Map.of());
@@ -153,7 +155,7 @@ class ChapterCommentServiceTest {
     void acceptsAGifAloneShowingItsStillImageAsTheAnimatedOneWhenMissing() {
         CreateChapterCommentRequest gifOnly = new CreateChapterCommentRequest("", null, null, GIF, null, null, null, null);
 
-        ChapterCommentResponse response = service.create(EMAIL, CHAPTER_ID, gifOnly);
+        ChapterCommentResponse response = service.create(EMAIL, CHAPTER_ID, null, gifOnly);
 
         assertThat(response.gifUrl()).isEqualTo(GIF);
         assertThat(response.gifPreviewUrl()).isEqualTo(GIF);
@@ -163,7 +165,7 @@ class ChapterCommentServiceTest {
     void keepsTheIdAndSizeTheGifCameWithSoThatOthersCanSaveIt() {
         CreateChapterCommentRequest gif = new CreateChapterCommentRequest("", null, null, GIF, null, " cat ", 220, 165);
 
-        ChapterCommentResponse response = service.create(EMAIL, CHAPTER_ID, gif);
+        ChapterCommentResponse response = service.create(EMAIL, CHAPTER_ID, null, gif);
 
         assertThat(response.gifId()).isEqualTo("cat");
         assertThat(response.gifWidth()).isEqualTo(220);
@@ -172,7 +174,7 @@ class ChapterCommentServiceTest {
 
     @Test
     void refusesAMessageWithNeitherTextNorGif() {
-        assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, request("  ", null)))
+        assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, null, request("  ", null)))
                 .isInstanceOfSatisfying(ApiException.class, error -> {
                     assertThat(error.code()).isEqualTo(DiscussionErrorKind.MESSAGE_EMPTY);
                     assertThat(error.args()).isEqualTo(Map.of());
@@ -183,7 +185,7 @@ class ChapterCommentServiceTest {
     void refusesAMessagePostedTooSoonAfterThePrevious() {
         when(commentRepository.existsByUserIdAndCreatedAtAfter(eq(AUTHOR.id()), any())).thenReturn(true);
 
-        assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, request("Hi", null)))
+        assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, null, request("Hi", null)))
                 .isInstanceOfSatisfying(ApiException.class, error -> {
                     assertThat(error.code()).isEqualTo(DiscussionErrorKind.COMMENT_RATE_LIMITED);
                     assertThat(error.args()).isEqualTo(Map.of("seconds", 15L));

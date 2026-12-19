@@ -43,7 +43,19 @@ class ComposerUiStateTest {
         assertEquals(draft, draft.withBook(novel))
         assertEquals(draft, draft.withChapter(null))
         assertNull(ComposerUiState(draft).bookCard)
-        assertEquals(14, draft.withoutCard().withChapter(chapter).book?.veilingChapter)
+        assertEquals(14, draft.withoutCard().withBook(novel).withChapter(chapter).book?.veilingChapter)
+    }
+
+    @Test
+    fun removingAnAlreadyPublishedQuoteCannotPromiseProtectionFromAnUnlinkedChapter() {
+        val recovered = PostDraft(text = "Spoiler").withCard(9, passage).keepUnsentEdits()
+        val edited = recovered.withoutCard()
+
+        assertNull(edited.book)
+        assertNull(ComposerUiState(edited).audience)
+        assertNull(edited.request().chapterId)
+        assertNull(recovered.withImages(listOf(image)).book)
+        assertTrue(recovered.copy(spoiler = true).withoutCard().spoiler)
     }
 
     @Test

@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -67,9 +68,10 @@ class PassageCommentController {
     @ResponseStatus(HttpStatus.CREATED)
     PassageCommentResponse comment(
             @PathVariable Long chapterId,
+            @RequestHeader(value = "Idempotency-Key", required = false) @Nullable String key,
             @Valid @RequestBody CreatePassageCommentRequest request,
             Authentication authentication) {
-        return commentService.comment(authentication.getName(), chapterId, request);
+        return commentService.comment(authentication.getName(), chapterId, key, request);
     }
 
     /** An emoji on a comment of a passage, not on the block: several per reader, from the full keyboard. */

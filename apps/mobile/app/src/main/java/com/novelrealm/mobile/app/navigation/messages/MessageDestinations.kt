@@ -1,11 +1,10 @@
 package com.novelrealm.mobile.app.navigation.messages
 
-import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.novelrealm.mobile.app.navigation.book.openBook
-import com.novelrealm.mobile.app.notify.direct.DirectMessageNotifier
+import com.novelrealm.mobile.app.notify.delivery.PushComponentsOwner
 import com.novelrealm.mobile.core.data.communitybook.CommunityBook
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
 import com.novelrealm.mobile.core.ui.navigation.screen
@@ -46,14 +45,16 @@ internal fun EntryProviderScope<NavKey>.messageDestinations(stack: RouteStack, b
 
     screen<MessageSettingsRoute>(stack) { nav -> MessageSettingsScreen(MessageSettingsNavigation(nav.back)) }
     screen<ConversationRoute>(stack) { nav ->
-        val context = LocalContext.current
-        val notifier = remember(context) { DirectMessageNotifier(context.applicationContext) }
+        val alerts = (LocalContext.current.applicationContext as? PushComponentsOwner)?.pushComponents
         ConversationScreen(ConversationNavigation(nav.back, { id ->
             nav.navigate(PublicProfileRoute(id, fromConversation = true))
         },
-            { novel -> nav.openBook(novel, books) }, { chapter -> nav.openBook(chapter, books) }, notifier::dismiss,
+            { novel -> nav.openBook(novel, books) }, { chapter -> nav.openBook(chapter, books) },
+            { id -> alerts?.enterConversation(id) },
             { visible, pick, close -> MessageGifPickerScreen(visible, pick, close) },
             { card, modifier -> SharedQuoteScreen(card, ForgeNavigation::preview, modifier) },
-            { nav.navigate(MessageSettingsRoute) }, onPost = { post -> nav.navigate(PostRoute(post)) }))
+            { nav.navigate(MessageSettingsRoute) }, onPost = { post -> nav.navigate(PostRoute(post)) },
+            onLeave = { id -> alerts?.leaveConversation(id) },
+            onRequestViewed = { id, message -> alerts?.viewedRequest(id, message) }))
     }
 }

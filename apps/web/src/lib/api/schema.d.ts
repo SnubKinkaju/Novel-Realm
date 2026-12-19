@@ -1010,6 +1010,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/messaging/conversations/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DirectConversation_alerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/messaging/conversations/{id}": {
         parameters: {
             query?: never;
@@ -2367,6 +2383,10 @@ export interface components {
             spoiler?: boolean | null;
             text?: string | null;
         };
+        CursorPageResponseDirectAlertResponse: {
+            items: components["schemas"]["DirectAlertResponse"][];
+            nextCursor: string | null;
+        };
         CursorPageResponseDirectConversationResponse: {
             items: components["schemas"]["DirectConversationResponse"][];
             nextCursor: string | null;
@@ -2409,6 +2429,16 @@ export interface components {
         };
         /** @enum {string} */
         DeliveryStatus: "SENT" | "DELIVERED" | "SEEN";
+        DirectAlertResponse: {
+            /** Format: int64 */
+            conversationId: number;
+            messages: components["schemas"]["PreviewResponse"][];
+            /** Format: int64 */
+            recipientId: number;
+            /** Format: int64 */
+            senderId: number;
+            senderName: string;
+        };
         DirectConversationRequest: {
             /** Format: int64 */
             memberId: number;
@@ -3134,6 +3164,14 @@ export interface components {
             muted?: boolean | null;
             pinned?: boolean | null;
         };
+        PreviewResponse: {
+            /** Format: int64 */
+            messageId: number;
+            preview: string;
+            previewKind: string;
+            /** Format: int64 */
+            sentAt: number;
+        };
         /** @enum {string} */
         ProfileTabKind: "QUOTES" | "COMMENTS" | "ACTIVITY" | "LIBRARY" | "STATS";
         PushDeviceRemovalRequest: {
@@ -3286,6 +3324,8 @@ export interface components {
             distribution: {
                 [key: string]: number;
             };
+            /** @default false */
+            reviewTextVisible: boolean;
         };
         SharedShelfNovelResponse: {
             address: string;
@@ -3940,6 +3980,7 @@ export type CreateChapterCommentRequest = components['schemas']['CreateChapterCo
 export type CreatePassageCommentRequest = components['schemas']['CreatePassageCommentRequest'];
 export type CreateQuoteRequest = components['schemas']['CreateQuoteRequest'];
 export type CreateSocialPostRequest = components['schemas']['CreateSocialPostRequest'];
+export type CursorPageResponseDirectAlertResponse = components['schemas']['CursorPageResponseDirectAlertResponse'];
 export type CursorPageResponseDirectConversationResponse = components['schemas']['CursorPageResponseDirectConversationResponse'];
 export type CursorPageResponseDirectReportResponse = components['schemas']['CursorPageResponseDirectReportResponse'];
 export type CursorPageResponseMemberCommentResponse = components['schemas']['CursorPageResponseMemberCommentResponse'];
@@ -3951,6 +3992,7 @@ export type CursorPageResponseSocialPostResponse = components['schemas']['Cursor
 export type CursorPageResponseSocialReplyResponse = components['schemas']['CursorPageResponseSocialReplyResponse'];
 export type CursorPageResponseSocialReportResponse = components['schemas']['CursorPageResponseSocialReportResponse'];
 export type DeliveryStatus = components['schemas']['DeliveryStatus'];
+export type DirectAlertResponse = components['schemas']['DirectAlertResponse'];
 export type DirectConversationRequest = components['schemas']['DirectConversationRequest'];
 export type DirectConversationResponse = components['schemas']['DirectConversationResponse'];
 export type DirectMemberResponse = components['schemas']['DirectMemberResponse'];
@@ -4031,6 +4073,7 @@ export type PostMediaResponse = components['schemas']['PostMediaResponse'];
 export type PostShape = components['schemas']['PostShape'];
 export type PostVeilResponse = components['schemas']['PostVeilResponse'];
 export type PreferencesRequest = components['schemas']['PreferencesRequest'];
+export type PreviewResponse = components['schemas']['PreviewResponse'];
 export type ProfileTabKind = components['schemas']['ProfileTabKind'];
 export type PushDeviceRemovalRequest = components['schemas']['PushDeviceRemovalRequest'];
 export type PushDeviceRequest = components['schemas']['PushDeviceRequest'];
@@ -4564,7 +4607,9 @@ export interface operations {
     ChapterComment_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
             path: {
                 chapterId: number;
             };
@@ -4831,7 +4876,9 @@ export interface operations {
     PassageComment_comment: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
             path: {
                 chapterId: number;
             };
@@ -7319,6 +7366,44 @@ export interface operations {
             };
         };
     };
+    DirectConversation_alerts: {
+        parameters: {
+            query?: {
+                after?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorPageResponseDirectAlertResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     DirectConversation_conversation: {
         parameters: {
             query?: never;
@@ -8371,7 +8456,7 @@ export interface operations {
         parameters: {
             query?: {
                 unreadOnly?: boolean;
-                /** @description The highest seq the client holds. Above 0, the page holds only the notifications that came or grew since, in ascending seq: read page 0, move after to the last seq of the page, and ask again. 0, the default, lists the bell newest first by pages. */
+                /** @description Read changes after this sequence, oldest first. Start unread catch-up at zero. Omit for newest first. With unreadOnly=false, zero still requests the newest page. */
                 after?: number;
                 page?: number;
                 size?: number;
@@ -10176,7 +10261,9 @@ export interface operations {
             query?: {
                 reveal?: boolean;
             };
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
             path: {
                 id: number;
             };

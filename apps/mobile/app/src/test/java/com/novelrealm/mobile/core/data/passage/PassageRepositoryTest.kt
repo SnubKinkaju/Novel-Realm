@@ -49,7 +49,7 @@ class PassageRepositoryTest {
         val server = ServerStub(COMMENT_JSON)
         val request = CreatePassageCommentRequest(blockIndex = BLOCK_INDEX, body = "Quelle scène", spoiler = false)
 
-        repository(server).comment(CHAPTER_ID, request)
+        repository(server).comment(CHAPTER_ID, request, "draft")
 
         val sent = Json.parseToJsonElement(server.body()).jsonObject
         assertEquals("POST /api/chapters/7/passages/comments", server.line())
@@ -135,7 +135,8 @@ class PassageRepositoryTest {
 
         val request = CreatePassageCommentRequest(blockIndex = BLOCK_INDEX, body = "Quelle scène", spoiler = false)
 
-        val result = PassageRepository(FakePassageActivityApi(), comments, logged::add).comment(CHAPTER_ID, request)
+        val result = PassageRepository(FakePassageActivityApi(), comments, logged::add)
+            .comment(CHAPTER_ID, request, "draft")
 
         assertEquals(PASSAGE_HASH_MISMATCH, (result as? ApiResult.Error)?.reason)
         assertEquals(listOf("Passage hash mismatch on chapter 7 block 4"), logged)

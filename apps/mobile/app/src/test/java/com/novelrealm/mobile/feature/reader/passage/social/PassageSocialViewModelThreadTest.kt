@@ -34,6 +34,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -205,6 +206,27 @@ class PassageSocialViewModelThreadTest {
         viewModel.onAction(PassageSocialAction.Send)
 
         assertEquals(emptyList<CreatePassageCommentRequest>(), posted)
+    }
+
+    @Test
+    fun anEditedPassageDraftGetsANewKeyAndRetriesKeepIt() = runTest {
+        val model = viewModel()
+        model.onAction(PassageSocialAction.OpenThread(BLOCK))
+        model.onAction(PassageSocialAction.ChangeDraft("First"))
+        failure = IOException()
+        model.onAction(PassageSocialAction.Send)
+        model.onAction(PassageSocialAction.ChangeDraft("Changed"))
+        model.onAction(PassageSocialAction.Send)
+        failure = null
+        activity = chapterActivity(blocks = listOf(blockActivity(BLOCK, commentCount = 3)))
+        model.onAction(PassageSocialAction.Send)
+
+        assertEquals(3L, model.uiState.value.activity[BLOCK]?.commentCount)
+
+        val keys = passageCommentApi.submissionKeys
+        assertEquals(3, keys.size)
+        assertNotEquals(keys[0], keys[1])
+        assertEquals(requireNotNull(keys[1]), keys[2])
     }
 
     @Test

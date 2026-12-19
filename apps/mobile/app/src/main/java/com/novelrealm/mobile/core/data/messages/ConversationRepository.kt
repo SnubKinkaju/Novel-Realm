@@ -13,6 +13,8 @@ import com.novelrealm.mobile.core.data.messagecache.CachedInbox
 import com.novelrealm.mobile.core.data.messagecache.MessagingCacheStore
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.safeApiCall
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 
 enum class Mailbox { Inbox, Requests, Archived }
 
@@ -29,6 +31,11 @@ interface ConversationCache {
 
 class ConversationRepository(private val api: DirectConversationApi, private val cache: MessagingCacheStore? = null) :
     ConversationCache by KeptConversations(cache) {
+    private val readChanges = MutableSharedFlow<Long>(extraBufferCapacity = 1)
+    val readConversations = readChanges.asSharedFlow()
+
+    suspend fun alerts(after: Long) = safeApiCall { api.alerts(after) }
+
     suspend fun list(folder: Mailbox, query: String = "", cursor: String? = null, limit: Int? = null) = safeApiCall {
         val filter = when (folder) {
             Mailbox.Inbox -> FilterConversations.INBOX
@@ -76,7 +83,9 @@ class ConversationRepository(private val api: DirectConversationApi, private val
 
     suspend fun typing(id: Long, active: Boolean) = safeApiCall { api.typing(id, TypingRequest(active)) }
 
-    suspend fun read(id: Long, messageId: Long) = safeApiCall { api.read(id, ReceiptRequest(messageId)) }
+    suspend fun read(id: Long, messageId: Long) = safeApiCall {
+        api.read(id, ReceiptRequest(messageId))
+    }.also { if (it is ApiResult.Success) readChanges.emit(id) }
 
     suspend fun delivered(id: Long, messageId: Long) = safeApiCall { api.delivered(id, ReceiptRequest(messageId)) }
 

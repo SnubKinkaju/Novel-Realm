@@ -524,6 +524,7 @@ CREATE TABLE IF NOT EXISTS social_post (
     hidden_at timestamptz,
     deleted_at timestamptz,
     removed_attachment varchar(16),
+    review_gate boolean NOT NULL DEFAULT false,
     CONSTRAINT social_post_removed_check CHECK (
         (removed_attachment IS NULL OR (kind = 'NOTE' AND removed_attachment IN ('REVIEW', 'QUOTE')))
         AND (deleted_at IS NULL OR (kind = 'NOTE' AND body IS NULL AND rating IS NULL))),
@@ -573,6 +574,16 @@ ALTER TABLE social_preference ADD COLUMN IF NOT EXISTS terms_accepted_at timesta
 ALTER TABLE social_preference ADD COLUMN IF NOT EXISTS spoiler_mode varchar(8) NOT NULL DEFAULT 'READING'
     CHECK (spoiler_mode IN ('READING', 'ALWAYS', 'NEVER'));
 
+-- Keep the result id after removal so a retry never writes a deleted message again.
+CREATE TABLE IF NOT EXISTS creation_receipt (
+    author_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    operation varchar(32) NOT NULL,
+    request_key varchar(128) NOT NULL,
+    fingerprint varchar(64) NOT NULL,
+    result_id bigint NOT NULL,
+    PRIMARY KEY (author_id, operation, request_key)
+);
+
 -- Retain the key after withdrawal so an offline retry cannot publish the text again.
 CREATE TABLE IF NOT EXISTS social_post_receipt (
     author_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
@@ -618,6 +629,9 @@ BEGIN
 
     UPDATE social_post SET
         kind = 'NOTE', removed_attachment = CASE WHEN detach THEN original.kind END,
+        review_gate = original.review_gate OR EXISTS (
+            SELECT 1 FROM review WHERE id = original.review_id AND (body IS NOT NULL OR original.body IS NOT NULL)
+        ),
         is_spoiler = original.is_spoiler OR EXISTS (
             SELECT 1 FROM passage_annotation WHERE id = original.quote_id AND is_spoiler
         ),
@@ -760,6 +774,7 @@ CREATE TABLE IF NOT EXISTS dm_member (
     pinned boolean NOT NULL DEFAULT false,
     archived boolean NOT NULL DEFAULT false,
     read_id bigint NOT NULL DEFAULT 0,
+    alert_after_id bigint NOT NULL DEFAULT 0,
     delivered_id bigint NOT NULL DEFAULT 0,
     seen_id bigint NOT NULL DEFAULT 0,
     PRIMARY KEY (conversation_id, user_id)
@@ -1063,4 +1078,20 @@ LANGUAGE sql STABLE AS $$
                 JOIN member_chapter mark ON mark.member_novel_id = novel.id AND mark.read
                 WHERE place.id = chapter)
             ELSE false END)
+$$;
+
+-- A review concerns the whole work. Reading separate parts in different editions never completes an edition.
+CREATE OR REPLACE FUNCTION social_review_open(viewer bigint, work_id bigint, marked boolean) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+    SELECT (NOT marked AND EXISTS (
+        SELECT 1 FROM social_preference WHERE user_id = viewer AND spoiler_mode = 'NEVER'
+    )) OR EXISTS (
+        SELECT 1 FROM novel_editions edition
+        JOIN member_novel mn ON mn.edition_id = edition.id AND mn.user_id = viewer
+        JOIN chapters ch ON ch.edition_id = edition.id
+        LEFT JOIN member_chapter mc ON mc.chapter_id = ch.id AND mc.member_novel_id = mn.id
+            AND mc.user_id = viewer AND mc.read
+        WHERE edition.novel_id = work_id
+        GROUP BY edition.id HAVING bool_and(mc.id IS NOT NULL)
+    )
 $$;

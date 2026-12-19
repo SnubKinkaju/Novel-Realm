@@ -106,7 +106,9 @@ internal fun PostDraft.withCard(quoteId: Long, passage: CardPassage): PostDraft 
         locked = true, chapterTitle = passage.chapterTitle),
 )
 
-internal fun PostDraft.withoutCard(): PostDraft = copy(card = null, book = book?.copy(locked = false))
+/** A quote's server-only book cannot supply a chapter once the quote is no longer sent. */
+internal fun PostDraft.withoutCard(): PostDraft =
+    copy(card = null, book = book?.takeIf { it.localNovelId > 0 }?.copy(locked = false))
 
 /** A novel of the phone, at the chapter the member read last, or the whole of it when they read none. */
 internal fun PostDraft.withBook(novel: PickNovel): PostDraft {
@@ -131,4 +133,4 @@ internal fun PostDraft.withChapter(chapter: PickChapter?): PostDraft {
 
 /** New images after those already there, at most four; they replace a card. */
 internal fun PostDraft.withImages(added: List<DraftImage>): PostDraft =
-    copy(images = (images + added).take(PostDraft.MAX_IMAGES), card = null, book = book?.copy(locked = false))
+    withoutCard().copy(images = (images + added).take(PostDraft.MAX_IMAGES))

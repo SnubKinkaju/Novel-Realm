@@ -74,12 +74,14 @@ public class NotificationService {
      * of the page and asks again, so that none is skipped however many came.
      */
     @Transactional(readOnly = true)
-    Page<NotificationResponse> list(String email, boolean unreadOnly, long after, int page, int size) {
+    Page<NotificationResponse> list(String email, boolean unreadOnly, @Nullable Long after, int page, int size) {
         Long userId = userDirectory.requireIdByEmail(email);
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.clamp(size, MIN_PAGE_SIZE, MAX_PAGE_SIZE));
 
-        Page<NotificationEntity> notifications = after > 0
-                ? notificationRepository.findForUserAfter(userId, after, unreadOnly, pageable)
+        // Older apps explicitly ask for after=0 with unreadOnly=false to seed their cursor from the newest row.
+        boolean catchUp = after != null && (after > 0 || (after == 0 && unreadOnly));
+        Page<NotificationEntity> notifications = catchUp
+                ? notificationRepository.findForUserAfter(userId, Objects.requireNonNull(after), unreadOnly, pageable)
                 : notificationRepository.findForUser(userId, unreadOnly, pageable);
         PageLabels labels = labelsOf(notifications.getContent());
 

@@ -31,14 +31,18 @@ class RelationshipRepository(private val follows: MemberFollowApi, private val s
     private val unavailable = MutableSharedFlow<Long>(extraBufferCapacity = CHANGE_BUFFER)
     val unavailableProfiles = unavailable.asSharedFlow()
 
+    /** A confirmed block removes the member's posts too. A closed account keeps its contributions. */
+    private val blocks = MutableSharedFlow<Long>(extraBufferCapacity = CHANGE_BUFFER)
+    val blockedMembers = blocks.asSharedFlow()
+
     /** Members no longer to suggest anywhere: unavailable, dismissed, muted or blocked from any screen. */
     val unsuggested = hidden.asSharedFlow()
 
-    /** Drop the local shortcut when a profile disappears, without uploading the reader's search history. */
-    fun profileUnavailable(memberId: Long) {
+    /** A blocked or vanished reader leaves searches, lists and local shortcuts, wherever the block took place. */
+    suspend fun profileUnavailable(memberId: Long) {
         forgetRecent(memberId)
-        hidden.tryEmit(memberId)
-        unavailable.tryEmit(memberId)
+        hidden.emit(memberId)
+        unavailable.emit(memberId)
     }
 
     suspend fun readers(tab: MemberListTab, memberId: Long, query: String, cursor: String?) = safeApiCall {
@@ -83,8 +87,13 @@ class RelationshipRepository(private val follows: MemberFollowApi, private val s
 
         if (relation != null) changes.tryEmit(RelationChange(memberId, relation))
 
-        if (result is ApiResult.Success && (command == MemberCommand.Mute || command == MemberCommand.Block)) {
-            hidden.tryEmit(memberId)
+        if (result is ApiResult.Success) {
+            if (command == MemberCommand.Block) {
+                blocks.emit(memberId)
+                profileUnavailable(memberId)
+            }
+
+            if (command == MemberCommand.Mute) hidden.emit(memberId)
         }
     }
 

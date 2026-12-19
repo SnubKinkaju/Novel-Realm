@@ -69,13 +69,14 @@ fun OutboxRow(post: OutboxPost, commands: OutboxCommands, modifier: Modifier = M
             onClickLabel = stringResource(com.novelrealm.mobile.R.string.feed_edit_post_description),
             onClick = { commands.edit(post.key) }), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
-                val reason = phase.reason.label().resolve()
-                OutboxLine(post.draft, stringResource(R.string.ui_post_send_failure_message, reason))
+                OutboxLine(post.draft, post.failureLabel(phase.reason))
             }
 
-            NrIconButton(NrIconButtonSpec(
-                stringResource(com.novelrealm.mobile.R.string.common_retry), Icons.Outlined.Refresh,
-            ), { commands.retry(post.key) })
+            if (post.canRetry) {
+                NrIconButton(NrIconButtonSpec(
+                    stringResource(com.novelrealm.mobile.R.string.common_retry), Icons.Outlined.Refresh,
+                ), { commands.retry(post.key) })
+            }
 
             NrIconButton(NrIconButtonSpec(
                 stringResource(com.novelrealm.mobile.R.string.feed_abandon_post_description), Icons.Outlined.Close,
@@ -111,6 +112,13 @@ private fun OutboxLine(draft: PostDraft, label: String, modifier: Modifier = Mod
 private const val PERCENT = 100
 
 private const val TOO_MANY_REQUESTS = 429
+
+@Composable
+private fun OutboxPost.failureLabel(reason: PostFailure): String = when {
+    reviewQuote -> stringResource(R.string.feed_outbox_quote_review_message)
+    draft.earlierVersionPublished -> stringResource(R.string.feed_outbox_earlier_version_message)
+    else -> stringResource(R.string.ui_post_send_failure_message, reason.label().resolve())
+}
 
 private fun PostFailure.label(): UiText = when (this) {
     PostFailure.Interrupted -> UiText.Resource(R.string.ui_post_interrupted_message)

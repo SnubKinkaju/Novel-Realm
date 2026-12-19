@@ -14,7 +14,7 @@ A member publishes once they accepted the community rules (`PUT /api/me/communit
 
 A post anchored to a chapter passes the spoiler gate that [Reading](reading.md#the-spoiler-gate) explains. A post the gate closes is veiled rather than hidden. The response always carries the book, but replaces the content with a veil that gives only the shape it would take: the kind of its attachment, its ratio and its dominant colour. The feed thus keeps its room and does not jump when the viewer reveals the post with `POST /api/social/posts/{id}/reveal`. The title of the chapter, which may give away what happens there, shows only once the post is open.
 
-On the post page, a spoiler veil covers the text, replies and reply field together. If the author marked the post as a spoiler, the reader still taps to reveal the discussion after the post is withdrawn, even when the server allows access. Tapping Reply waits for the reader to lift the veil before focusing the reply field.
+The Activity tab applies the same spoiler veil as the feed. A tap reveals a locally veiled post or requests its content when the server withheld it. On the post page, a spoiler veil covers the text, replies and reply field together. If the author marked the post as a spoiler, the reader still taps to reveal the discussion after the post is withdrawn, even when the server allows access. Tapping Reply waits for the reader to lift the veil before focusing the reply field.
 
 A member may hide any post of someone else from their own feed, which writes a row of `social_hidden_post` and changes nothing for anyone else. A post the member reported leaves their feed too. An administrator may take a post down, after which only its author still reads it, or move a misplaced spoiler to a chapter of its novel (`PUT /api/admin/social/posts/{id}/chapter`) rather than remove it. [Security and privacy](../architecture/security.md#reports-and-moderation) explains reports and their review.
 
@@ -28,7 +28,11 @@ A post gathers replies, rows of `social_reply` of up to 2,000 characters, in one
 
 A reaction on a post is a single gesture, a like, stored as one row of `social_reaction` per member and post: `PUT /api/social/posts/{id}/reaction` puts it and `DELETE` takes it back. Unlike the reactions of the discussions, it carries no emoji.
 
+The app also sends an `Idempotency-Key` for chapter and passage comments and feed replies. The API records the author, operation, key, request fingerprint and result together in `creation_receipt`. A replay returns the existing result, rejects different content under that key and cannot recreate a deleted comment. Older clients may omit the header.
+
 ## Follows and suggestions
+
+Blocking a member from a conversation or the mailbox uses the same relationship update as blocking from a profile. Suggestions, searches and open member lists react to the change.
 
 A follow is a row of `social_follow` from a follower to a followed member, with a status. Following a public profile is immediate, with the status `FOLLOWING`; following a private profile sends a request, with the status `REQUESTED`, which its owner accepts or declines (`PUT /api/me/follow-requests/{memberId}/accept`). When a private profile turns public, the `member` part of the module publishes a `ProfileOpenedEvent`, and the `follow` part accepts the pending requests in the same transaction, as Instagram does. Each new follower, request and acceptance publishes a `MemberFollowEvent`, which the notifications turn into a social notice, as [Notifications](notifications.md#social-notices) explains.
 
@@ -99,4 +103,6 @@ sequenceDiagram
   end
 ```
 
-The feed shows the progress of the upload. On a failure it offers three choices: retry, give the post up, or take it back into the composer to change it and send it again under the same key. A post cut short by the end of the process comes back as a failed post at the next start. The outbox belongs to the account that sent the post. A sign-out stops the delivery before its next request and leaves the draft in that account's slot, which the next sign-in of that account finds again. Messages have an outbox of their own, which [Direct messages](messaging.md#delivery-and-the-outbox) explains, and [record 0009](../decisions/0009-publish-events-in-memory-and-keep-outboxes-on-the-client.md) explains why the reliability of delivery lives in the app.
+The feed shows upload progress and lets the author retry, discard or edit a failed draft. A retry keeps its key. If the API confirms that an earlier version was accepted under that key, the app keeps the edits under a fresh key, clears the previous upload references and waits for an explicit new submission. The author must remove a quote that was already shared. Removing a quote also removes its chapter link when only the quote could supply it.
+
+A post cut short by the end of the process comes back as a failed post at the next start. The outbox belongs to the account that sent the post. A sign-out stops the delivery before its next request and leaves the draft in that account's slot, which the next sign-in of that account finds again. Messages have an outbox of their own, which [Direct messages](messaging.md#delivery-and-the-outbox) explains, and [record 0009](../decisions/0009-publish-events-in-memory-and-keep-outboxes-on-the-client.md) explains why the reliability of delivery lives in the app.

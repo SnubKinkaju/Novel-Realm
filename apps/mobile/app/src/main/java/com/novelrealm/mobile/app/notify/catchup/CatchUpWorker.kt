@@ -13,6 +13,10 @@ class CatchUpWorker(
 ) : CoroutineWorker(context, parameters) {
 
     override suspend fun doWork(): Result {
+        if (inputData.getBoolean(KEY_DIRECT_ONLY, false)) {
+            return if (shade.reconcileDirect()) Result.success() else Result.retry()
+        }
+
         val after = inputData.getLong(KEY_AFTER, NO_CURSOR).takeIf { it != NO_CURSOR }
 
         val caughtUp = inputData.getBoolean(KEY_SHADE_ONLY, false) || catchUp.run(after)
@@ -23,6 +27,7 @@ class CatchUpWorker(
     internal companion object {
         /** The seq to read from, when the work was asked with one. */
         const val KEY_AFTER = "after"
+        const val KEY_DIRECT_ONLY = "directOnly"
         const val KEY_SHADE_ONLY = "shadeOnly"
         const val NO_CURSOR = -1L
     }

@@ -48,6 +48,7 @@ import com.novelrealm.mobile.core.ui.activity.PostDeletionLabel
 import com.novelrealm.mobile.core.ui.activity.PostVeil
 import com.novelrealm.mobile.core.ui.activity.SpoilerStatus
 import com.novelrealm.mobile.core.ui.activity.bookCard
+import com.novelrealm.mobile.core.ui.activity.postVeil
 import com.novelrealm.mobile.core.ui.date.relativeTimeLabel
 
 private const val COLLAPSED_LINES = 6
@@ -62,6 +63,14 @@ internal data class TimelinePlace(val span: RailSpan, val spoiler: SpoilerStatus
 @Composable
 internal fun ActivityTimelineItem(post: SocialPostResponse, place: TimelinePlace, events: TimelineEvents,
     modifier: Modifier = Modifier) {
+    var revealed by rememberSaveable(post.id, post.spoiler) { mutableStateOf(false) }
+    val veil = post.postVeil(revealed)
+    val reveal: () -> Unit = {
+        revealed = true
+
+        if (post.spoilerHidden) events.onReveal()
+    }
+
     Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).clickable(onClick = events.onOpen)
         .padding(start = NrSpace.sm, end = NrSpace.lg)) {
         ActivityRail(post.kindIcon, place.span)
@@ -71,19 +80,24 @@ internal fun ActivityTimelineItem(post: SocialPostResponse, place: TimelinePlace
             val relativeTime = relativeTimeLabel(post.publishedAt).resolve()
             Muted { NrText(NrTextRole.Meta, "$publication · $relativeTime") }
 
-            if (post.spoilerHidden) {
-                PostVeil(NrVeilReason.Beyond, events.onReveal)
-                place.spoiler.error?.let { NrText(NrTextRole.Secondary, it) }
-            } else {
-                post.words?.let { ExpandableBody(it) }
-
-                if (post.attachmentDeleted) PostDeletionLabel(post)
-            }
-
+            TimelinePublication(post, veil, reveal, place.spoiler)
             post.bookCard()?.let { PostBookCard(it, post.content?.rating, events.onNovel) }
 
-            if (!post.spoilerHidden) Reception(post)
+            if (veil == null) Reception(post)
         }
+    }
+}
+
+@Composable
+private fun TimelinePublication(post: SocialPostResponse, veil: NrVeilReason?, reveal: () -> Unit,
+    spoiler: SpoilerStatus) {
+    if (veil != null) {
+        PostVeil(veil, reveal)
+        spoiler.error?.let { NrText(NrTextRole.Secondary, it) }
+    } else {
+        post.words?.let { ExpandableBody(it) }
+
+        if (post.attachmentDeleted) PostDeletionLabel(post)
     }
 }
 

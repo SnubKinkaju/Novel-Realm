@@ -33,8 +33,9 @@ class CommentRepository(
     suspend fun getCountsByNovel(novelId: Long): ApiResult<Map<Long, Long>> =
         safeApiCall { commentApi.countsByNovel(novelId).byChapterId() }
 
-    suspend fun create(chapterId: Long, request: CreateChapterCommentRequest): ApiResult<ChapterCommentResponse> =
-        safeApiCall { commentApi.create(chapterId, request) }
+    suspend fun create(chapterId: Long, request: CreateChapterCommentRequest,
+        key: String): ApiResult<ChapterCommentResponse> =
+        safeApiCall { commentApi.create(chapterId, request, key) }
 
     suspend fun update(commentId: Long, body: String): ApiResult<ChapterCommentResponse> =
         safeApiCall { commentApi.update(commentId, UpdateChapterCommentRequest(body)) }

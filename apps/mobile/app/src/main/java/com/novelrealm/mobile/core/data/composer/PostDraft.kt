@@ -20,7 +20,15 @@ data class PostDraft(
     val card: DraftCard? = null,
     val images: List<DraftImage> = emptyList(),
     val spoiler: Boolean = false,
+    val earlierVersionPublished: Boolean = false,
 ) {
+    /** The old key and uploaded media belong to the accepted post. Only a new, explicit send may reuse the files. */
+    internal fun keepUnsentEdits() = copy(
+        key = UUID.randomUUID().toString(),
+        images = images.map { it.copy(mediaId = null) },
+        earlierVersionPublished = true,
+    )
+
     /** Nothing worth keeping: no words and no attachment. A book alone is not a post. */
     val isEmpty: Boolean get() = text.isBlank() && card == null && images.isEmpty()
 

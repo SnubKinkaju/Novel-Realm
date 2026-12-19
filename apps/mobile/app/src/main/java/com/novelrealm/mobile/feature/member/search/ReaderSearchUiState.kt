@@ -36,10 +36,10 @@ internal fun ReaderSearchUiState.withRelation(id: Long, relation: MemberRelation
 )
 
 internal fun ReaderSearchUiState.withoutSuggestion(id: Long): ReaderSearchUiState =
-    copy(suggestions = suggestions.copy(rows = suggestions.rows.filterNot { it.member.id == id }))
+    copy(suggestions = suggestions.without(id) { it.member.id })
 
 internal fun ReaderSearchUiState.withoutProfile(id: Long): ReaderSearchUiState = copy(
-    results = results.copy(rows = results.rows.filterNot { it.id == id }),
+    results = results.without(id) { it.id },
     recents = recents.filterNot { it.id == id },
     notices = notices.map { notice -> notice.copy(cleared = notice.cleared.filterNot { it.id == id }) },
 )

@@ -50,8 +50,8 @@ class SocialPublicationRepository(
         postConversation.replies(id, reveal, cursor)
     }
 
-    suspend fun replyToPost(id: Long, reveal: Boolean, body: String) = safeApiCall {
-        postConversation.reply(id, SocialReplyRequest(body.trim()), reveal)
+    suspend fun replyToPost(id: Long, reveal: Boolean, body: String, key: String) = safeApiCall {
+        postConversation.reply(id, SocialReplyRequest(body.trim()), reveal = reveal, idempotencyKey = key)
     }
 
     /** Reports the post [id], or its reply [replyId] when one is given. */

@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.app.notify.catchup
 
 import com.novelrealm.client.model.NotificationResponse
+import com.novelrealm.client.model.PageResponseNotificationResponse
 import com.novelrealm.mobile.app.notify.display.PushMessage
 import com.novelrealm.mobile.core.data.notification.CATCH_UP_PAGE_SIZE
 import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
@@ -33,7 +34,7 @@ class NotificationCatchUpTest {
 
     // What the server holds, by seq: an ask after a seq gets the unread ones above it, the oldest first.
     private var server: List<NotificationResponse> = emptyList()
-    private val asked = mutableListOf<Long>()
+    private val asked = mutableListOf<NotificationQuery>()
 
     @Before
     fun setUp() {
@@ -74,20 +75,23 @@ class NotificationCatchUpTest {
 
     @Test
     fun aFullPageAsksTheNextFromItsLastSeq() = runTest {
-        store.recordSeq(0)
+        assertTrue(catchUp.run())
         server = (1L..CATCH_UP_PAGE_SIZE + 3L).map { notification(id = it) }
 
-        catchUp.run()
+        assertTrue(catchUp.run())
 
-        assertEquals(listOf(0L, CATCH_UP_PAGE_SIZE.toLong()), asked)
-        assertEquals(CATCH_UP_PAGE_SIZE + 3, shown.size)
+        val seed = NotificationQuery(unreadOnly = false, after = 0, page = 0, size = 1)
+        val first = NotificationQuery(unreadOnly = true, after = 0, page = 0, size = CATCH_UP_PAGE_SIZE)
+
+        assertEquals(listOf(seed, first, first.copy(after = CATCH_UP_PAGE_SIZE.toLong())), asked)
+        assertEquals(server.map { it.seq }, shown.map { it.seq })
     }
 
     @Test
     fun aRunCutShortKeepsTheSeqOfWhatItShowed() = runTest {
         store.recordSeq(0)
         server = (1L..CATCH_UP_PAGE_SIZE + 3L).map { notification(id = it) }
-        api.onQuery = { query -> if (query.after > 0) throw IOException("offline") else answer(query) }
+        api.onQuery = { query -> if (query.after != 0L) throw IOException("offline") else answer(query) }
 
         assertFalse(catchUp.run())
 
@@ -111,13 +115,21 @@ class NotificationCatchUpTest {
 
         assertTrue(catchUp.run())
 
-        assertEquals(emptyList<Long>(), asked)
+        assertEquals(emptyList<NotificationQuery>(), asked)
     }
 
-    private fun answer(query: NotificationQuery) = if (query.after == 0L && !query.unreadOnly) {
-        notificationPage(server.sortedByDescending { it.seq }.take(query.size))
-    } else {
-        asked += query.after
-        notificationPage(server.filter { it.seq > query.after && !it.read }.sortedBy { it.seq }.take(query.size))
+    private fun answer(query: NotificationQuery): PageResponseNotificationResponse {
+        asked += query
+
+        val after = query.after
+        val matching = server.filter { !query.unreadOnly || !it.read }
+        val startingUnread = after == 0L && query.unreadOnly
+        val rows = if (after != null && (after > 0 || startingUnread)) {
+            matching.filter { it.seq > after }.sortedBy { it.seq }
+        } else {
+            matching.sortedByDescending { it.seq }
+        }
+
+        return notificationPage(rows.drop(query.page * query.size).take(query.size))
     }
 }

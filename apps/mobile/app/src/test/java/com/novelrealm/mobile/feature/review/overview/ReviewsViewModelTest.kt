@@ -6,15 +6,24 @@ import com.novelrealm.client.model.ReviewResponse
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.mobile.R
 import com.novelrealm.client.model.UpsertReviewRequest
+import com.novelrealm.mobile.core.data.chapter.ChapterRepository
+import com.novelrealm.mobile.core.data.link.LinkRepository
+import com.novelrealm.mobile.core.data.novel.NovelRepository
+import com.novelrealm.mobile.core.data.novel.NovelUpdate
 import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.data.review.FakeReviewApi
 import com.novelrealm.mobile.core.data.review.ReviewRepository
 import com.novelrealm.mobile.core.data.review.reviewPage
 import com.novelrealm.mobile.core.data.review.reviewResponse
 import com.novelrealm.mobile.core.data.review.reviewSummaryResponse
+import com.novelrealm.mobile.core.database.DatabaseFixture
+import com.novelrealm.mobile.core.database.SEED_TIME
+import com.novelrealm.mobile.core.database.chapters
+import com.novelrealm.mobile.core.database.novel
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -59,7 +68,41 @@ class ReviewsViewModelTest {
         onDeleteMine = { mine = null }
     }
 
-    private fun viewModel() = ReviewsViewModel(NOVEL_ID, ReviewRepository(reviewApi), SavedStateHandle())
+    private suspend fun viewModel(handle: SavedStateHandle = SavedStateHandle(),
+        repository: ReviewRepository = ReviewRepository(reviewApi)) =
+        ReviewsViewModel(NOVEL_ID, repository, handle, ChapterRepository(DatabaseFixture.open().handler))
+
+    @Test
+    fun anOlderReviewsSummaryKeepsTheTextVeiled() = runTest {
+        reviewApi.onSummary = { Json.decodeFromString("""{"average":4.0,"count":3,"distribution":{}}""") }
+
+        val state = viewModel().uiState.value
+
+        assertEquals(3L, state.summary?.count)
+        assertFalse(state.showReviewText)
+    }
+
+    @Test
+    fun aFinishedEditionOnThisPhoneOrAnotherDeviceRevealsTheReviews() = runTest {
+        val fixture = DatabaseFixture.open()
+        val novel = fixture.novel()
+        val chapters = fixture.chapters(novel.id, 2).map { it.id }
+        val marks = ChapterRepository(fixture.handler)
+        LinkRepository(fixture.handler).setNovelIds(novel.id, NOVEL_ID, 70)
+        NovelRepository(fixture.handler).update(NovelUpdate(novel.id) { chapterListCompleteAt = SEED_TIME })
+
+        val model = ReviewsViewModel(NOVEL_ID, ReviewRepository(reviewApi), SavedStateHandle(), marks)
+
+        assertFalse(model.uiState.value.showReviewText)
+        marks.setRead(chapters, true)
+        assertTrue(model.uiState.value.showReviewText)
+        marks.setRead(chapters, false)
+        assertFalse(model.uiState.value.showReviewText)
+
+        reviewApi.onSummary = { reviewSummaryResponse(count = 3).copy(reviewTextVisible = true) }
+        model.onAction(ReviewsAction.Returned)
+        assertTrue(model.uiState.value.showReviewText)
+    }
 
     @Test
     fun loadShowsTheFirstPageAndAnEmptyFormWhileTheUserHasNoReview() = runTest {
@@ -139,7 +182,7 @@ class ReviewsViewModelTest {
 
         val detached = mutableListOf<PostChange>()
         val repository = ReviewRepository(reviewApi) { detached += it }
-        val viewModel = ReviewsViewModel(NOVEL_ID, repository, SavedStateHandle())
+        val viewModel = viewModel(repository = repository)
 
         viewModel.onAction(ReviewsAction.Delete)
 
@@ -221,7 +264,7 @@ class ReviewsViewModelTest {
         val handle = SavedStateHandle()
         mine = reviewResponse(id = 9L, userId = USER_ID, rating = RATING, body = "Original")
 
-        val model = ReviewsViewModel(NOVEL_ID, ReviewRepository(reviewApi), handle)
+        val model = viewModel(handle)
         model.onAction(ReviewsAction.Rate(1))
         model.onAction(ReviewsAction.DiscardDraft)
 
@@ -235,10 +278,10 @@ class ReviewsViewModelTest {
         val handle = SavedStateHandle()
         mine = reviewResponse(id = 9L, userId = USER_ID, rating = RATING, body = "Original")
 
-        val first = ReviewsViewModel(NOVEL_ID, ReviewRepository(reviewApi), handle)
+        val first = viewModel(handle)
         first.onAction(ReviewsAction.ChangeBody("Brouillon"))
 
-        val recreated = ReviewsViewModel(NOVEL_ID, ReviewRepository(reviewApi), handle)
+        val recreated = viewModel(handle)
         recreated.onAction(ReviewsAction.Retry)
 
         assertEquals("Brouillon", recreated.uiState.value.myBody)

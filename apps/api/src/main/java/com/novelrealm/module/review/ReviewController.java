@@ -35,13 +35,14 @@ class ReviewController {
     ResponseEntity<PageResponse<ReviewResponse>> list(
             @PathVariable Long novelId,
             @RequestParam(defaultValue = FIRST_PAGE) int page,
-            @RequestParam(defaultValue = DEFAULT_PAGE_SIZE) int size) {
-        return ResponseEntity.ok(PageResponse.from(reviewService.listForNovel(novelId, page, size)));
+            @RequestParam(defaultValue = DEFAULT_PAGE_SIZE) int size,
+            Authentication authentication) {
+        return ResponseEntity.ok(PageResponse.from(reviewService.listForNovel(authentication.getName(), novelId, page, size)));
     }
 
     @GetMapping("/summary")
-    ResponseEntity<ReviewSummaryResponse> summary(@PathVariable Long novelId) {
-        return ResponseEntity.ok(reviewService.summarizeWithDistribution(novelId));
+    ResponseEntity<ReviewSummaryResponse> summary(@PathVariable Long novelId, Authentication authentication) {
+        return ResponseEntity.ok(reviewService.summarizeWithDistribution(authentication.getName(), novelId));
     }
 
     @GetMapping("/me")
