@@ -9,7 +9,7 @@ sealed interface PostAction {
     data class Read(val id: Long, val reveal: Boolean) : PostAction
     data class React(val post: SocialPostResponse, val reveal: Boolean) : PostAction
     data class Replies(val id: Long, val reveal: Boolean, val cursor: String?) : PostAction
-    data class Reply(val id: Long, val reveal: Boolean, val body: String, val before: Long? = null) : PostAction
+    data class Reply(val id: Long, val reveal: Boolean, val body: String) : PostAction
     data class Moderate(val post: SocialPostResponse, val command: PostModeration,
         val reason: ReportReason? = null) : PostAction
     data class ReportReply(val postId: Long, val reply: SocialReplyResponse, val reason: ReportReason) : PostAction

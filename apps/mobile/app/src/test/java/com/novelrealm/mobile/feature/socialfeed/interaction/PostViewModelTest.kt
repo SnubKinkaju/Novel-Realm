@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.socialfeed.interaction
 
+import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.client.api.MemberSafetyApi
 import com.novelrealm.client.api.PostConversationApi
 import com.novelrealm.client.api.SocialFeedApi
@@ -38,6 +39,7 @@ class PostViewModelTest {
     private var offline = true
     private var laterPage = false
     private var stored = false
+    private val submissionKeys = mutableListOf<String>()
     private val removedReplies = mutableListOf<Long>()
     private val reportedReplies = mutableListOf<Pair<Long, ReportReason?>>()
 
@@ -80,8 +82,14 @@ class PostViewModelTest {
             removedReplies += replyId
         }
 
-        override suspend fun reply(id: Long, socialReplyRequest: SocialReplyRequest, reveal: Boolean?):
-            SocialReplyResponse {
+        override suspend fun reply(id: Long, socialReplyRequest: SocialReplyRequest, reveal: Boolean?,
+            idempotencyKey: String?): SocialReplyResponse {
+            val key = requireNotNull(idempotencyKey)
+            val replay = key in submissionKeys
+            submissionKeys += key
+
+            if (replay) return this@PostViewModelTest.reply
+
             calls += PostAction.Reply(id, reveal == true, socialReplyRequest.body)
             stored = true
 
@@ -104,7 +112,8 @@ class PostViewModelTest {
     }
 
     private val posts = SocialPublicationRepository(feed, conversation, publication, safety, unusedApi())
-    private val model by lazy { PostViewModel(posts, members.members, members.relationships) }
+    private val saved = SavedStateHandle()
+    private val model by lazy { PostViewModel(posts, members.members, members.relationships, saved = saved) }
 
     @Test
     fun aWithdrawalKeepsThePageOpenUntilTheLastVisibleReplyIsRemoved() {
@@ -278,15 +287,45 @@ class PostViewModelTest {
     }
 
     @Test
-    fun findsAnUnacknowledgedReplyBeforeResubmittingTheDraft() {
+    fun aResubmittedDraftRecoversTheUnacknowledgedReplyWithoutPostingItTwice() {
         offline = false
 
         val send = PostAction.Reply(post.id, true, reply.body)
         model.onAction(send)
         model.onAction(send)
+        assertEquals(2, submissionKeys.size)
+        assertEquals(submissionKeys.first(), submissionKeys.last())
         assertEquals(1, calls.count { it == send })
         assertEquals(listOf(reply), model.uiState.value.replies)
         assertEquals(reply.id, model.uiState.value.sent)
+    }
+
+    @Test
+    fun aRestoredDraftRetriesItsOriginalKeyWithoutCountingTheReplyAgain() {
+        offline = false
+
+        val send = PostAction.Reply(post.id, true, reply.body)
+        model.onAction(send)
+
+        val restored = PostViewModel(posts, members.members, members.relationships, saved = saved)
+        restored.onAction(PostAction.Read(post.id, true))
+        restored.onAction(PostAction.Replies(post.id, true, null))
+        restored.onAction(send)
+
+        assertEquals(2, submissionKeys.size)
+        assertEquals(submissionKeys.first(), submissionKeys.last())
+        assertEquals(listOf(reply), restored.uiState.value.replies)
+        assertEquals(1L, restored.uiState.value.post?.replyCount)
+        assertEquals(reply.id, restored.uiState.value.sent)
+    }
+
+    @Test
+    fun aReplayedReplyOlderThanTheLoadedPageIsAlreadyInThePostsCount() {
+        val page = PostUiState(post = post.copy(replyCount = 21), replies = listOf(reply), nextCursor = "older")
+        val replay = page.withConfirmedReply(reply.copy(id = 9))
+
+        assertEquals(21L, replay.post?.replyCount)
+        assertEquals(9L, replay.sent)
     }
 
     private fun repeatAfterFailure(action: PostAction) {
