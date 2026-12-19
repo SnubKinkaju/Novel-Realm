@@ -11,101 +11,178 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.novelrealm.mobile.app.notify.delivery.PushComponentsOwner
-import com.novelrealm.mobile.core.designsystem.text.UiText
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import com.novelrealm.client.model.DirectAlertResponse
+import com.novelrealm.client.model.PreviewResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.app.notify.catchup.PushScheduler
+import com.novelrealm.mobile.app.notify.catchup.URGENT_DIRECT_WORK
+import com.novelrealm.mobile.app.notify.delivery.PushComponentsOwner
+import com.novelrealm.mobile.app.notify.display.createPushChannels
+import com.novelrealm.mobile.core.data.notification.PushStore
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assume.assumeTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class DirectMessageNotifierTest {
-    @Test
-    fun messagesShareOneNotificationThatOpensTheirConversation() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val context = instrumentation.targetContext.applicationContext
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
+    private val manager = NotificationManagerCompat.from(context)
+    private val display = DirectMessageNotifier(context)
+    private val store = PushStore(context.getSharedPreferences("direct_message_notifier_test", Context.MODE_PRIVATE))
+    private val account = 128L
+    private val sample = 4_294_967_297L
+    private val sentAt = System.currentTimeMillis() - 10_000
+
+    @Before
+    fun prepare() {
         assumeTrue(Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context,
                 Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
-        val args = InstrumentationRegistry.getArguments()
-        val chat = args.getString("conversation")?.toLong() ?: 4294967297L
-        val recipient = args.getString("recipient")?.toLong() ?: 1L
-        val id = args.getString("message")?.toLong() ?: 1L
-        val manager = NotificationManagerCompat.from(context)
-        val display = DirectMessageNotifier(context)
-        display.dismiss(chat)
+        createPushChannels(context)
+        store.clear()
+        store.startDirect(account, 0)
+        manager.cancel("dm:$sample", 0)
+        await(sample) { it == null }
+    }
 
-        val senderName = "QaVoisin"
-        val preview = "Nouveau message"
-        val push = DirectPush(chat, id, recipient, 129, senderName, UiText.Raw(preview))
+    @After
+    fun cleanUp() {
+        manager.cancel("dm:$sample", 0)
+        store.clear()
+    }
 
-        if (args.containsKey("conversation")) {
-            val components = (context as PushComponentsOwner).pushComponents
-            components.onMessage(mapOf("payloadType" to "DIRECT_MESSAGE", "conversationId" to chat.toString(),
-                "recipientId" to recipient.toString(), "messageId" to id.toString(), "senderId" to "129",
-                "senderName" to senderName, "preview" to preview))
+    @Test
+    fun aRoutineRefreshDoesNotReplaceAnUrgentDelivery() {
+        val scheduler = PushScheduler(context)
+        val jobs = WorkManager.getInstance(context)
+        scheduler.direct(urgent = true)
+
+        val urgent = jobs.getWorkInfosForUniqueWork(URGENT_DIRECT_WORK).get().single()
+
+        scheduler.direct()
+
+        val kept = jobs.getWorkInfosForUniqueWork(URGENT_DIRECT_WORK).get().single()
+        assertEquals(urgent.id, kept.id)
+        assertNotEquals(WorkInfo.State.CANCELLED, kept.state)
+    }
+
+    @Test
+    fun messagesShareOneNotificationThatOpensTheirConversation() {
+        val chat = InstrumentationRegistry.getArguments().getString("conversation")?.toLong()
+
+        if (chat != null) {
+            deliverToSignedInAccount(chat)
         } else {
-            display.show(push)
-            display.show(push.copy(messageId = id + 1))
+            val first = message(1, "First")
+            replace(first)
+            awaitText("First")
+            replace(first, message(2, "Second"))
+            assertEquals(listOf("First", "Second"), history(awaitText("Second")))
         }
 
-        instrumentation.waitForIdleSync()
-
-        val notifications = manager.activeNotifications.filter { it.tag == "dm:$chat" }
+        val tag = "dm:${chat ?: sample}"
+        val notifications = manager.activeNotifications.filter { it.tag == tag }
         assertEquals(1, notifications.size)
-        assertEquals("dm:$chat", notifications.single().notification.group)
+        assertEquals(tag, notifications.single().notification.group)
         assertNotNull(notifications.single().notification.contentIntent)
-
-        if (!args.containsKey("conversation")) display.dismiss(chat)
     }
 
     @Test
     fun hiddenMessageDropsThePreviewAndConversationHistory() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        assumeTrue(Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || ContextCompat.checkSelfPermission(
-            context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
-        val display = DirectMessageNotifier(context)
-        val push = DirectPush(47, 1, 128, 129, "Reader", UiText.Raw("Private text"))
-        display.dismiss(push.conversationId)
+        replace(message(1, "Private text"))
+        assertNotNull(history(awaitText("Private text")))
 
-        try {
-            display.show(push)
+        replace(message(1, "Private text", "HIDDEN"))
 
-            val first = context.awaitText(push, "Private text")
-            assertNotNull(NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(first))
+        val hidden = awaitText(context.getString(R.string.notification_direct_generic_title))
+        assertNull(NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(hidden))
 
-            display.show(push.copy(messageId = 2, preview = null))
+        replace(message(2, "", "POST"))
 
-            val hidden = context.awaitText(push, context.getString(R.string.notification_direct_generic_title))
-            assertNull(NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(hidden))
+        val attachment = context.getString(R.string.notification_direct_post)
+        assertEquals(listOf(attachment), history(awaitText(attachment)))
+    }
 
-            val attachment = R.string.notification_direct_post
-            display.show(push.copy(messageId = 3, preview = UiText.Resource(attachment)))
+    @Test
+    fun editingAndWithdrawingTheLastMessageUpdatesThePostedHistory() {
+        val first = message(1, "First")
+        replace(first, message(2, "Original"))
+        assertEquals(listOf("First", "Original"), history(awaitText("Original")))
 
-            val visible = context.awaitText(push, context.getString(attachment))
-            val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(visible)
-            assertEquals(listOf(context.getString(attachment)), style?.messages?.map { it.text.toString() })
-        } finally {
-            display.dismiss(push.conversationId)
+        replace(first, message(2, "Corrected"))
+        assertEquals(listOf("First", "Corrected"), history(awaitText("Corrected")))
+
+        replace(first)
+        assertEquals(listOf("First"), history(awaitText("First")))
+    }
+
+    @Test
+    fun readingElsewhereRemovesOnlyReadMessagesUntilTheConversationIsCaughtUp() {
+        val next = message(2, "Next")
+        replace(message(1, "Read elsewhere"), next)
+        assertEquals(listOf("Read elsewhere", "Next"), history(awaitText("Next")))
+
+        replace(next)
+
+        val remaining = await(sample) { history(it) == listOf("Next") }
+        assertEquals(listOf("Next"), history(remaining))
+
+        display.replace(account, emptyList(), store)
+        assertNull(await(sample) { it == null })
+    }
+
+    /** The optional device probe uses a real unread conversation and leaves its notification available to open. */
+    private fun deliverToSignedInAccount(chat: Long) {
+        val args = InstrumentationRegistry.getArguments()
+        val recipient = args.getString("recipient") ?: "1"
+        val id = args.getString("message") ?: "1"
+        val components = (context as PushComponentsOwner).pushComponents
+
+        components.onMessage(mapOf("payloadType" to "DIRECT_MESSAGE", "conversationId" to chat.toString(),
+            "recipientId" to recipient, "messageId" to id, "senderId" to "129",
+            "senderName" to "QaVoisin", "preview" to "Preview"))
+        await(chat) { (it?.extras?.getLong("direct-message-id") ?: 0L) >= id.toLong() }
+    }
+
+    private fun message(id: Long, text: String, kind: String = "TEXT") =
+        PreviewResponse(messageId = id, preview = text, previewKind = kind, sentAt = sentAt + id)
+
+    private fun replace(vararg messages: PreviewResponse) {
+        val alert = DirectAlertResponse(conversationId = sample, recipientId = account, senderId = 129,
+            senderName = "Reader", messages = messages.toList())
+
+        display.replace(account, listOf(alert), store)
+    }
+
+    private fun history(shown: Notification?): List<String>? = shown?.let {
+        NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(it)?.messages?.map { row ->
+            row.text.toString()
         }
     }
 
-    private fun Context.awaitText(push: DirectPush, expected: String): Notification {
-        val notifications = NotificationManagerCompat.from(this)
-        val deadline = SystemClock.elapsedRealtime() + 5_000
+    private fun awaitText(expected: String): Notification = requireNotNull(await(sample) {
+        it?.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString() == expected
+    })
+
+    private fun await(chat: Long, ready: (Notification?) -> Boolean): Notification? {
+        val deadline = SystemClock.elapsedRealtime() + 15_000
 
         do {
-            val child = notifications.activeNotifications.firstOrNull { it.tag == "dm:${push.conversationId}" }
-            val shown = child?.notification
+            val shown = manager.activeNotifications.firstOrNull { it.tag == "dm:$chat" }?.notification
 
-            if (shown?.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString() == expected) return shown
+            if (ready(shown)) return shown
 
             SystemClock.sleep(50)
         } while (SystemClock.elapsedRealtime() < deadline)
 
-        error("The expected direct message notification did not appear")
+        error("The expected direct message notification state did not appear")
     }
 }
