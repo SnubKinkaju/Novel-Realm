@@ -19,6 +19,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
@@ -66,6 +68,10 @@ class MessagingLiveRepository(
 
     /** The envelope and the tab dot follow the counts refreshed by the messaging screens while the feed is away. */
     val unreadConversations = mutableUnreadConversations.asStateFlow()
+
+    // A listener for alerts must not keep the live connection open after the screens stop collecting.
+    private val alerts = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val alertChanges = alerts.asSharedFlow()
 
     private var changes = 0L
 
@@ -138,6 +144,8 @@ class MessagingLiveRepository(
 
     private suspend fun FlowCollector<MessagingStreamResponse>.publish(event: MessagingStreamResponse) {
         if (event.kind != EventKind.TYPING) synchronized(unreadLock) { invalidateUnread() }
+
+        if (event.kind != EventKind.TYPING) alerts.tryEmit(Unit)
 
         emit(event)
     }
