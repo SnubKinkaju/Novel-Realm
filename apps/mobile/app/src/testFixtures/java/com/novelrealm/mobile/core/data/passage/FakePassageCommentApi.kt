@@ -45,10 +45,17 @@ class FakePassageCommentApi : PassageCommentApi {
         return onThread(block)
     }
 
+    val submissionKeys = mutableListOf<String?>()
+
     override suspend fun comment(
         chapterId: Long,
         createPassageCommentRequest: CreatePassageCommentRequest,
-    ): PassageCommentResponse = onComment(createPassageCommentRequest)
+        idempotencyKey: String?,
+    ): PassageCommentResponse {
+        submissionKeys += idempotencyKey
+
+        return onComment(createPassageCommentRequest)
+    }
 
     override suspend fun reactToComment(
         annotationId: Long,
