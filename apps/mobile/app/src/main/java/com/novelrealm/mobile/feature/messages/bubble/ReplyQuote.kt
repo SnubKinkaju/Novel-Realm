@@ -37,6 +37,8 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.ui.avatar.displayName
+import com.novelrealm.mobile.feature.messages.preview.avatar
 
 /** The share of the timeline's width a quote takes at most, narrower than the bubble that answers it. */
 private const val QUOTE_WIDTH = 0.7f
@@ -52,7 +54,7 @@ private val Tuck = NrSocialGeometry.replyInset
 @Composable
 internal fun ReplyContext(reply: ReplyResponse, item: BubbleItem, onJump: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val label = replyLabel(item.mine, reply.senderId != item.peer.id, item.peer.pseudo).resolve()
+    val label = replyLabel(item.mine, reply.senderId != item.peer.id, item.peer.avatar().displayName()).resolve()
     val excerpt = if (reply.removed) stringResource(R.string.messages_bubble_quote_removed_message)
         else reply.excerpt ?: stringResource(R.string.messages_bubble_quote_default_message)
     val description = stringResource(R.string.messages_bubble_quote_accessibility_description, label, excerpt)

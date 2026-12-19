@@ -27,7 +27,7 @@ interface ConversationCache {
     suspend fun cacheConversation(page: CachedConversation)
 }
 
-class ConversationRepository(private val api: DirectConversationApi, cache: MessagingCacheStore? = null) :
+class ConversationRepository(private val api: DirectConversationApi, private val cache: MessagingCacheStore? = null) :
     ConversationCache by KeptConversations(cache) {
     suspend fun list(folder: Mailbox, query: String = "", cursor: String? = null, limit: Int? = null) = safeApiCall {
         val filter = when (folder) {
@@ -36,7 +36,7 @@ class ConversationRepository(private val api: DirectConversationApi, cache: Mess
             Mailbox.Archived -> FilterConversations.ARCHIVED
         }
 
-        api.conversations(filter, query, cursor, limit)
+        api.conversations(filter, query, cursor, limit).also { cache?.refreshFormerMembers(it.items) }
     }
 
     /**
@@ -66,7 +66,9 @@ class ConversationRepository(private val api: DirectConversationApi, cache: Mess
 
     suspend fun open(memberId: Long) = safeApiCall { api.callOpen(DirectConversationRequest(memberId)) }
 
-    suspend fun get(id: Long) = safeApiCall { api.conversation(id) }
+    suspend fun get(id: Long) = safeApiCall {
+        api.conversation(id).also { cache?.refreshFormerMembers(listOf(it)) }
+    }
 
     suspend fun update(id: Long, change: PreferencesRequest) = safeApiCall { api.update(id, change) }
 

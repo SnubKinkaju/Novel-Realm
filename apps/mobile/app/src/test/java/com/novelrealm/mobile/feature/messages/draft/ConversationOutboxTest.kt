@@ -35,6 +35,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.HttpException
@@ -82,6 +83,25 @@ class ConversationOutboxTest {
 
         assertEquals(2, server.bodies.size)
         assertEquals(server.bodies.first(), server.bodies.last())
+    }
+
+    @Test
+    fun anOfflineSendStopsRetryingWhenTheRecipientLeaves() = runTest {
+        state = state.copy(draft = MessageDraft("Hello @Margaux", mentions = listOf(chat.member)))
+        outbox.send()
+
+        val pending = state.pending.single()
+
+        state = state.copy(chat = chat.copy(member = chat.member.copy(deleted = true)))
+        outbox.reconcile()
+        outbox.online()
+        outbox.retry(pending.clientId)
+
+        assertFalse(state.canWrite)
+        assertTrue(state.pending.single().failed)
+        assertTrue(state.pending.single().draft.mentions.isEmpty())
+        assertEquals("Hello @Margaux", state.pending.single().draft.text)
+        assertEquals(1, server.bodies.size)
     }
 
     @Test

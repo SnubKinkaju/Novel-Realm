@@ -33,6 +33,15 @@ class NewMessageViewModelTest {
     }
 
     @Test
+    fun aFormerMemberNeverAppearsAsARecipientEvenWithStaleDetails() {
+        val former = recent.copy(member = margaux.copy(deleted = true))
+        val state = NewMessageUiState(recents = listOf(former),
+            recentDetails = mapOf(margaux.id to candidate(margaux, MessagingReach.OPEN)))
+
+        assertTrue(state.rows().isEmpty())
+    }
+
+    @Test
     fun aSearchShowsOnlyItsResults() {
         val state = NewMessageUiState(query = "ken", recents = listOf(recent),
             candidates = listOf(candidate(kenji, MessagingReach.OPEN)))

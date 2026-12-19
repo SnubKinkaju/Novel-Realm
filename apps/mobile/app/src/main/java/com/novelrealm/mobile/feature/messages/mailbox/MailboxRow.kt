@@ -65,6 +65,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
+import com.novelrealm.mobile.core.ui.avatar.displayName
 import com.novelrealm.mobile.core.ui.date.LocalDay
 import com.novelrealm.mobile.core.ui.date.chatListTime
 import com.novelrealm.mobile.feature.messages.preview.avatar
@@ -151,7 +152,7 @@ private fun RowScope.PinnedName(chat: DirectConversationResponse) {
 
     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(NrSpace.xs),
         verticalAlignment = Alignment.CenterVertically) {
-        NrText(NrTextRole.Body, chat.member.pseudo, Modifier.weight(1f, fill = false),
+        NrText(NrTextRole.Body, chat.member.avatar().displayName(), Modifier.weight(1f, fill = false),
             NrTextOptions(color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 fontWeight = if (chat.unreadCount > 0) FontWeight.Bold else FontWeight.Medium))
 
@@ -238,15 +239,15 @@ private fun CountPill(count: Long, muted: Boolean) {
 private fun rowActions(row: MailboxRowSpec, events: MailboxRowEvents): List<NrMenuItemSpec> {
     val chat = row.chat
 
-    if (row.folder == Mailbox.Requests) return listOf(
+    if (row.folder == Mailbox.Requests) return listOfNotNull(
         NrMenuItemSpec(stringResource(R.string.messages_mailbox_accept_label), { events.answer(true) },
-            Icons.Outlined.Check),
+            Icons.Outlined.Check).takeUnless { chat.member.deleted },
         NrMenuItemSpec(stringResource(R.string.messages_mailbox_decline_label), { events.answer(false) },
             Icons.Outlined.Close),
         NrMenuItemSpec(stringResource(R.string.messages_mailbox_report_label), events.report,
             Icons.Outlined.OutlinedFlag),
         NrMenuItemSpec(stringResource(R.string.messages_mailbox_block_label), events.block, Icons.Outlined.Block,
-            destructive = true),
+            destructive = true).takeUnless { chat.member.deleted },
     )
 
     return listOfNotNull(
@@ -262,7 +263,7 @@ private fun rowActions(row: MailboxRowSpec, events: MailboxRowEvents): List<NrMe
             { events.change(MailboxCommand.Archive) },
             if (chat.archived) Icons.Outlined.Unarchive else Icons.Outlined.Archive),
         NrMenuItemSpec(stringResource(R.string.messages_mailbox_view_profile_label), events.profile,
-            Icons.Outlined.Person),
+            Icons.Outlined.Person).takeUnless { chat.member.deleted },
         NrMenuItemSpec(stringResource(R.string.messages_mailbox_delete_label), events.delete,
             Icons.Outlined.DeleteOutline, destructive = true),
     )

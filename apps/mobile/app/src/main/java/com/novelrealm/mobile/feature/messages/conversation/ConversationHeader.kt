@@ -1,7 +1,6 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.feature.messages.conversation
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,6 +27,8 @@ import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
+import com.novelrealm.mobile.core.ui.avatar.displayName
+import com.novelrealm.mobile.core.ui.avatar.profileLink
 import com.novelrealm.mobile.feature.messages.preview.avatar
 
 /** The bar of a conversation: the member, who types or is muted under the name, and the info button. */
@@ -37,14 +38,14 @@ internal fun ConversationHeader(chat: DirectConversationResponse, typing: Boolea
     onInfo: () -> Unit) {
     val peer = chat.member
     val colors = MaterialTheme.colorScheme
-    val viewProfile = stringResource(R.string.messages_conversation_view_profile_description)
+    val identity = peer.avatar()
 
     AppBar(titleContent = {
-        Row(Modifier.heightIn(min = NrSize.touch).clickable(onClickLabel = viewProfile) { nav.onMember(peer.id) },
+        Row(Modifier.heightIn(min = NrSize.touch).profileLink(identity) { nav.onMember(peer.id) },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
-            UserAvatar(peer.avatar(), NrSize.iconState)
+            UserAvatar(identity, NrSize.iconState)
             Column {
-                NrText(NrTextRole.Item, peer.pseudo,
+                NrText(NrTextRole.Item, identity.displayName(),
                     options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis))
 
                 when {

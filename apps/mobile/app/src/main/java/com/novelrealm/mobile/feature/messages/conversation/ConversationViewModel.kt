@@ -78,7 +78,7 @@ internal class ConversationViewModel(
             ConversationAction.Stop -> stop()
             ConversationAction.Refresh -> viewModelScope.launch { refresh() }
             ConversationAction.Older -> viewModelScope.launch { history.older() }
-            ConversationAction.Online -> viewModelScope.launch { outbox.online(); refresh() }
+            ConversationAction.Online -> viewModelScope.launch { refresh(); outbox.online() }
             is ConversationAction.Read -> viewModelScope.launch { signals.read(action.id) }
             is ConversationAction.Decide -> decide(action.accept)
             is ConversationAction.JumpToReply -> viewModelScope.launch { history.reach(action.id) }
@@ -149,20 +149,22 @@ internal class ConversationViewModel(
     /** The profile and the novels in common of the start card, and whether a first message gets through. */
     private suspend fun loadPeer() {
         val current = state.value
-        val peer = current.chat?.member?.id ?: memberId.takeIf { current.refused } ?: return
+        val peer = current.chat?.member?.id ?: memberId.takeIf { current.refused }
 
-        if (peer == peerLoaded) return
+        if (peer == null || current.peerDeleted || peer == peerLoaded) return
 
         peerLoaded = peer
 
         val profile = directory.profile(peer).dataOrNull()
-        state.update { it.copy(profile = profile) }
+        state.update { if (it.peerDeleted) it else it.copy(profile = profile) }
+        loadCandidate(peer, current.chat == null || current.chat.status == ConversationStatus.DRAFT)
+    }
 
+    private suspend fun loadCandidate(peer: Long, draft: Boolean) {
         val candidate = directory.candidate(peer).dataOrNull()
-        val draft = current.chat == null || current.chat.status == ConversationStatus.DRAFT
 
         state.update {
-            it.copy(reach = candidate?.reach, common = candidate?.commonNovels,
+            if (it.peerDeleted) it else it.copy(reach = candidate?.reach, common = candidate?.commonNovels,
                 focusField = if (draft) it.chat?.status == ConversationStatus.DRAFT else it.focusField)
         }
     }
@@ -172,7 +174,7 @@ internal class ConversationViewModel(
 
         if (!accept) state.update { it.copy(exit = ConversationExit.Refuse) }
 
-        if (!accept || state.value.busy) return
+        if (!accept || state.value.busy || state.value.peerDeleted) return
 
         state.update { it.copy(busy = true) }
         viewModelScope.launch {

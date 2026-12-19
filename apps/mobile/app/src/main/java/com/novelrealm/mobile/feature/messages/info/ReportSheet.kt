@@ -33,7 +33,8 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 internal data class ReportStep(val messageId: Long? = null, val sending: String? = null, val sent: Boolean = false,
     val failed: Boolean = false)
 
-internal data class ReportEvents(val onReason: (String) -> Unit, val onBlock: () -> Unit, val onClose: () -> Unit)
+internal data class ReportEvents(val onReason: (String) -> Unit, val onBlock: () -> Unit, val onClose: () -> Unit,
+    val canBlock: Boolean = true)
 
 /** The report as a sheet of its own, from a message or from a request of the list. */
 @Composable
@@ -85,7 +86,7 @@ private fun ReportThanks(peer: String, events: ReportEvents) {
         NrText(NrTextRole.Secondary, stringResource(com.novelrealm.mobile.R.string.messages_report_thanks_message),
             options = NrTextOptions(color = MaterialTheme.colorScheme.onSurfaceVariant))
         PillRow {
-            NrPillButton(NrPillSpec(
+            if (events.canBlock) NrPillButton(NrPillSpec(
                 stringResource(com.novelrealm.mobile.R.string.messages_block_confirm_title, peer),
                 NrPillStyle.Outlined), events.onBlock)
             NrPillButton(NrPillSpec(stringResource(com.novelrealm.mobile.R.string.common_close)), events.onClose)

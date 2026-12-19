@@ -30,7 +30,7 @@ internal fun DirectMessageResponse.reactors(peer: DirectMemberResponse, me: Dire
     List<ReactorResponse> = reactions.map { reaction ->
 
     if (reaction.userId == peer.id) ReactorResponse(avatarUrl = peer.avatarUrl, emoji = reaction.emoji, mine = false,
-        pseudo = peer.pseudo, userId = peer.id)
+        pseudo = peer.pseudo, userId = peer.id, authorDeleted = peer.deleted)
     else ReactorResponse(avatarUrl = me?.avatarUrl, emoji = reaction.emoji, mine = true,
         pseudo = meLabel, userId = me?.id ?: reaction.userId)
 }

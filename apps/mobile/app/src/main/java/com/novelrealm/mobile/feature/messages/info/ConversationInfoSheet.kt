@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.feature.messages.info
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,6 +39,8 @@ import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
+import com.novelrealm.mobile.core.ui.avatar.displayName
+import com.novelrealm.mobile.core.ui.avatar.profileLink
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
 import com.novelrealm.mobile.feature.messages.conversation.ConversationUiState
 import com.novelrealm.mobile.feature.messages.preview.avatar
@@ -55,7 +56,7 @@ internal data class InfoSheetEvents(val send: (ConversationAction) -> Unit, val 
 internal fun ConversationInfoSheet(state: ConversationUiState, step: InfoStep, events: InfoSheetEvents,
     modifier: Modifier = Modifier) {
     val chat = state.chat ?: return
-    val peer = chat.member.pseudo
+    val peer = chat.member.avatar().displayName()
     val close = {
         if (step == InfoStep.Report) events.send(ConversationAction.DismissReport)
         events.close()
@@ -63,10 +64,11 @@ internal fun ConversationInfoSheet(state: ConversationUiState, step: InfoStep, e
 
     NrSheet(NrSheetSpec(stringResource(com.novelrealm.mobile.R.string.messages_conversation_title),
         initiallyExpanded = true, allowPartial = false), close, modifier) {
-        when (step) {
+        when (if (state.peerDeleted && step == InfoStep.Block) InfoStep.Menu else step) {
             InfoStep.Menu -> InfoRows(chat, events)
             InfoStep.Report -> ReportContent(state.reportStep ?: ReportStep(), peer, ReportEvents(
-                { events.send(ConversationAction.Report(it)) }, { events.step(InfoStep.Block) }, close))
+                { events.send(ConversationAction.Report(it)) }, { events.step(InfoStep.Block) }, close,
+                canBlock = !state.peerDeleted))
             InfoStep.Block -> BlockStep(peer, state.blocking, BlockEvents({ events.send(ConversationAction.Block) },
                 { events.step(InfoStep.Menu) }))
         }
@@ -100,8 +102,10 @@ private fun InfoRows(chat: DirectConversationResponse, events: InfoSheetEvents) 
                 events.step(InfoStep.Report)
             })
 
-        InfoRow(stringResource(com.novelrealm.mobile.R.string.messages_conversation_block_member_label,
-            chat.member.pseudo), Icons.Outlined.Block, { events.step(InfoStep.Block) }, true)
+        if (!chat.member.deleted) {
+            InfoRow(stringResource(com.novelrealm.mobile.R.string.messages_conversation_block_member_label,
+                chat.member.pseudo), Icons.Outlined.Block, { events.step(InfoStep.Block) }, true)
+        }
 
         if (sorted) InfoRow(stringResource(com.novelrealm.mobile.R.string.messages_mailbox_delete_label),
             Icons.Outlined.DeleteOutline,
@@ -127,15 +131,16 @@ private fun SortingRows(chat: DirectConversationResponse, events: InfoSheetEvent
 @Composable
 private fun PeerRow(chat: DirectConversationResponse, open: () -> Unit) {
     val profileLabel = stringResource(com.novelrealm.mobile.R.string.messages_conversation_view_profile_description)
-    Row(Modifier.fillMaxWidth().clickable(onClickLabel = profileLabel, onClick = open)
+    val identity = chat.member.avatar()
+    Row(Modifier.fillMaxWidth().profileLink(identity, open)
         .heightIn(min = NrSize.twoLineRow).padding(horizontal = NrSpace.lg, vertical = NrSpace.md)
         .semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(NrSpace.md), verticalAlignment = Alignment.CenterVertically) {
-        UserAvatar(chat.member.avatar(), NrSize.touch)
+        UserAvatar(identity, NrSize.touch)
         Column {
-            NrText(NrTextRole.Item, chat.member.pseudo,
+            NrText(NrTextRole.Item, identity.displayName(),
                 options = NrTextOptions(color = MaterialTheme.colorScheme.onSurface))
-            NrText(NrTextRole.Secondary, profileLabel,
+            if (!identity.deleted) NrText(NrTextRole.Secondary, profileLabel,
                 options = NrTextOptions(color = MaterialTheme.colorScheme.primary))
         }
     }

@@ -26,9 +26,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.jumptolatest.NrJumpToLatest
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.ui.date.LocalDay
 import com.novelrealm.mobile.core.ui.date.rememberLocalDay
@@ -98,8 +100,11 @@ private fun TimelineRow(item: TimelineItem, context: TimelineRowContext, slots: 
             context.flashing == item.message.id), context.events,
             modifier.padding(top = if (item.newCluster) NrSpace.md else NrSpace.hair))
         is TimelineItem.Divider -> TimeDivider(item.at, context.day, modifier)
-        is TimelineItem.Status -> StatusLine(item, { id -> context.events.send(ConversationAction.Retry(id)) },
-            modifier)
+        is TimelineItem.Status -> {
+            val status = if (state.peerDeleted && item.send == SendStatus.Failed)
+                item.copy(text = UiText.Resource(R.string.messages_status_unsent), clientId = null) else item
+            StatusLine(status, { id -> context.events.send(ConversationAction.Retry(id)) }, modifier)
+        }
         TimelineItem.Typing -> TypingBubble(chat.member.pseudo, modifier)
         TimelineItem.Older -> OlderLoader(state, { context.events.send(ConversationAction.Older) }, modifier)
         TimelineItem.Start -> Box(modifier) { slots.start() }

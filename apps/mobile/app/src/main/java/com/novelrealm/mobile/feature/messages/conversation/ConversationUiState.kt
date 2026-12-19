@@ -60,7 +60,9 @@ internal data class ConversationUiState(
     val reportStep: ReportStep? = null,
     val blocking: Boolean = false,
 ) {
-    val canWrite get() = !closedToYou && chat?.status in setOf(ConversationStatus.DRAFT, ConversationStatus.ACTIVE)
+    val peerDeleted get() = chat?.member?.deleted == true
+    val canWrite get() = !peerDeleted && !closedToYou &&
+        chat?.status in setOf(ConversationStatus.DRAFT, ConversationStatus.ACTIVE)
     val incoming get() = chat?.status == ConversationStatus.INCOMING_REQUEST
     val outgoing get() = chat?.status == ConversationStatus.OUTGOING_REQUEST
     val firstRequest get() = reach == MessagingReach.REQUEST && chat?.status == ConversationStatus.DRAFT
