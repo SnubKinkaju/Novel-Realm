@@ -25,7 +25,16 @@ data class CachedInbox(val rows: List<DirectConversationResponse>, val next: Str
 /** A conversation and its latest messages as they last loaded. */
 @Serializable
 data class CachedConversation(val chat: DirectConversationResponse, val messages: List<DirectMessageResponse>,
-    val before: Long? = null)
+    val before: Long? = null, val quoteMarksChecked: Boolean = false) {
+    /** Older caches could lose a received quote's mark on withdrawal. Keep a local veil until the first refresh. */
+    fun initialMessages(): List<DirectMessageResponse> = if (quoteMarksChecked) messages else messages.map { message ->
+        val share = message.share
+
+        if (message.senderId == chat.member.id && share?.quoteText != null) {
+            message.copy(share = share.copy(spoiler = true))
+        } else message
+    }
+}
 
 /** Leave the words intact and drop links to a member who no longer has a profile. */
 internal fun DirectMessageResponse.withoutProfile(member: DirectMemberResponse): DirectMessageResponse = copy(

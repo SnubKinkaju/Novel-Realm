@@ -35,8 +35,8 @@ internal class ConversationHistory(private val updates: ConversationUpdates,
 
         val page = chats.cachedConversation(address.id) ?: return
         updates.submit {
-            if (it.chat != null) it else it.copy(chat = page.chat, messages = page.messages, before = page.before,
-                loading = false)
+            if (it.chat != null) it else it.copy(chat = page.chat, messages = page.initialMessages(),
+                before = page.before, loading = false)
         }
     }
 
@@ -82,7 +82,9 @@ internal class ConversationHistory(private val updates: ConversationUpdates,
         updates.submit { it.copy(chat = chat, messages = visible, before = before, loading = false, error = null,
             revealed = revealed.intersect(visible.filter { row -> row.share?.spoilerHidden == false }
                 .map { row -> row.id }.toSet())) }
-        chats.cacheConversation(CachedConversation(chat, visible, before))
+
+        // A reveal belongs to this open conversation only. The next opening starts from the server's original page.
+        chats.cacheConversation(CachedConversation(chat, rows.toList(), before, quoteMarksChecked = true))
     }
 
     suspend fun older(): Boolean = reads.withLock {

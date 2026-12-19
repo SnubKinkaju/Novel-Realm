@@ -17,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,25 +59,19 @@ import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
 
 /** What a message shows: a bubble of text, or, without one, an emoji run, a GIF or a shared card. */
 @Composable
-internal fun BubbleBody(item: BubbleItem, events: BubbleEvents, hold: () -> Unit = {}) {
+internal fun BubbleBody(item: BubbleItem, events: BubbleEvents, controls: BubbleControls) {
     val msg = item.message
     val share = msg.share
     val post = msg.post
-    var unveiled by remember(msg.id) { mutableStateOf(false) }
-    val veil = msg.veil(item.mine, unveiled)
-    val reveal = {
-        unveiled = true
-
-        if (share?.spoilerHidden == true || post?.spoilerHidden == true) events.send(ConversationAction.Reveal(msg.id))
-    }
+    val veil = item.veil
 
     when {
         msg.removed -> RemovedBubble(item)
-        post != null -> PostShareCard(post, Modifier.width(ShareWidth), veil, reveal)
-        share != null && veil != null -> HiddenShareCard(share, veil, reveal)
+        post != null -> PostShareCard(post, Modifier.width(ShareWidth), veil, controls.reveal)
+        share != null && veil != null -> HiddenShareCard(share, veil, controls.reveal)
         share != null && msg.kind == MessageKind.QUOTE && !share.quoteText.isNullOrBlank() ->
             events.nav.quoteCard(share, Modifier.width(NrSize.gridMin * 2).clip(MaterialTheme.shapes.large))
-        share != null -> ShareCard(share, Modifier.shareGestures(item, events, hold))
+        share != null -> ShareCard(share, Modifier.shareGestures(item, events, controls.hold))
         msg.gifUrl != null -> MessageGif(msg, item, events)
         isEmojiOnly(msg.text) -> NrText(NrTextRole.Display, msg.text.orEmpty().trim())
         else -> TextBubble(item, events)
@@ -158,11 +151,17 @@ private fun MessageGif(msg: DirectMessageResponse, item: BubbleItem, events: Bub
 }
 
 /** The veil of the card a message shares, a post or a book, or null while it shows. */
-private fun DirectMessageResponse.veil(mine: Boolean, revealed: Boolean): NrVeilReason? =
-    post?.let { veilOf(it.spoilerHidden, it.spoiler, mine, revealed) }
-        ?: share?.let { veilOf(it.spoilerHidden, it.spoiler, mine, revealed) }
+internal val BubbleItem.veil: NrVeilReason?
+    get() = message.post?.let { veilOf(it.spoilerHidden, it.spoiler, mine, revealed) }
+        ?: message.share?.let { veilOf(it.spoilerHidden, it.spoiler, mine, revealed) }
 
-/** What a tap on a message does: a card opens what it shares, any other message shows its time. */
+/** One tap lifts the local mark and requests any text the server withheld. */
+internal fun BubbleItem.reveal(events: BubbleEvents, liftMark: () -> Unit) {
+    liftMark()
+
+    if (veil == NrVeilReason.Beyond) events.send(ConversationAction.Reveal(message.id))
+}
+
 /**
  * A shared book opens on the tap itself: its card waits for no second tap, which would heart the message, and a long
  * press still holds the message.
