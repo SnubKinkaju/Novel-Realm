@@ -158,6 +158,7 @@ public class ConversationService {
         jdbc.sql("UPDATE dm_member SET pinned = false, archived = false WHERE conversation_id = ? AND user_id = ?")
                 .params(conversation, viewer).update();
         stream.changed(context, null, EventKind.CONVERSATION, false);
+        stream.refreshAlerts(viewer);
     }
 
     @Transactional
@@ -179,6 +180,7 @@ public class ConversationService {
         jdbc.sql("UPDATE dm_member SET state = ? WHERE conversation_id = ? AND user_id = ?")
                 .params(accept ? "ACTIVE" : "DECLINED", conversation, viewer).update();
         stream.changed(context, null, EventKind.CONVERSATION, accept);
+        stream.refreshAlerts(viewer);
     }
 
     @Transactional
@@ -209,6 +211,10 @@ public class ConversationService {
                 """).param(1, request.muted()).param(2, request.pinned()).param(3, request.archived())
                 .param(4, conversation).param(5, viewer).update();
         stream.changed(context, null, EventKind.CONVERSATION, false);
+
+        if (request.muted() != null) {
+            stream.refreshAlerts(viewer);
+        }
     }
 
     @Transactional
@@ -239,6 +245,10 @@ public class ConversationService {
                     seen_id = greatest(seen_id, ?) WHERE conversation_id = ? AND user_id = ?
                 """).params(read ? message : 0, shareDelivery ? message : 0, shareRead ? message : 0, conversation, viewer).update();
         stream.changed(context, message, EventKind.RECEIPT, publicChange);
+
+        if (read && message > rows.readId()) {
+            stream.refreshAlerts(viewer);
+        }
     }
 
     @Transactional

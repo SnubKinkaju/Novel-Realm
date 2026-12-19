@@ -20,6 +20,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.module.messaging.access.MessagingErrorKind;
+import com.novelrealm.module.messaging.delivery.DirectAlertResponse;
+import com.novelrealm.module.messaging.delivery.MessagingPushService;
 import com.novelrealm.platform.web.CursorPageResponse;
 
 @RestController
@@ -30,10 +32,14 @@ class DirectConversationController {
     private final ConversationService conversations;
     private final ConversationInboxService inbox;
 
-    DirectConversationController(MessagingAccessService access, ConversationService conversations, ConversationInboxService inbox) {
+    private final MessagingPushService push;
+
+    DirectConversationController(MessagingAccessService access, ConversationService conversations, ConversationInboxService inbox,
+            MessagingPushService push) {
         this.access = access;
         this.conversations = conversations;
         this.inbox = inbox;
+        this.push = push;
     }
 
     @GetMapping
@@ -42,6 +48,11 @@ class DirectConversationController {
             @RequestParam(defaultValue = "") String q, @RequestParam(required = false) @Nullable String cursor,
             @RequestParam(defaultValue = "20") int limit, Authentication auth) {
         return inbox.list(access.viewer(auth.getName()), filter, q, cursor, limit);
+    }
+
+    @GetMapping("/alerts")
+    CursorPageResponse<DirectAlertResponse> alerts(@RequestParam(defaultValue = "0") long after, Authentication auth) {
+        return push.unread(access.viewer(auth.getName()), after);
     }
 
     @PostMapping

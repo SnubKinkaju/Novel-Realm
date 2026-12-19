@@ -58,6 +58,7 @@ public class MessageInteractionService {
 
         writer.replaceMentions(id, viewer, MessageContentValidator.mentions(request.mentionedUserIds()));
         stream.changed(context, id, EventKind.UPDATED, true);
+        stream.refreshAlerts(context.peer());
     }
 
     public void unsend(long viewer, long conversation, long id) {
@@ -82,6 +83,7 @@ public class MessageInteractionService {
         jdbc.sql("DELETE FROM dm_mention WHERE message_id = ?").param(id).update();
         jdbc.sql("DELETE FROM dm_reaction WHERE message_id = ?").param(id).update();
         stream.changed(context, id, EventKind.UPDATED, true);
+        stream.refreshAlerts(context.peer());
     }
 
     public void hide(long viewer, long conversation, long id) {
@@ -93,6 +95,7 @@ public class MessageInteractionService {
 
         if (changed > 0) {
             stream.changed(context, id, EventKind.UPDATED, false);
+            stream.refreshAlerts(viewer);
         }
     }
 

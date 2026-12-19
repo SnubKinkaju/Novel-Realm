@@ -11,6 +11,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.novelrealm.module.account.directory.AccountDeletedEvent;
 import com.novelrealm.module.messaging.access.ConversationAccessProjection;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
+import com.novelrealm.module.messaging.delivery.DirectAlertEvent;
 import com.novelrealm.module.messaging.stream.MessagingEvent.EventKind;
 import com.novelrealm.platform.stream.EventStreamService;
 
@@ -46,6 +47,10 @@ public class MessagingStreamService {
         if (peer && !context.peerDeleted() && !context.peerState().equals("DECLINED")) {
             events.publishEvent(new MessagingEvent(context.peer(), context.id(), message, kind, null));
         }
+    }
+
+    public void refreshAlerts(long recipient) {
+        events.publishEvent(new DirectAlertEvent(recipient));
     }
 
     public void typing(ConversationAccessProjection context, boolean typing) {

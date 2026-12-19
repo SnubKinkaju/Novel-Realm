@@ -98,6 +98,9 @@ public class MessageWriterService {
                 .query(Long.class).single();
 
         replaceMentions(id, viewer, content.mentions());
+        // A message received while muted must not ring later, even if its push is delayed until after unmute.
+        jdbc.sql("UPDATE dm_member SET alert_after_id = ? WHERE conversation_id = ? AND user_id = ? AND muted")
+                .params(id, conversation, context.peer()).update();
         stream.changed(context, id, EventKind.MESSAGE, true);
         events.publishEvent(new DirectPushEvent(context.peer(), conversation, id));
 
