@@ -24,7 +24,7 @@ UNION ALL
 
 -- contype is "char", not text: without the cast, PostgreSQL cannot choose an || operator and rejects the query.
 SELECT 'contrainte ' || rel.relname || '.' || con.conname || ' ' || con.contype::text
-       || CASE WHEN rel.relname LIKE 'social\_%' OR rel.relname LIKE 'dm\_%' THEN ' ' || pg_get_constraintdef(con.oid) ELSE '' END
+       || CASE WHEN rel.relname = 'users' OR rel.relname LIKE 'social\_%' OR rel.relname LIKE 'dm\_%' THEN ' ' || pg_get_constraintdef(con.oid) ELSE '' END
   FROM pg_constraint con
   JOIN pg_class rel ON rel.oid = con.conrelid
   JOIN pg_namespace nsp ON nsp.oid = rel.relnamespace
