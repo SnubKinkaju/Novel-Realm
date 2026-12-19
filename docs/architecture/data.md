@@ -1,6 +1,6 @@
 # The data model
 
-The API keeps everything it knows in one PostgreSQL 18 database, whose schema is written by hand in SQL under `db/`. This page describes how that schema is built and changed, which module of the API writes each of its 47 tables and the tables of each domain with their keys. The modules themselves are explained in [The API and its modules](api.md), and the reasons for a hand-written schema in [decision record 0006](../decisions/0006-write-the-schema-by-hand-with-replayable-migrations.md).
+The API keeps everything it knows in one PostgreSQL 18 database, whose schema is written by hand in SQL under `db/`. This page describes how that schema is built and changed, which module of the API writes each of its 48 tables and the tables of each domain with their keys. The modules themselves are explained in [The API and its modules](api.md), and the reasons for a hand-written schema in [decision record 0006](../decisions/0006-write-the-schema-by-hand-with-replayable-migrations.md).
 
 ## Schema and migrations
 
@@ -9,6 +9,9 @@ The API keeps everything it knows in one PostgreSQL 18 database, whose schema is
 A database already in service changes through `db/migrations/`, one dated file per change. The local-first rebuild squashed every earlier migration into one, `2026-12-16_26_local_first.sql`, which takes a database migrated before it to the schema of `01_init.sql`, its data copied to the tables of the sync on the way, and the changes after it add their own dated files. Every migration can be played again on a database that already has it, so `mise db:migrate` plays all of them each time, in the order of their names, after the backup that `mise db:backup` takes, and only the missing ones take effect. The deployment plays them the same way: `tools/server/deploy.sh` runs the migrations of a release before it starts its images, and [Releases and deployment](../operations/deployment.md) says what a rollback does with them. The reviewer rules `backend-migrations-idempotent` and `backend-sql-semantics` judge a new migration.
 
 A structural change therefore appears twice, as a new migration and in `db/init/01_init.sql`. `mise db:check-schema` builds one throwaway database from the init alone and another from the init followed by every migration, then compares their columns, indexes and constraints through the readable fingerprint that `db/schema_snapshot.sql` prints. It is a task you run by hand: no Weaver check and no CI job runs it. The Weaver check `change-scan` refuses an edit to a migration that existed before the task (rule `applied-migrations-frozen`) and lists every change of the schema for the owner (rule `schema-changes-flagged`).
+
+> [!IMPORTANT]
+> During the rollout of `2026-12-19_27_deleted_authors.sql`, keep `DELETE /api/users/me` unavailable. Apply the migration, then deploy the updated API to every instance. Verify that no instance still deletes the `users` row before reopening the endpoint and releasing the clients. An older API can cascade deletes through conversations and replies. The migration cannot recover rows already removed.
 
 ## Tables by module
 
@@ -28,7 +31,7 @@ The following table gives the tables each module writes and the section of this 
 | `release` | none: it answers from its configuration with the release the server runs | |
 | `review` | `review` | [Catalogue](#catalogue) |
 | `sync` | `member_sync_state`, `sync_batch`, `sync_device`, `member_novel`, `member_chapter`, `member_category`, `member_novel_category`, `member_history_clear`, `member_preference`, `member_cover` | [Sync](#sync) |
-| `social` | `social_post`, `social_media`, `social_hidden_post`, `social_post_receipt`, `social_reaction`, `social_reply`, `social_report`, `social_preference`, `social_shared_shelf`, `social_showcase`, `social_follow`, `social_restriction`, `social_suggestion_dismissal` | [Feed](#feed), [Members and follows](#members-and-follows) |
+| `social` | `social_post`, `social_media`, `social_hidden_post`, `social_post_receipt`, `social_reaction`, `social_reply`, `social_report`, `social_preference`, `social_shared_shelf`, `social_showcase`, `social_follow`, `social_retained_reader`, `social_restriction`, `social_suggestion_dismissal` | [Feed](#feed), [Members and follows](#members-and-follows) |
 
 The diagrams below show keys and the columns that give a table its shape, not every column. A table of another domain appears as an empty box, and almost every table also names a member in `users`, so a diagram leaves out the links to `users` that would add nothing to its shape. A solid line is a foreign key; a dotted line is a reference the schema does not enforce, which the text beside the diagram explains.
 
@@ -229,12 +232,14 @@ erDiagram
 
 What a member shows of themselves lives in `social_preference`: a private profile, a shared library, the comments and statistics shown, the accent, the pinned post and the `spoiler_mode` the spoiler gate reads. A member shares chosen categories of their synced library through `social_shared_shelf`, whose composite foreign key to `member_category (user_id, id)` limits it to their own, and which loses a category its member deletes or merges into another, and shows up to three novels in `social_showcase`. A follow is `REQUESTED` while a private member has not accepted it and `FOLLOWING` after. `social_restriction` holds the blocks and mutes, and `social_suggestion_dismissal` the members a member no longer wants suggested.
 
-Three SQL functions answer the questions of privacy from these tables. `social_blocked` says whether either member blocked the other, `social_hidden` adds the mutes and the member reports of the viewer, and `social_can_read` says whether a viewer may read a member: themselves, or a member not hidden whose profile is public or whom the viewer follows. [Security and privacy](security.md) explains how the modules use them.
+`social_blocked` checks for blocks in either direction. `social_hidden` also checks the viewer's mutes and member reports. `social_can_read` applies these restrictions and the audience rules to [retained publications](security.md#privacy-and-blocking).
+
+Before removing follows, requests and their notices, the server copies a private author's approved followers into `social_retained_reader`. It keeps `private_profile` even when the approved audience is empty. Each grant belongs to the original viewer id and disappears when that viewer closes their account. Pending requests confer no access. The grants allow readers to see existing posts and replies without adding anyone to their follow lists.
 
 ```mermaid
 erDiagram
   accTitle: Tables of the members and their follows
-  accDescr: A member has preferences, shared shelves, a showcase of novels, follows, restrictions and dismissed suggestions.
+  accDescr: A member has preferences, shared shelves, a showcase of novels, follows, restrictions and dismissed suggestions. Approved readers retain access to a private author's publications after closure.
   users ||--o| social_preference : "sets"
   social_post |o--o{ social_preference : "is pinned in"
   users ||--o{ social_shared_shelf : "shares"
@@ -243,6 +248,8 @@ erDiagram
   novels ||--o{ social_showcase : "is shown in"
   users ||--o{ social_follow : "follows"
   users ||--o{ social_follow : "is followed"
+  users ||--o{ social_retained_reader : "wrote for"
+  users ||--o{ social_retained_reader : "may still read"
   users ||--o{ social_restriction : "restricts"
   users ||--o{ social_suggestion_dismissal : "dismisses"
   social_preference {
@@ -267,6 +274,10 @@ erDiagram
     bigint followed_id FK, UK
     varchar status "REQUESTED or FOLLOWING"
   }
+  social_retained_reader {
+    bigint author_id PK, FK
+    bigint viewer_id PK, FK
+  }
   social_restriction {
     bigint owner_id PK, FK
     bigint member_id PK, FK
@@ -282,7 +293,7 @@ erDiagram
 
 A conversation is direct or a group, though the API opens direct ones only. A direct conversation names its two members in `direct_low` and `direct_high`, the lower id first, and a unique constraint on the pair keeps one conversation per two members. Each member has a row in `dm_member`, with its state (`REQUEST` for a recipient who does not follow the sender, until they accept), its pinned, muted and archived flags and the last message it read, received and saw. A message points at its sender through `dm_member`, so only a member of the conversation can write in it, and `client_id`, unique per sender, lets the app's outbox send a message again without doubling it.
 
-A message that shares a novel, a chapter, a quote or a post keeps its ids without a foreign key and copies what it shows (the title, the chapter number, the cover, the quoted text), so that it stays readable when the shared item changes or goes. `dm_hidden` holds the messages a member removed from their own view, one by one or by deleting the conversation, and `dm_settings` who may write to a member and whether read receipts and push previews are on. [Direct messages](../features/messaging.md) explains the feature.
+A shared novel, chapter or quote carries its ids and a snapshot of the details shown in the message. A post carries only its id, so the server can check the reader's access each time. `dm_hidden` records what a member hid from their own view. `dm_settings` controls who may write and whether to show receipts and push previews. [Direct messages](../features/messaging.md) explains what remains visible after account closure.
 
 ```mermaid
 erDiagram
@@ -427,7 +438,9 @@ erDiagram
 
 ## Accounts and notifications
 
-`users` holds the accounts. An email is unique without regard to case, through a unique index on `lower(email)`, and `provider` says whether the account signs in with a password or with Google, in which case `password` is null. `sessions_valid_from` is the moment before which a session token of the account is refused, which a password change moves; [Security and privacy](security.md) explains sessions. `auto_library_update` is the member's choice of the automatic update of the library, off until the member turns it on: only a member who turned it on is told of new chapters, as [Notifications](../features/notifications.md#the-bell) explains. No column marks an administrator: the rights come from the `app.admin-emails` setting.
+`users.deleted_at` is null for an active account. The unique index on `lower(email)` makes addresses unique regardless of case. `provider` identifies password or Google sign-in. `sessions_valid_from` changes when a member resets their password. Administrator access comes from `app.admin-emails`. [Security and privacy](security.md) describes the checks.
+
+Closing an account keeps its distinct `users.id` as the author of shared content. This preserves the foreign keys of discussions, reviews and conversations. For a former author, `users_account_check` requires the label `Deleted account` and null values for the email, password, provider, bio, avatar, banner and language. A new registration with the same address gets its own id.
 
 The bell reads two tables. `notification` holds replies, mentions and reactions, and groups several reactions on one unread row through `event_count`. `social_notice` holds new followers, follow requests and accepted requests, once per follow and kind. Both draw their `seq` from the sequence `notification_seq`, which orders the two in one list and lets a client ask for what came after the last number it saw. `push_device` holds the push token of each phone with the kinds of notification it accepts, and the id the sync knows the phone by, so that a change the phone pushed does not ring it back. [Notifications](../features/notifications.md) explains the bell and the push.
 
@@ -447,6 +460,7 @@ erDiagram
     varchar pseudo
     varchar provider "LOCAL or GOOGLE"
     timestamptz sessions_valid_from
+    timestamptz deleted_at
   }
   notification {
     bigint id PK
