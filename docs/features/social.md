@@ -14,9 +14,15 @@ A member publishes once they accepted the community rules (`PUT /api/me/communit
 
 A post anchored to a chapter passes the spoiler gate that [Reading](reading.md#the-spoiler-gate) explains. A post the gate closes is veiled rather than hidden. The response always carries the book, but replaces the content with a veil that gives only the shape it would take: the kind of its attachment, its ratio and its dominant colour. The feed thus keeps its room and does not jump when the viewer reveals the post with `POST /api/social/posts/{id}/reveal`. The title of the chapter, which may give away what happens there, shows only once the post is open.
 
+On the post page, a spoiler veil covers the text, replies and reply field together. If the author marked the post as a spoiler, the reader still taps to reveal the discussion after the post is withdrawn, even when the server allows access. Tapping Reply waits for the reader to lift the veil before focusing the reply field.
+
 A member may hide any post of someone else from their own feed, which writes a row of `social_hidden_post` and changes nothing for anyone else. A post the member reported leaves their feed too. An administrator may take a post down, after which only its author still reads it, or move a misplaced spoiler to a chapter of its novel (`PUT /api/admin/social/posts/{id}/chapter`) rather than remove it. [Security and privacy](../architecture/security.md#reports-and-moderation) explains reports and their review.
 
 ## Replies and reactions
+
+Removing a review or quote also removes its attachment from the feed. A separate caption remains a post with its own likes and replies. The API returns the original kind and sets `attachmentDeleted` so the app can label the missing attachment. A withdrawn quote leaves the profile grid and loses its pin. The discussion keeps its original audience and spoiler protection.
+
+When the author withdraws the whole post, or removing an attachment leaves no caption, the post loses its contents and likes. A reader who can see a reply still sees the thread in the feed, with a neutral placeholder (`deleted`) instead of the original post. Replies remain open. The placeholder disappears with the last visible reply and never appears as a publication on the author's profile. Removing a post alone leaves the original review or saved quote intact.
 
 A post gathers replies, rows of `social_reply` of up to 2,000 characters, in one flat list under it, the newest first (`GET /api/social/posts/{id}/replies`). A reply is removed by its author, by the author of the post or by an administrator, and its reports are settled with it, since the content they were about is gone. A reader who reported a reply no longer sees it.
 
