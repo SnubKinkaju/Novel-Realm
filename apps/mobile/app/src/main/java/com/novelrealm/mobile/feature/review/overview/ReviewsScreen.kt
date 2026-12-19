@@ -85,7 +85,7 @@ private fun ReviewsUiState.ReviewBody(editing: Boolean, navigation: ReviewsNavig
         isLoading -> LoadingScreen()
         !hasLoaded && error != null -> NrScreen(NrFrame.Detail(), feedback) {}
         editing -> MyReviewCard(this, onAction, Modifier.verticalScroll(rememberScrollState()))
-        else -> ReviewList(this, list, navigation.route?.caughtUp == true, onAction)
+        else -> ReviewList(this, list, showReviewText || navigation.route?.caughtUp == true, onAction)
     }
 }
 

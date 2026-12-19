@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.PageResponseReviewResponse
 import com.novelrealm.client.model.ReviewResponse
+import com.novelrealm.mobile.core.data.chapter.ChapterRepository
 import com.novelrealm.mobile.core.network.hasReason
 import com.novelrealm.mobile.core.data.review.ReviewRepository
 import com.novelrealm.mobile.core.network.ApiResult
@@ -37,6 +38,7 @@ class ReviewsViewModel(
     private val novelId: Long,
     private val reviewRepository: ReviewRepository,
     private val savedState: SavedStateHandle,
+    chapterRepository: ChapterRepository,
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(ReviewsUiState(editorRoute = savedState[EDITOR_ROUTE] ?: false,
         dirty = savedState.contains(DRAFT_BODY), myBody = savedState[DRAFT_BODY] ?: "",
@@ -46,6 +48,12 @@ class ReviewsViewModel(
     private var request: Job? = null
 
     init {
+        viewModelScope.launch {
+            chapterRepository.finishedEdition(novelId).collect { finished ->
+                mutableUiState.update { it.copy(finishedLocally = finished) }
+            }
+        }
+
         load()
     }
 
@@ -216,7 +224,10 @@ class ReviewsViewModel(
                 val route = if (id == null) handle.toRoute<ReviewsRoute>() else ReviewsRoute(id)
                 handle[EDITOR_ROUTE] = route.edit
 
-                ReviewsViewModel(route.novelId, appContainer().reviewRepository, handle)
+                val container = appContainer()
+
+                ReviewsViewModel(route.novelId, container.reviewRepository, handle,
+                    container.database.chapterRepository)
             }
         }
     }

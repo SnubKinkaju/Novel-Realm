@@ -25,7 +25,9 @@ data class ReviewsUiState(
     val connectionFailed: Boolean = false,
     val editorRoute: Boolean = false,
     val totalReviews: Long = 0,
+    val finishedLocally: Boolean = false,
 ) {
+    val showReviewText get() = finishedLocally || summary?.reviewTextVisible == true
     val canSave get() = myRating in RatingRange && myBody.trim().length <= REVIEW_LENGTH && !isSaving
     val canLoadMore get() = hasLoaded && !isLoading && !isLoadingMore && !isSaving && !endReached && error == null
 
