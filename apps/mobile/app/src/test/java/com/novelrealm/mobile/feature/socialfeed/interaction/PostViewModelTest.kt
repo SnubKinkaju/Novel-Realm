@@ -30,7 +30,7 @@ class PostViewModelTest {
     @get:Rule
     val dispatcher = MainDispatcherRule()
 
-    private val actor = SocialActorResponse(null, 1, "Reader")
+    private val actor = SocialActorResponse(avatarUrl = null, id = 1, pseudo = "Reader")
     private val post = socialPost(7, text = "A chapter").copy(author = actor, replyCount = 1)
     private val reply = SocialReplyResponse(actor, "draft", 15, true, post.publishedAt, true)
     private val calls = mutableListOf<PostAction>()

@@ -12,7 +12,7 @@ fun socialPost(
     kind: SocialPostKind = SocialPostKind.NOTE,
     text: String? = null,
 ) = SocialPostResponse(
-    author = SocialActorResponse(null, 1, "Lectrice"),
+    author = SocialActorResponse(avatarUrl = null, id = 1, pseudo = "Lectrice"),
     book = null,
     content = text?.let {
         PostContentResponse(card = null, media = emptyList(), quoteId = null, quotedText = null, rating = null,

@@ -57,7 +57,8 @@ internal class ConversationViewModel(
     init {
         viewModelScope.launch {
             directory.me().dataOrNull()?.let { me ->
-                state.update { it.copy(author = DirectMemberResponse(me.avatarUrl, me.id, me.pseudo)) }
+                val author = DirectMemberResponse(avatarUrl = me.avatarUrl, id = me.id, pseudo = me.pseudo)
+                state.update { it.copy(author = author) }
             }
 
             val available = discussion.gifsAvailable()

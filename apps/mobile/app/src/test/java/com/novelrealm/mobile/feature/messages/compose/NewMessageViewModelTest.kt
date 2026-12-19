@@ -14,8 +14,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NewMessageViewModelTest {
-    private val margaux = DirectMemberResponse(null, 2, "Margaux")
-    private val kenji = DirectMemberResponse(null, 3, "Kenji")
+    private val margaux = DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Margaux")
+    private val kenji = DirectMemberResponse(avatarUrl = null, id = 3, pseudo = "Kenji")
     private val recent = DirectConversationResponse(false, 9, null, margaux, false, false,
         ConversationStatus.ACTIVE, 0)
 

@@ -20,7 +20,8 @@ class ConversationSignalsTest {
     @Test
     fun theSameVisibleMessageGetsItsFirstReceiptAfterAcceptingARequest() = runTest {
         val server = ServerStub("")
-        val chat = DirectConversationResponse(false, 8, null, DirectMemberResponse(null, 2, "Peer"), false, false,
+        val chat = DirectConversationResponse(false, 8, null,
+            DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Peer"), false, false,
             ConversationStatus.INCOMING_REQUEST, 1)
         var state = ConversationUiState(chat = chat)
         val updates = ConversationUpdates({ state }) { state = it(state) }

@@ -25,7 +25,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ConversationCommandsTest {
-    private val chat = DirectConversationResponse(false, 1, null, DirectMemberResponse(null, 2, "Reader"),
+    private val chat = DirectConversationResponse(false, 1, null,
+        DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Reader"),
         false, false, ConversationStatus.ACTIVE, 0)
     private var state = ConversationUiState(chat = chat)
 

@@ -12,7 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MailboxUiStateTest {
-    private val kenji = DirectMemberResponse(null, 2, "Kenji")
+    private val kenji = DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Kenji")
     private val now = Instant.parse("2026-12-06T10:00:00Z")
 
     @Test

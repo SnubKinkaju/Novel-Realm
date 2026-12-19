@@ -47,7 +47,8 @@ private const val UNAVAILABLE = 503
 private const val FIRST_RESEND_MILLIS = 5_001L
 
 class ConversationOutboxTest {
-    private val chat = DirectConversationResponse(false, 8, null, DirectMemberResponse(null, 2, "Margaux"), false,
+    private val chat = DirectConversationResponse(false, 8, null,
+        DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Margaux"), false,
         false, ConversationStatus.ACTIVE, 0)
     private val book =
         MessageShareResponse(null, null, null, null, null, 5, null, "Le Nom du vent", null, null, false, false)

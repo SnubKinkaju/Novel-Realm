@@ -46,6 +46,6 @@ class ConversationRepositoryTest {
         assertEquals(null, all.data.nextCursor)
     }
 
-    private fun chat(id: Long) = DirectConversationResponse(false, id, null, DirectMemberResponse(null, 2, "Reader"),
-        false, false, ConversationStatus.ACTIVE, 0)
+    private fun chat(id: Long) = DirectConversationResponse(false, id, null,
+        DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Reader"), false, false, ConversationStatus.ACTIVE, 0)
 }

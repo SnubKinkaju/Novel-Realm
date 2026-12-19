@@ -29,8 +29,10 @@ internal fun DirectMessageResponse.reactionCounts(peerId: Long): List<ReactionCo
 internal fun DirectMessageResponse.reactors(peer: DirectMemberResponse, me: DirectMemberResponse?, meLabel: String):
     List<ReactorResponse> = reactions.map { reaction ->
 
-    if (reaction.userId == peer.id) ReactorResponse(peer.avatarUrl, reaction.emoji, false, peer.pseudo, peer.id)
-    else ReactorResponse(me?.avatarUrl, reaction.emoji, true, meLabel, me?.id ?: reaction.userId)
+    if (reaction.userId == peer.id) ReactorResponse(avatarUrl = peer.avatarUrl, emoji = reaction.emoji, mine = false,
+        pseudo = peer.pseudo, userId = peer.id)
+    else ReactorResponse(avatarUrl = me?.avatarUrl, emoji = reaction.emoji, mine = true,
+        pseudo = meLabel, userId = me?.id ?: reaction.userId)
 }
 
 /** The pill of a bubble's reactions, cut out of the bubble by a ring of the page; a tap lists who reacted. */

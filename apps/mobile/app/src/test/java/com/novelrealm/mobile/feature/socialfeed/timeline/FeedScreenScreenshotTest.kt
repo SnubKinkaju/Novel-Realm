@@ -70,16 +70,18 @@ class FeedScreenScreenshotTest {
 
     private val posts = listOf(
         socialPost(3, "2024-11-02T18:30:00Z", text = "Ce chapitre douze, quelle claque. La scène du ponton !")
-            .copy(author = SocialActorResponse(null, 2, "Maëlle"), book = book, reactionCount = 24, replyCount = 5),
+            .copy(author = SocialActorResponse(avatarUrl = null, id = 2, pseudo = "Maëlle"), book = book,
+                reactionCount = 24, replyCount = 5),
         socialPost(2, "2024-10-28T08:15:00Z", SocialPostKind.REVIEW).copy(
-            author = SocialActorResponse(null, 3, "Yanis"), book = book.copy(chapterId = null, chapterNumber = null,
+            author = SocialActorResponse(avatarUrl = null, id = 3, pseudo = "Yanis"),
+            book = book.copy(chapterId = null, chapterNumber = null,
                 chapterTitle = null),
             content = PostContentResponse(card = null, media = emptyList(), quoteId = null, quotedText = null,
                 rating = 4, reviewId = 9, reviewText = "Une ville portuaire qu’on sent respirer, des personnages " +
                     "qui doutent. Le dernier tiers traîne un peu, mais la fin rattrape tout.", text = null),
             reactionCount = 8),
         socialPost(1, "2024-10-20T21:40:00Z", text = "Quelqu’un a un conseil de lecture pour l’hiver ?")
-            .copy(author = SocialActorResponse(null, 4, "Lou"), replyCount = 11),
+            .copy(author = SocialActorResponse(avatarUrl = null, id = 4, pseudo = "Lou"), replyCount = 11),
     )
 
     @Test
