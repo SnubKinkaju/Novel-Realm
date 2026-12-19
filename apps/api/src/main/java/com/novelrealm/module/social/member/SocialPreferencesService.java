@@ -94,6 +94,7 @@ class SocialPreferencesService {
     @Transactional
     SocialPreferencesResponse unpin(String email) {
         long owner = access.viewer(email);
+        access.lockMembers(owner, owner);
         jdbc.sql("UPDATE social_preference SET pinned_post_id = NULL WHERE user_id = ?").param(owner).update();
 
         return preferences(owner);

@@ -19,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.catalog.locator.LocatorService;
 import com.novelrealm.module.social.access.SocialAccessService;
-import com.novelrealm.module.social.access.SocialErrorKind;
 import com.novelrealm.module.social.member.MemberFaceResponse;
 import com.novelrealm.module.social.member.MemberSummaryResponse;
 import com.novelrealm.module.social.suggestion.SuggestionReasonResponse.SuggestionKind;
@@ -99,7 +98,7 @@ class MemberSuggestionService {
             LEFT JOIN fans fa ON fa.user_id = u.id
             LEFT JOIN acts a ON a.user_id = u.id
             %s
-            WHERE u.id <> :viewer AND NOT social_hidden(:viewer, u.id)
+            WHERE u.deleted_at IS NULL AND u.id <> :viewer AND NOT social_hidden(:viewer, u.id)
               AND NOT EXISTS (SELECT 1 FROM social_follow WHERE follower_id = :viewer AND followed_id = u.id)
               AND NOT EXISTS (SELECT 1 FROM social_suggestion_dismissal d WHERE d.user_id = :viewer AND d.member_id = u.id)
               %s
@@ -167,7 +166,7 @@ class MemberSuggestionService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     List<MemberSuggestionResponse> similar(String email, long profile, int limit) {
         long viewer = access.viewer(email);
-        access.requireReadable(viewer, profile);
+        access.requireProfile(viewer, profile);
         var rows = jdbc.sql(NEAR_PROFILE).param("viewer", viewer).param("profile", profile)
                 .param("limit", CursorPageResponse.limit(limit)).query((r, i) -> Candidate.from(r)).list();
 
@@ -178,15 +177,7 @@ class MemberSuggestionService {
     void dismiss(String email, long member) {
         long viewer = access.viewer(email);
 
-        if (viewer == member) {
-            throw SocialAccessService.invalid(SocialErrorKind.SELF_TARGET);
-        }
-
-        boolean known = jdbc.sql("SELECT EXISTS (SELECT 1 FROM users WHERE id = ?)").param(member).query(Boolean.class).single();
-
-        if (!known) {
-            throw SocialAccessService.unavailable();
-        }
+        access.lockOther(viewer, member);
 
         jdbc.sql("INSERT INTO social_suggestion_dismissal(user_id, member_id) VALUES (?, ?) ON CONFLICT DO NOTHING")
                 .params(viewer, member).update();
@@ -195,6 +186,7 @@ class MemberSuggestionService {
     @Transactional
     void restore(String email, long member) {
         long viewer = access.viewer(email);
+        access.lockOther(viewer, member);
         jdbc.sql("DELETE FROM social_suggestion_dismissal WHERE user_id = ? AND member_id = ?").params(viewer, member).update();
     }
 

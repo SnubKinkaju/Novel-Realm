@@ -172,6 +172,17 @@ class PushDispatchListenerTest {
     }
 
     @Test
+    void aQueuedPushSkipsANotificationWhoseSenderHasLeft() {
+        when(deviceService.tokensShowing(RECIPIENT, NotificationType.COMMENT_REPLY)).thenReturn(List.of("a"));
+        when(notificationService.find(NOTIFICATION))
+                .thenReturn(Optional.of(notification(NotificationType.COMMENT_REPLY, false, true)));
+
+        listener.onCreated(REPLY);
+
+        assertThat(sent).isEmpty();
+    }
+
+    @Test
     void aTokenFcmNoLongerKnowsIsForgotten() {
         answer = PushStatus.TOKEN_GONE;
         when(deviceService.tokensShowing(RECIPIENT, NotificationType.COMMENT_REPLY)).thenReturn(List.of("dead"));
@@ -213,7 +224,12 @@ class PushDispatchListenerTest {
     }
 
     private static NotificationResponse notification(NotificationType type, boolean read) {
-        return new NotificationResponse(NOTIFICATION, 41L, type, 2L, "Bob", null, 3L, "Le roman", "/cover.png", 4L, 7,
-                "Le pont", SourceKind.PASSAGE_COMMENT, 9L, 12, "Bien vu", 1, read, Instant.EPOCH, NOVEL_REF, CHAPTER_REF);
+        return notification(type, read, false);
+    }
+
+    private static NotificationResponse notification(NotificationType type, boolean read, boolean deleted) {
+        return new NotificationResponse(NOTIFICATION, 41L, type, deleted ? null : 2L, deleted ? "Deleted account" : "Bob",
+                null, 3L, "Le roman", "/cover.png", 4L, 7, "Le pont", SourceKind.PASSAGE_COMMENT, 9L, 12, "Bien vu",
+                1, read, Instant.EPOCH, NOVEL_REF, CHAPTER_REF, deleted);
     }
 }

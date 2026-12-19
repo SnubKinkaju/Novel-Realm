@@ -394,6 +394,10 @@
       },
       "ChapterCommentResponse": {
         "properties": {
+          "authorDeleted": {
+            "default": false,
+            "type": "boolean"
+          },
           "avatarUrl": {
             "nullable": true,
             "type": "string"
@@ -492,6 +496,7 @@
           }
         },
         "required": [
+          "authorDeleted",
           "avatarUrl",
           "body",
           "createdAt",
@@ -1257,6 +1262,10 @@
             "nullable": true,
             "type": "string"
           },
+          "deleted": {
+            "default": false,
+            "type": "boolean"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -1267,6 +1276,7 @@
         },
         "required": [
           "avatarUrl",
+          "deleted",
           "id",
           "pseudo"
         ],
@@ -5014,6 +5024,10 @@
             "nullable": true,
             "type": "string"
           },
+          "actorDeleted": {
+            "default": false,
+            "type": "boolean"
+          },
           "actorId": {
             "format": "int64",
             "nullable": true,
@@ -5113,6 +5127,7 @@
         },
         "required": [
           "actorAvatarUrl",
+          "actorDeleted",
           "actorId",
           "actorPseudo",
           "blockIndex",
@@ -5490,6 +5505,10 @@
       },
       "PassageCommentResponse": {
         "properties": {
+          "authorDeleted": {
+            "default": false,
+            "type": "boolean"
+          },
           "avatarUrl": {
             "nullable": true,
             "type": "string"
@@ -5579,6 +5598,7 @@
           }
         },
         "required": [
+          "authorDeleted",
           "avatarUrl",
           "body",
           "createdAt",
@@ -6253,6 +6273,10 @@
       },
       "ReactorResponse": {
         "properties": {
+          "authorDeleted": {
+            "default": false,
+            "type": "boolean"
+          },
           "avatarUrl": {
             "nullable": true,
             "type": "string"
@@ -6272,6 +6296,7 @@
           }
         },
         "required": [
+          "authorDeleted",
           "avatarUrl",
           "emoji",
           "mine",
@@ -6388,6 +6413,10 @@
       },
       "ReviewResponse": {
         "properties": {
+          "authorDeleted": {
+            "default": false,
+            "type": "boolean"
+          },
           "avatarUrl": {
             "nullable": true,
             "type": "string"
@@ -6421,6 +6450,7 @@
           }
         },
         "required": [
+          "authorDeleted",
           "avatarUrl",
           "body",
           "createdAt",
@@ -6775,6 +6805,10 @@
             "nullable": true,
             "type": "string"
           },
+          "deleted": {
+            "default": false,
+            "type": "boolean"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -6785,6 +6819,7 @@
         },
         "required": [
           "avatarUrl",
+          "deleted",
           "id",
           "pseudo"
         ],
@@ -6850,6 +6885,10 @@
           "actorAvatarUrl": {
             "nullable": true,
             "type": "string"
+          },
+          "actorDeleted": {
+            "default": false,
+            "type": "boolean"
           },
           "actorId": {
             "format": "int64",
@@ -6937,6 +6976,7 @@
         },
         "required": [
           "actorAvatarUrl",
+          "actorDeleted",
           "actorId",
           "actorPseudo",
           "blockIndex",

@@ -142,6 +142,61 @@ class DiscussionRestrictionGateTest {
         assertThat(threads(alice).at("/content/0/replies").size()).isZero();
     }
 
+    @Test
+    void closingAnAccountKeepsItsDiscussionsAndFeedbackWithoutReopeningBlockedThreads() throws Exception {
+        call(bob, "PUT", "/api/me/blocks/" + alice.id(), null, 204);
+        call(bob, "DELETE", "/api/users/me", null, 204);
+
+        JsonNode messages = threads(carol).get("content");
+        assertThat(messages.at("/0/id").asLong()).isEqualTo(bobRoot);
+        assertThat(messages.at("/0/authorDeleted").asBoolean()).isTrue();
+        assertThat(messages.at("/0/deleted").asBoolean()).isFalse();
+        assertThat(messages.at("/0/body").asString()).isEqualTo("Message");
+        assertThat(messages.at("/0/replies/0/body").asString()).isEqualTo("Reply");
+        assertThat(messages.at("/1/replies/0/authorDeleted").asBoolean()).isTrue();
+        assertThat(messages.at("/1/likes").asLong()).isEqualTo(1);
+        assertThat(messages.at("/1/reactions/0/count").asLong()).isEqualTo(1);
+        JsonNode reactor = call(carol, "GET", "/api/comments/" + aliceRoot + "/reactions", null, 200).get(0);
+        assertThat(reactor.get("authorDeleted").asBoolean()).isTrue();
+        JsonNode note = call(carol, "GET", passage(), null, 200).get(0);
+        assertThat(note.get("authorDeleted").asBoolean()).isTrue();
+        assertThat(note.get("body").asString()).isEqualTo("Note");
+
+        assertThat(rootIds(threads(alice))).containsExactly(aliceRoot);
+        assertThat(call(alice, "GET", passage(), null, 200).size()).isZero();
+        comment(carol, bobRoot);
+        assertThat(threads(carol).at("/content/0/replies").size()).isEqualTo(2);
+        assertThat(jdbc.sql("SELECT count(*) FROM notification WHERE user_id = ?").param(bob.id())
+                .query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void closingAnAccountClearsItsFavouritesAndMentionsWhileKeepingTheWritersWords() throws Exception {
+        jdbc.sql("""
+                INSERT INTO gif_favorite(user_id, gif_id, url, preview_url, width, height)
+                VALUES (?, 'gift', 'animation', 'still', 40, 40), (?, 'gift', 'animation', 'still', 40, 40)
+                """).params(bob.id(), carol.id()).update();
+        String path = "/api/chapters/" + chapter + "/comments";
+        String text = "Hello @" + bob.pseudo() + " @" + carol.pseudo();
+        var greeting = Map.of("body", text, "mentionedUserIds", List.of(bob.id(), carol.id()));
+        JsonNode sent = call(alice, "POST", path, greeting, 201);
+        assertThat(sent.get("mentions").size()).isEqualTo(2);
+
+        call(bob, "DELETE", "/api/users/me", null, 204);
+
+        JsonNode message = threads(alice).at("/content/0");
+        assertThat(message.get("body").asString()).isEqualTo(text);
+        assertThat(message.get("mentions").size()).isEqualTo(1);
+        assertThat(message.at("/mentions/0/userId").asLong()).isEqualTo(carol.id());
+        assertThat(jdbc.sql("SELECT user_id FROM gif_favorite WHERE user_id IN (?, ?)")
+                .params(bob.id(), carol.id()).query(Long.class).list()).containsExactly(carol.id());
+        assertThat(jdbc.sql("SELECT mentioned_user_id FROM comment_mention WHERE source_kind = 'CHAPTER_COMMENT' AND source_id = ?")
+                .param(sent.get("id").asLong()).query(Long.class).list()).containsExactly(carol.id());
+
+        var stale = Map.of("body", "Hi @" + bob.pseudo(), "mentionedUserIds", List.of(bob.id()));
+        assertThat(call(carol, "POST", path, stale, 201).get("mentions").size()).isZero();
+    }
+
     private long comment(Member author, @Nullable Long parentId) throws Exception {
         var body = parentId == null ? Map.of("body", "Message") : Map.of("body", "Reply", "parentId", parentId);
         long id = call(author, "POST", "/api/chapters/" + chapter + "/comments", body, 201).get("id").asLong();
@@ -199,8 +254,8 @@ class DiscussionRestrictionGateTest {
                 .params(pseudo, email).query(Long.class).single();
         users.add(id);
 
-        return new Member(id, email);
+        return new Member(id, email, pseudo);
     }
 
-    private record Member(long id, String email) {}
+    private record Member(long id, String email, String pseudo) {}
 }

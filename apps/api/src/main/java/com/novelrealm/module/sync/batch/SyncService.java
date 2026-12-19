@@ -69,6 +69,7 @@ class SyncService {
             throw new ApiException(SyncErrorKind.SYNC_BATCH_TOO_LARGE, Map.of("max", SyncRequest.MAX_CHAPTERS));
         }
 
+        users.lockWriter(userId);
         long serverNow = Instant.now().toEpochMilli();
         SyncStart start = devices.start(userId, request);
         Optional<SyncCursorId> cursor = answers.cursorOf(request, start.lastSeq());

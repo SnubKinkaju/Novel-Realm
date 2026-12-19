@@ -60,12 +60,12 @@ class ChapterCommentFeedbackControllerTest {
     @WithMockUser(EMAIL)
     void listsWhoReactedToAMessage() {
         when(feedbackService.reactors(EMAIL, 10L)).thenReturn(
-                List.of(new ReactorResponse("🔥", 3L, "Alice", null, true)));
+                List.of(new ReactorResponse("🔥", 3L, "Alice", null, true, false)));
 
         assertThat(mvc.get().uri("/api/comments/10/reactions"))
                 .hasStatus(HttpStatus.OK)
                 .bodyJson().isStrictlyEqualTo("""
-                        [{"emoji": "🔥", "userId": 3, "pseudo": "Alice", "avatarUrl": null, "mine": true}]
+                        [{"emoji": "🔥", "userId": 3, "pseudo": "Alice", "avatarUrl": null, "mine": true, "authorDeleted": false}]
                         """);
     }
 

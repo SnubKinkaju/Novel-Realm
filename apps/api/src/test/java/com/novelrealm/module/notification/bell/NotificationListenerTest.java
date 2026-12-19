@@ -3,6 +3,7 @@ package com.novelrealm.module.notification.bell;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +19,7 @@ import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.context.transaction.TestTransaction;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.account.directory.AccountDeletedEvent;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.catalog.chapter.ChapterResponse;
@@ -105,6 +107,33 @@ class NotificationListenerTest {
         TestTransaction.end();
         TestTransaction.start();
         assertThat(notifications.count()).isZero();
+    }
+
+    @Test
+    void deletionErasesOnlyTheRecipientsBellAndLateEventsCannotReopenIt() {
+        events.publishEvent(new ReplyPostedEvent(recipient, message("First")));
+        events.publishEvent(new ReplyPostedEvent(otherReader, messageOf(recipient)));
+        hide(author);
+
+        Long retained = notifications.findAll().getFirst().getId();
+        assertThat(notifications.findUnreadIds(otherReader, List.of(retained))).containsExactly(retained);
+
+        entities.getEntityManager().createNativeQuery("""
+                UPDATE users SET pseudo = 'Deleted account', email = NULL, provider = NULL, language = NULL,
+                    deleted_at = now() WHERE id = :id
+                """).setParameter("id", recipient).executeUpdate();
+        events.publishEvent(new AccountDeletedEvent(recipient));
+        entities.clear();
+        events.publishEvent(new ReplyPostedEvent(recipient, message("Reply")));
+        events.publishEvent(new MentionPostedEvent(recipient, message("Mention")));
+        events.publishEvent(new ReactionPostedEvent(otherReader, messageOf(recipient)));
+
+        assertThat(notifications.countByUserIdAndReadFalse(otherReader)).isOne();
+        assertThat(notifications.findUnreadIds(otherReader, List.of(retained))).isEmpty();
+        assertThat(published.stream(NotificationCreatedEvent.class)).hasSize(2);
+        Number owner = (Number) entities.getEntityManager()
+                .createNativeQuery("SELECT user_id FROM notification").getSingleResult();
+        assertThat(owner.longValue()).isEqualTo(otherReader);
     }
 
     @Test

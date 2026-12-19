@@ -68,7 +68,7 @@ class ChapterCommentFeedbackServiceTest {
     void listsWhoReactedToALiveMessageForTheReader() {
         when(commentRepository.findById(10L)).thenReturn(Optional.of(new ChapterCommentEntity(4L, 8L, null, "Text")));
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
-        List<ReactorResponse> listed = List.of(new ReactorResponse("🔥", READER_ID, "Alice", null, true));
+        List<ReactorResponse> listed = List.of(new ReactorResponse("🔥", READER_ID, "Alice", null, true, false));
         when(reactors.reactors(SourceKind.CHAPTER_COMMENT, 10L, READER_ID)).thenReturn(listed);
 
         assertThat(service.reactors(EMAIL, 10L)).isSameAs(listed);

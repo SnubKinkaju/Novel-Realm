@@ -28,7 +28,8 @@ public record SocialPostResponse(long id, SocialPostKind kind, SocialActorRespon
                 reactionCount, replyCount, spoiler);
     }
 
-    public record SocialActorResponse(long id, String pseudo, @Nullable String avatarUrl) {}
+    public record SocialActorResponse(long id, String pseudo, @Nullable String avatarUrl,
+            @Schema(defaultValue = "false") boolean deleted) {}
 
     /**
      * The novel a post hangs on, its author, and the chapter that veils it from the readers behind; the chapter's

@@ -58,6 +58,7 @@ class ChapterCommentService {
     @Transactional
     ChapterCommentResponse create(String email, Long chapterId, CreateChapterCommentRequest request) {
         UserCardProjection author = userDirectory.requireCardByEmail(email);
+        userDirectory.lockWriter(author.id());
         chapterCatalog.requireChapter(chapterId);
         requireNotFlooding(author.id());
         ChapterCommentEntity repliedTo = replyTargetOf(request.parentId(), chapterId, author.id());

@@ -109,7 +109,8 @@ class PassageCommentResponseService {
                 commentVotes.likes(),
                 commentVotes.dislikes(),
                 commentVotes.myVote(),
-                replyResponses);
+                replyResponses,
+                author == null || author.deleted());
     }
 
     /** @param authors the cards of the authors, without those deleted between the two reads, who show blank */

@@ -23,10 +23,23 @@ public class SocialAccessService {
         return directory.requireIdByEmail(email);
     }
 
-    /** Relationship and preference writers must acquire member locks in the same order to avoid deadlocks. */
     public void lockMembers(long viewer, long member) {
-        List<Long> locked = jdbc.sql("SELECT id FROM users WHERE id IN (?, ?) ORDER BY id FOR NO KEY UPDATE")
-                .params(viewer, member).query((r, i) -> r.getLong(1)).list();
+        lockPair(viewer, member, false);
+    }
+
+    /** A post remains open to replies, reactions and reports after its author closes their account. */
+    public void lockAuthor(long viewer, long author) {
+        lockPair(viewer, author, true);
+    }
+
+    /** Lock in id order and check activity under the lock, including after waiting for an account deletion. */
+    private void lockPair(long viewer, long member, boolean allowDeletedAuthor) {
+        List<Long> locked = jdbc.sql("""
+                SELECT id FROM users WHERE id IN (:viewer, :member)
+                    AND (deleted_at IS NULL OR (:allowDeletedAuthor AND id <> :viewer))
+                ORDER BY id FOR NO KEY UPDATE
+                """).param("viewer", viewer).param("member", member).param("allowDeletedAuthor", allowDeletedAuthor)
+                .query((r, i) -> r.getLong(1)).list();
 
         if (!locked.contains(member) || !locked.contains(viewer)) {
             throw unavailable();
@@ -41,11 +54,18 @@ public class SocialAccessService {
         lockMembers(viewer, member);
     }
 
-    public void requireReadable(long viewer, long member) {
-        boolean allowed = jdbc.sql("SELECT EXISTS (SELECT 1 FROM users WHERE id = ? AND social_can_read(?, id))")
-                .params(member, viewer).query(Boolean.class).single();
+    public void requireProfile(long viewer, long member) {
+        boolean allowed = jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL AND social_can_read(?, id))
+                """).params(member, viewer).query(Boolean.class).single();
 
         if (!allowed) {
+            throw unavailable();
+        }
+    }
+
+    public void requireReadable(long viewer, long author) {
+        if (!jdbc.sql("SELECT social_can_read(?, ?)").params(viewer, author).query(Boolean.class).single()) {
             throw unavailable();
         }
     }

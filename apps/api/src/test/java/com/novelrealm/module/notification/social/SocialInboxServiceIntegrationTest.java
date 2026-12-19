@@ -2,6 +2,7 @@ package com.novelrealm.module.notification.social;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -120,6 +121,26 @@ class SocialInboxServiceIntegrationTest {
         readPrologue();
 
         assertThat(inbox().at("/items/0/excerpt").asString()).isEqualTo("Mon message");
+    }
+
+    @Test
+    void theInboxAndBellKeepTheMentionAndDropTheFormerAuthorsProfile() throws Exception {
+        long comment = chapterComment(false);
+        mention("CHAPTER_COMMENT", comment, null, "Still here");
+        String email = jdbc.sql("SELECT email FROM users WHERE id = ?").param(neighbour).query(String.class).single();
+
+        mvc.perform(delete("/api/users/me").with(user(email))).andExpect(status().isNoContent());
+
+        String bell = mvc.perform(get("/api/notifications").with(user(readerEmail))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(List.of(inbox().at("/items/0"), JsonMapper.shared().readTree(bell).at("/content/0")))
+                .allSatisfy(row -> {
+                    assertThat(row.get("actorDeleted").asBoolean()).isTrue();
+                    assertThat(row.get("actorId").isNull()).isTrue();
+                    assertThat(row.get("actorPseudo").asString()).isEqualTo("Deleted account");
+                    assertThat(row.get("commentId").asLong()).isEqualTo(comment);
+                    assertThat(row.get("excerpt").asString()).isEqualTo("Still here");
+                });
     }
 
     @Test

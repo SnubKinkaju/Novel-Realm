@@ -177,7 +177,7 @@ class FileStorageServiceTest {
         String neighbour = storage.storeBytes(JPEG, 70L, POSTS, "jpg");
         Path withoutOwner = Files.write(uploads.resolve(POSTS).resolve("7-cover.jpg"), JPEG);
 
-        storage.deleteAllOfOwnerAfterCommit(7L);
+        storage.deleteUnpublishedAfterCommit(7L, List.of());
 
         assertThat(stored(avatar)).doesNotExist();
         assertThat(stored(post)).doesNotExist();
@@ -187,7 +187,7 @@ class FileStorageServiceTest {
 
     @Test
     void deletingTheFilesOfAnOwnerWithoutUploadsDoesNothing() {
-        storage.deleteAllOfOwnerAfterCommit(7L);
+        storage.deleteUnpublishedAfterCommit(7L, List.of());
 
         assertThat(uploads).doesNotExist();
     }

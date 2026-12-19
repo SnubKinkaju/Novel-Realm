@@ -50,6 +50,7 @@ public class CommentReactorService {
     private static ReactorResponse toReactor(
             CommentReactionEntity reaction, UserCardProjection card, Long currentUserId) {
         return new ReactorResponse(
-                reaction.getEmoji(), card.id(), card.pseudo(), card.avatarUrl(), card.id().equals(currentUserId));
+                reaction.getEmoji(), card.id(), card.pseudo(), card.avatarUrl(), card.id().equals(currentUserId),
+                card.deleted());
     }
 }

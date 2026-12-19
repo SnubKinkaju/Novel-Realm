@@ -32,6 +32,8 @@ public class MessagingPushService {
         return jdbc.sql("""
                 SELECT m.sender_id, m.kind, m.body, coalesce(s.push_previews, true) AS previews
                 FROM dm_message m JOIN dm_member r ON r.conversation_id = m.conversation_id AND r.user_id = :recipient
+                JOIN users sender ON sender.id = m.sender_id AND sender.deleted_at IS NULL
+                JOIN users recipient ON recipient.id = r.user_id AND recipient.deleted_at IS NULL
                 LEFT JOIN dm_settings s ON s.user_id = r.user_id
                 WHERE m.id = :message AND m.conversation_id = :conversation AND m.sender_id <> r.user_id
                     AND NOT r.muted AND r.state <> 'DECLINED' AND r.read_id < m.id AND m.removed_at IS NULL

@@ -58,7 +58,7 @@ class ProfileService {
     /** Applies the fields the request carries and leaves the others; an empty bio clears the bio. */
     @Transactional
     UserResponse updateProfile(String email, UpdateProfileRequest request) {
-        UserEntity user = ownUser(email);
+        UserEntity user = lockedOwnUser(email);
 
         String language = request.validatedLanguage();
 
@@ -89,7 +89,7 @@ class ProfileService {
      */
     @Transactional
     void changePassword(String email, ChangePasswordRequest request) {
-        UserEntity user = ownUser(email);
+        UserEntity user = lockedOwnUser(email);
 
         if (user.getProvider() == AuthProviderType.GOOGLE || user.getPassword() == null) {
             throw new PasswordChangeNotAllowedException();
@@ -133,17 +133,18 @@ class ProfileService {
     }
 
     /**
-     * Deletes the account for good, with every file it uploaded: pictures, post images, quote-card photos. Everything
-     * else that belongs to the user (library, shelves, progress, favorites, reviews, posts, quotes) goes with it through
-     * the {@code ON DELETE CASCADE} foreign keys, which leave no row to find the files by: they go by their owner.
+     * Keep the author of shared content. Flush before the synchronous listeners so they see a deleted account,
+     * then preserve exactly the files still attached to its publications.
      */
     @Transactional
     void deleteAccount(String email) {
-        UserEntity user = ownUser(email);
-        userRepository.delete(user);
-        fileStorageService.deleteAllOfOwnerAfterCommit(user.getId());
+        Long id = userRepository.lockForDeletion(email).orElseThrow(() -> new UserNotFoundException(email));
+        UserEntity user = userRepository.findById(id).orElseThrow(() -> new UserNotFoundException(id));
+        user.deleteAccount();
+        userRepository.flush();
 
         events.publishEvent(new AccountDeletedEvent(user.getId()));
+        fileStorageService.deleteUnpublishedAfterCommit(user.getId(), userRepository.publishedFiles(user.getId()));
     }
 
     /**

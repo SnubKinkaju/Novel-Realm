@@ -6,9 +6,11 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.AccountDeletedEvent;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.notification.bell.NotificationType;
 
@@ -41,11 +43,18 @@ public class PushDeviceService {
     @Transactional
     void register(String email, PushDeviceRequest request) {
         Long userId = userDirectory.requireIdByEmail(email);
+        userDirectory.lockWriter(userId);
 
         deviceRepository.upsert(userId, request.token(), request.notificationsEnabled(), request.socialEnabled(),
                 request.reactionsEnabled(), request.appVersion(),
                 Objects.toString(request.syncDeviceId(), null), Instant.now());
         deviceRepository.deleteAllButLatestSeen(userId, MAX_DEVICES_PER_USER);
+    }
+
+    @EventListener
+    @Transactional
+    void onAccountDeleted(AccountDeletedEvent event) {
+        deviceRepository.deleteDevicesOf(event.userId());
     }
 
     /** Only a device of the account: another account cannot silence a device it does not own. */

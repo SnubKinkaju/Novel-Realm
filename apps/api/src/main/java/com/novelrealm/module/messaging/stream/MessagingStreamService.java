@@ -43,7 +43,7 @@ public class MessagingStreamService {
     public void changed(ConversationAccessProjection context, @Nullable Long message, EventKind kind, boolean peer) {
         events.publishEvent(new MessagingEvent(context.viewer(), context.id(), message, kind, null));
 
-        if (peer && !context.peerState().equals("DECLINED")) {
+        if (peer && !context.peerDeleted() && !context.peerState().equals("DECLINED")) {
             events.publishEvent(new MessagingEvent(context.peer(), context.id(), message, kind, null));
         }
     }

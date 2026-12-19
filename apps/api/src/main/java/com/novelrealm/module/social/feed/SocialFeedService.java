@@ -60,7 +60,8 @@ public class SocialFeedService {
     private static final String VISIBLE = VISIBLE_AMONG.formatted(ALL_POSTS);
 
     private static final String PROJECTION = """
-            SELECT p.id, p.kind, p.author_id, u.pseudo, u.avatar_url, p.published_at, p.hidden_at IS NOT NULL AS taken_down,
+            SELECT p.id, p.kind, p.author_id, u.pseudo, u.avatar_url, u.deleted_at IS NOT NULL AS author_deleted,
+                p.published_at, p.hidden_at IS NOT NULL AS taken_down,
                 n.id AS novel_id, n.title, n.cover_image_url AS cover, p.chapter_id, c.chapter_number, gate.open, mark.marked,
                 p.author_id = :viewer AS mine,
                 CASE WHEN gate.open THEN p.body END AS body, CASE WHEN gate.open THEN q.quoted_text END AS quoted_text,
@@ -136,7 +137,7 @@ public class SocialFeedService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     CursorPageResponse<SocialPostResponse> byMember(String email, long member, MemberPostsRequest request) {
         long viewer = access.viewer(email);
-        access.requireReadable(viewer, member);
+        access.requireProfile(viewer, member);
 
         return page(new PageQuery(viewer, ALL_POSTS, " AND p.author_id = :member AND p.kind IN (:kinds) ", member, request.kinds()),
                 request.cursor(), request.limit());
@@ -193,7 +194,8 @@ public class SocialFeedService {
 
     /** A row of {@link #PROJECTION}: the content when the gate is open, else the veil that keeps its room. */
     private static SocialPostResponse readPost(ResultSet row, int index) throws SQLException {
-        var author = new SocialActorResponse(row.getLong("author_id"), row.getString("pseudo"), row.getString("avatar_url"));
+        var author = new SocialActorResponse(row.getLong("author_id"), row.getString("pseudo"),
+                row.getString("avatar_url"), row.getBoolean("author_deleted"));
         var kind = SocialPostKind.valueOf(row.getString("kind"));
         boolean open = row.getBoolean("open");
         List<PostMediaResponse> media = media(row.getString("media"));

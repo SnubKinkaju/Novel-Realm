@@ -2213,6 +2213,8 @@ export interface components {
             passages: components["schemas"]["PassageActivityResponse"][];
         };
         ChapterCommentResponse: {
+            /** @default false */
+            authorDeleted: boolean;
             avatarUrl: string | null;
             body: string | null;
             /** Format: date-time */
@@ -2425,6 +2427,8 @@ export interface components {
         };
         DirectMemberResponse: {
             avatarUrl: string | null;
+            /** @default false */
+            deleted: boolean;
             /** Format: int64 */
             id: number;
             pseudo: string;
@@ -2886,6 +2890,8 @@ export interface components {
         };
         NotificationResponse: {
             actorAvatarUrl: string | null;
+            /** @default false */
+            actorDeleted: boolean;
             /** Format: int64 */
             actorId: number | null;
             actorPseudo: string | null;
@@ -3022,6 +3028,8 @@ export interface components {
         /** @enum {string} */
         PassageAnnotationKind: "REACTION" | "COMMENT" | "HIGHLIGHT" | "QUOTE";
         PassageCommentResponse: {
+            /** @default false */
+            authorDeleted: boolean;
             avatarUrl: string | null;
             body: string;
             /** Format: date-time */
@@ -3213,6 +3221,8 @@ export interface components {
             userId: number;
         };
         ReactorResponse: {
+            /** @default false */
+            authorDeleted: boolean;
             avatarUrl: string | null;
             emoji: string;
             mine: boolean;
@@ -3250,6 +3260,8 @@ export interface components {
             sourceNumber: number | null;
         };
         ReviewResponse: {
+            /** @default false */
+            authorDeleted: boolean;
             avatarUrl: string | null;
             body: string | null;
             /** Format: date-time */
@@ -3352,6 +3364,8 @@ export interface components {
         };
         SocialActorResponse: {
             avatarUrl: string | null;
+            /** @default false */
+            deleted: boolean;
             /** Format: int64 */
             id: number;
             pseudo: string;
@@ -3375,6 +3389,8 @@ export interface components {
         };
         SocialNoticeResponse: {
             actorAvatarUrl: string | null;
+            /** @default false */
+            actorDeleted: boolean;
             /** Format: int64 */
             actorId: number | null;
             actorPseudo: string | null;

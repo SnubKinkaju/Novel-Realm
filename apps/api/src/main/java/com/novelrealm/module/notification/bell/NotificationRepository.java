@@ -58,6 +58,18 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
             nativeQuery = true)
     long lockBell(@Param("bell") int bell, @Param("userKey") int userKey);
 
+    @Query(value = """
+            SELECT EXISTS (
+                SELECT 1 FROM users WHERE id = :id AND deleted_at IS NULL FOR KEY SHARE
+            )
+            """, nativeQuery = true)
+    boolean lockActiveRecipient(@Param("id") Long id);
+
+    /** Includes the rows the recipient had muted, which the entity filter would leave behind. */
+    @Modifying
+    @Query(value = "DELETE FROM notification WHERE user_id = :id", nativeQuery = true)
+    void deleteBellOf(@Param("id") Long id);
+
     long countByUserIdAndReadFalse(Long userId);
 
     @Query("select coalesce(max(x.seq), 0) from NotificationEntity x where x.userId = :userId")
@@ -65,7 +77,12 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
 
     Optional<NotificationEntity> findByIdAndUserId(Long id, Long userId);
 
-    @Query("select x.id from NotificationEntity x where x.userId = :userId and x.read = false and x.id in :ids")
+    /** A posted alert bearing a former name leaves the shade. Its row stays unread in the inbox. */
+    @Query(value = """
+            SELECT n.id FROM notification n LEFT JOIN users u ON u.id = n.actor_id
+            WHERE n.user_id = :userId AND NOT n.is_read AND n.id IN (:ids)
+                AND NOT social_hidden(n.user_id, n.actor_id) AND u.deleted_at IS NULL
+            """, nativeQuery = true)
     List<Long> findUnreadIds(@Param("userId") Long userId, @Param("ids") Collection<Long> ids);
 
     @Modifying

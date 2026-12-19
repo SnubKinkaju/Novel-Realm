@@ -41,7 +41,13 @@ public class ConversationService {
     }
 
     public FollowProjection followDirections(long sender, long recipient) {
-        return projections.follows(sender, recipient, directory.requireCard(recipient).pseudo());
+        var peer = directory.requireCard(recipient);
+
+        if (peer.deleted()) {
+            throw MessagingAccessService.unavailable();
+        }
+
+        return projections.follows(sender, recipient, peer.pseudo());
     }
 
     public FollowProjection followDirections(ConversationAccessProjection context) {
@@ -85,6 +91,7 @@ public class ConversationService {
     }
 
     public void startOrContinue(ConversationAccessProjection context, FollowProjection relation) {
+        access.requireContact(context);
         allow(context.viewer(), context.peer(), relation);
 
         if (context.firstSender() != null) {
@@ -157,6 +164,10 @@ public class ConversationService {
     public void decide(long viewer, long conversation, boolean accept) {
         var context = access.lock(viewer, conversation);
 
+        if (accept) {
+            access.requireContact(context);
+        }
+
         if (context.accepted() && accept) {
             return;
         }
@@ -212,7 +223,7 @@ public class ConversationService {
             throw MessagingAccessService.unavailable();
         }
 
-        boolean shareDelivery = context.accepted();
+        boolean shareDelivery = context.accepted() && !context.peerDeleted();
         boolean shareRead = read && shareDelivery && settings.get(viewer).readReceipts();
         var rows = jdbc.sql("""
                 SELECT read_id, delivered_id, seen_id FROM dm_member WHERE conversation_id = ? AND user_id = ?

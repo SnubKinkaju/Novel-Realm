@@ -68,7 +68,7 @@ class MemberCommentPlaceService {
 
         return jdbc.sql("""
                 SELECT m.source_kind, m.source_id, m.mentioned_user_id, m.handle, u.pseudo
-                FROM comment_mention m JOIN users u ON u.id = m.mentioned_user_id
+                FROM comment_mention m JOIN users u ON u.id = m.mentioned_user_id AND u.deleted_at IS NULL
                 WHERE (m.source_kind = 'CHAPTER_COMMENT' AND m.source_id IN (:chapters))
                    OR (m.source_kind = 'PASSAGE_COMMENT' AND m.source_id IN (:passages))
                 ORDER BY m.id

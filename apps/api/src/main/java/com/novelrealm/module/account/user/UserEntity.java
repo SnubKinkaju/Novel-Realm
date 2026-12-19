@@ -30,8 +30,10 @@ public class UserEntity {
     @Column(nullable = false)
     private String pseudo;
 
-    @Column(nullable = false, unique = true)
-    private String email;
+    @Column(unique = true)
+    private @Nullable String email;
+
+    private @Nullable Instant deletedAt;
 
     private @Nullable String password;
 
@@ -46,8 +48,7 @@ public class UserEntity {
     private Instant sessionsValidFrom;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private AuthProviderType provider;
+    private @Nullable AuthProviderType provider;
 
     private @Nullable String bio;
 
@@ -108,7 +109,7 @@ public class UserEntity {
     }
 
     public String getEmail() {
-        return email;
+        return Objects.requireNonNull(email, "A deleted author has no email");
     }
 
     public @Nullable String getPassword() {
@@ -126,7 +127,25 @@ public class UserEntity {
     }
 
     public AuthProviderType getProvider() {
-        return provider;
+        return Objects.requireNonNull(provider, "A deleted author has no sign-in provider");
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
+    }
+
+    /** Retain the author key and a safe label for clients that predate the deleted flag. */
+    public void deleteAccount() {
+        deletedAt = Instant.now();
+        sessionsValidFrom = deletedAt;
+        pseudo = "Deleted account";
+        email = null;
+        password = null;
+        provider = null;
+        bio = null;
+        avatarUrl = null;
+        bannerUrl = null;
+        language = null;
     }
 
     public Instant getCreatedAt() {

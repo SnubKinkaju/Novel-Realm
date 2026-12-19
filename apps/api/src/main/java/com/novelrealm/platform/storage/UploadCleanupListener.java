@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.slf4j.Logger;
@@ -58,8 +59,8 @@ final class UploadCleanupListener implements TransactionSynchronization {
         }
     }
 
-    /** Deletes the files whose name carries this owner, in every directory of the uploads. */
-    static void deleteAllOfOwner(Path root, long ownerId) {
+    /** Public paths distinguish assets of the same name in different upload directories. */
+    static void deleteUnpublished(Path root, long ownerId, Set<String> retained) {
         if (!Files.isDirectory(root)) {
             return;
         }
@@ -67,7 +68,7 @@ final class UploadCleanupListener implements TransactionSynchronization {
         String ownFiles = OWNER_FILES.formatted(ownerId);
 
         try (Stream<Path> directories = Files.list(root)) {
-            directories.filter(Files::isDirectory).forEach(directory -> deleteMatching(directory, ownFiles));
+            directories.filter(Files::isDirectory).forEach(directory -> deleteMatching(directory, ownFiles, retained));
         } catch (IOException exception) {
             log.warn("Could not list the uploads {}", root, exception);
         }
@@ -81,9 +82,15 @@ final class UploadCleanupListener implements TransactionSynchronization {
         }
     }
 
-    private static void deleteMatching(Path directory, String glob) {
+    private static void deleteMatching(Path directory, String glob, Set<String> retained) {
+        String prefix = FileStorageService.PUBLIC_PREFIX + directory.getFileName() + "/";
+
         try (DirectoryStream<Path> files = Files.newDirectoryStream(directory, glob)) {
-            files.forEach(UploadCleanupListener::deleteQuietly);
+            for (Path file : files) {
+                if (!retained.contains(prefix + file.getFileName())) {
+                    deleteQuietly(file);
+                }
+            }
         } catch (IOException exception) {
             log.warn("Could not list the uploads {}", directory, exception);
         }

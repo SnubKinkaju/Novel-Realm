@@ -3,10 +3,19 @@ package com.novelrealm.module.catalog.merge;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 interface WorkMergeRepository extends JpaRepository<WorkMergeEntity, Long> {
+
+    @Modifying
+    @Query(value = """
+            WITH editions AS (UPDATE novel_editions SET reported_by = NULL WHERE reported_by = :user),
+                 reports AS (UPDATE chapters SET reported_by = NULL WHERE reported_by = :user)
+            UPDATE work_merge SET merged_by = NULL WHERE merged_by = :user
+            """, nativeQuery = true)
+    void clearAttribution(@Param("user") long userId);
 
     Optional<WorkMergeEntity> findByAbsorbedNovelId(Long absorbedNovelId);
 

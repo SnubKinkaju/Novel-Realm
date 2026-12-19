@@ -13,10 +13,26 @@ import org.springframework.data.repository.query.Param;
 public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     @Query(value = "SELECT id FROM users WHERE id = :id FOR NO KEY UPDATE", nativeQuery = true)
+    @Nullable Long lockIdentity(@Param("id") Long id);
+
+    @Query(value = "SELECT id FROM users WHERE id = :id AND deleted_at IS NULL FOR NO KEY UPDATE", nativeQuery = true)
     @Nullable Long lockWriter(@Param("id") Long id);
 
     @Query(value = "SELECT id FROM users WHERE lower(email) = lower(:email) FOR NO KEY UPDATE", nativeQuery = true)
     Optional<Long> lockWriterByEmail(@Param("email") String email);
+
+    /**
+     * Serialize departures before taking the row lock. Two private members can follow each other, so each would
+     * otherwise need a key share on the row the other locked. FOR UPDATE also waits for pending mentions.
+     */
+    @Query(value = """
+            WITH gate AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtextextended('account deletion', 0)))
+            SELECT u.id FROM gate CROSS JOIN users u WHERE lower(u.email) = lower(:email) FOR UPDATE OF u
+            """, nativeQuery = true)
+    Optional<Long> lockForDeletion(@Param("email") String email);
+
+    @Query(value = "SELECT id FROM users WHERE id IN (:ids) ORDER BY id FOR KEY SHARE", nativeQuery = true)
+    List<Long> lockMentionTargets(@Param("ids") Collection<Long> ids);
 
     @Query("SELECT u FROM UserEntity u WHERE lower(u.email) = lower(:email)")
     Optional<UserEntity> findByEmail(String email);
@@ -37,12 +53,12 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     @Query(value = """
             SELECT u.* FROM users u JOIN users v ON lower(v.email) = lower(:email)
-            WHERE u.id = :id AND social_can_read(v.id, u.id)
+            WHERE u.id = :id AND u.deleted_at IS NULL AND social_can_read(v.id, u.id)
             """, nativeQuery = true)
     Optional<UserEntity> visibleProfile(String email, Long id);
 
     @Query(value = """
-            SELECT u.* FROM users u WHERE u.id IN (:ids) AND NOT social_hidden(:viewer, u.id)
+            SELECT u.* FROM users u WHERE u.id IN (:ids) AND u.deleted_at IS NULL AND NOT social_hidden(:viewer, u.id)
                 AND (:writing = false OR NOT social_hidden(u.id, :viewer))
             """, nativeQuery = true)
     List<UserEntity> visibleMentions(Collection<Long> ids, @Nullable Long viewer, boolean writing);
@@ -78,7 +94,7 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
                                                    '\\W+|_+', ' ', 'g')) AS words,
                        lower(regexp_replace(normalize(:pattern, NFD), '[\\u0300-\\u036f]', '', 'g')) AS query,
                        array_position(CAST(:closest AS bigint[]), u.id) AS closeness) f
-            WHERE u.id <> :excludedId AND NOT social_hidden(:excludedId, u.id)
+            WHERE u.id <> :excludedId AND u.deleted_at IS NULL AND NOT social_hidden(:excludedId, u.id)
               AND CASE WHEN f.query = '' THEN f.closeness IS NOT NULL
                        ELSE f.name LIKE '%' || f.query || '%' ESCAPE '\\' END
             ORDER BY CASE WHEN f.name LIKE f.query || '%' ESCAPE '\\' THEN 0
@@ -94,4 +110,13 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
             @Param("closest") Long[] closestFirst,
             @Param("excludedId") Long excludedId,
             @Param("limit") int limit);
+
+    /** Files still needed by publications, including private posts and those a moderator may restore. */
+    @Query(value = """
+            SELECT url FROM social_media WHERE owner_id = :owner AND post_id IS NOT NULL
+            UNION ALL
+            SELECT c.photo_url FROM social_post p JOIN quote_card c ON c.quote_id = p.quote_id
+            WHERE p.author_id = :owner AND c.photo_url IS NOT NULL
+            """, nativeQuery = true)
+    List<String> publishedFiles(@Param("owner") Long owner);
 }
