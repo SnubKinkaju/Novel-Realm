@@ -11,18 +11,12 @@ import com.novelrealm.client.model.SocialReportRequest
 import com.novelrealm.client.model.ReportReason
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.safeApiCall
+import java.net.HttpURLConnection.HTTP_FORBIDDEN
+import java.net.HttpURLConnection.HTTP_GONE
+import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-
-/** What happened to a post on one screen, which the others showing it apply at once. */
-sealed interface PostChange {
-    val id: Long
-
-    data class Reacted(override val id: Long, val reacted: Boolean, val count: Long) : PostChange
-    data class Replied(override val id: Long, val count: Long) : PostChange
-    data class Deleted(override val id: Long) : PostChange
-}
 
 class SocialPublicationRepository(
     private val socialFeed: SocialFeedApi,
@@ -78,8 +72,20 @@ class SocialPublicationRepository(
         socialPublication.publish(key, request)
     }
 
-    suspend fun withdrawPost(id: Long) = safeApiCall { socialPublication.withdraw(id) }.also { result ->
-        if (result is ApiResult.Success) announce(PostChange.Deleted(id))
+    suspend fun withdrawPost(id: Long): ApiResult<PostChange.Withdrawn> {
+        val deletion = safeApiCall { socialPublication.withdraw(id) }
+
+        if (deletion is ApiResult.Error) return deletion
+
+        val change = when (val read = socialPost(id, reveal = false)) {
+            is ApiResult.Success -> PostChange.Withdrawn(id, read.data.takeIf { it.deleted && it.replyCount > 0 })
+            is ApiResult.Error -> PostChange.Withdrawn(id,
+                keepKnownReplies = read.code !in setOf(HTTP_FORBIDDEN, HTTP_NOT_FOUND, HTTP_GONE))
+        }
+
+        announce(change)
+
+        return ApiResult.Success(change)
     }
 
     private companion object {

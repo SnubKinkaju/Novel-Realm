@@ -32,11 +32,11 @@ import kotlinx.coroutines.flow.first
 
 /**
  * The reply bar under a post, the shared one of the app's discussions: plain words, so no « @ », no GIF and no emoji
- * row, one line that grows to four. Each of [focusRequests] gives it the keyboard: the reply icon, here or in the Fil.
+ * row, one line that grows to four. A request to reply waits until the field is visible to open the keyboard.
  * The draft stays while the page lives and clears, with a confirming tick, once its reply is in the list.
  */
 @Composable
-internal fun PostReplyBar(page: PostUiState, focusRequests: Int, send: (String) -> Unit) {
+internal fun PostReplyBar(page: PostUiState, local: PostPageState, send: (String) -> Unit) {
     val post = page.post ?: return
     var draft by rememberSaveable(post.id) { mutableStateOf("") }
     var acknowledged by rememberSaveable { mutableStateOf(page.sent) }
@@ -46,12 +46,13 @@ internal fun PostReplyBar(page: PostUiState, focusRequests: Int, send: (String) 
     val keyboard = LocalSoftwareKeyboardController.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
 
-    LaunchedEffect(focusRequests) {
-        if (focusRequests > 0) {
+    LaunchedEffect(local.focusReply) {
+        if (local.focusReply) {
             lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
             withFrameNanos { }
             focusRequester.requestFocus()
             keyboard?.show()
+            local.focusReply = false
         }
     }
 
@@ -64,10 +65,15 @@ internal fun PostReplyBar(page: PostUiState, focusRequests: Int, send: (String) 
         }
     }
 
-    ComposerBar(ComposerBarContent(draft,
-        stringResource(com.novelrealm.mobile.R.string.feed_reply_hint, post.author.identity.displayName()),
+    val hint = if (post.deleted || page.deleting.isNotEmpty()) {
+        stringResource(com.novelrealm.mobile.R.string.reader_comment_reply_hint)
+    } else {
+        stringResource(com.novelrealm.mobile.R.string.feed_reply_hint, post.author.identity.displayName())
+    }
+
+    ComposerBar(ComposerBarContent(draft, hint,
         AvatarIdentity(me?.id, me?.pseudo, me?.avatarUrl), MAX_REPLY_LENGTH, canSend = draft.isNotBlank() && !page.busy,
-        sending = page.busy, quickEmoji = false, mentionButton = false),
+        sending = page.sendingReply, quickEmoji = false, mentionButton = false),
         ComposerBarActions({ text, _ -> draft = text }, { send(draft) }, onGif = null),
         focusRequester,
         Modifier.fillMaxWidth().background(pageChromeColor()).padding(horizontal = NrSpace.md, vertical = NrSpace.sm))

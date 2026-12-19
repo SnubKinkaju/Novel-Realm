@@ -14,11 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,7 +35,6 @@ import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.designsystem.theme.post
-import com.novelrealm.mobile.core.designsystem.veil.veilOf
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import com.novelrealm.mobile.core.ui.avatar.displayName
 import com.novelrealm.mobile.core.ui.avatar.identity
@@ -59,28 +54,18 @@ import com.novelrealm.mobile.core.ui.novel.chapterLine
  * one line in place of the rest; the server is asked only for what it withheld.
  */
 @Composable
-fun ActivityArticle(post: SocialPostResponse, events: ArticleEvents, modifier: Modifier = Modifier) {
+fun ActivityArticle(post: SocialPostResponse, events: ArticleEvents, revealed: Boolean, modifier: Modifier = Modifier) {
     val press = remember { MutableInteractionSource() }
-    val words = Modifier.articleGestures(events, press, null)
-    var unveiled by rememberSaveable(post.id) { mutableStateOf(false) }
-    val veil = veilOf(post.spoilerHidden, post.spoiler, post.mine, unveiled)
+    val gestures = if (post.deleted) events.copy(menu = null) else events
+    val words = Modifier.articleGestures(gestures, press, null)
 
-    Column(modifier.fillMaxWidth().articleGestures(events, press, LocalIndication.current)
+    Column(modifier.fillMaxWidth().articleGestures(gestures, press, LocalIndication.current)
         .padding(start = NrSpace.lg, end = NrSpace.lg, top = NrSpace.md, bottom = NrSpace.xs)) {
         Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
-            PostAvatar(post, AVATAR, events.author)
+            if (!post.deleted) PostAvatar(post, AVATAR, events.author)
             Column(Modifier.weight(1f)) {
                 NameLine(post, events.author, words)
-
-                if (veil != null) {
-                    PostVeil(veil, {
-                        unveiled = true
-
-                        if (post.spoilerHidden) events.reveal()
-                    }, Modifier.padding(top = NrSpace.hair))
-                } else {
-                    Column(Modifier.padding(top = NrSpace.hair).then(words)) { PostBody(post, events) }
-                }
+                TimelineBody(post, events, revealed, words)
 
                 post.bookCard()?.let { book ->
                     PostBookCard(book, post.content?.rating, events.book, Modifier.padding(top = NrSpace.sm))
@@ -89,6 +74,19 @@ fun ActivityArticle(post: SocialPostResponse, events: ArticleEvents, modifier: M
                 Box(Modifier.padding(top = NrSpace.xs)) { PostActionRow(post, events) }
             }
         }
+    }
+}
+
+@Composable
+private fun TimelineBody(post: SocialPostResponse, events: ArticleEvents, revealed: Boolean,
+    modifier: Modifier = Modifier) {
+    val veil = post.postVeil(revealed)
+    val inset = Modifier.padding(top = NrSpace.hair)
+
+    if (veil != null) {
+        PostVeil(veil, events.reveal, inset)
+    } else if (!post.deleted) {
+        Column(inset.then(modifier)) { PostBody(post, events) }
     }
 }
 
@@ -142,6 +140,8 @@ fun PostAvatar(post: SocialPostResponse, size: Dp, open: () -> Unit, modifier: M
 /** « LinaMoreau · 12 min » on one line: the pseudo, which opens the profile, cut before the age is. */
 @Composable
 private fun NameLine(post: SocialPostResponse, open: () -> Unit, modifier: Modifier = Modifier) {
+    if (post.deleted) return PostDeletionLabel(post)
+
     val colors = materialAppearance().colors
     val author = post.author.identity
 
@@ -155,7 +155,8 @@ private fun NameLine(post: SocialPostResponse, open: () -> Unit, modifier: Modif
 }
 
 /** The book a post shows as a card: none for a quote, whose own card already names its novel and chapter. */
-fun SocialPostResponse.bookCard(): PostBookResponse? = book.takeUnless { kind == SocialPostKind.QUOTE }
+fun SocialPostResponse.bookCard(): PostBookResponse? =
+    book.takeUnless { deleted || (kind == SocialPostKind.QUOTE && !attachmentDeleted) }
 
 /**
  * The book of a post as a card under its words and media, as a message shares a novel: the cover, the title, then

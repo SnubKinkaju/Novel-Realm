@@ -76,7 +76,8 @@ public class MessageInteractionService {
                 UPDATE dm_message SET removed_at = clock_timestamp(), edited_at = NULL, body = NULL, gif_url = NULL,
                     gif_preview_url = NULL, gif_id = NULL, gif_width = NULL, gif_height = NULL,
                     novel_id = NULL, chapter_id = NULL, quote_id = NULL, block_index = NULL, novel_title = NULL,
-                    chapter_number = NULL, cover_url = NULL, quote_text = NULL, post_id = NULL, reply_to_id = NULL WHERE id = ?
+                    chapter_number = NULL, cover_url = NULL, quote_text = NULL, quote_spoiler = NULL,
+                    post_id = NULL, reply_to_id = NULL WHERE id = ?
                 """).param(id).update();
         jdbc.sql("DELETE FROM dm_mention WHERE message_id = ?").param(id).update();
         jdbc.sql("DELETE FROM dm_reaction WHERE message_id = ?").param(id).update();

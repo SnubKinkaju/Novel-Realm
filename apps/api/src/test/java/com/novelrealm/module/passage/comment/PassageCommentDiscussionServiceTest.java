@@ -81,6 +81,20 @@ class PassageCommentDiscussionServiceTest {
     }
 
     @Test
+    void answersALiveReplyWithoutNotifyingTheAuthorWhoRemovedTheRoot() {
+        PassageAnnotationEntity root = comment(10L, THREAD_AUTHOR_ID, null);
+        PassageAnnotationEntity answered = comment(11L, MENTIONED_ID, root);
+        root.softDelete();
+        MessagePostedEvent message =
+                new MessagePostedEvent(SourceKind.PASSAGE_COMMENT, 20L, AUTHOR_ID, CHAPTER_ID, 1, "Hi");
+
+        service.announce(comment(20L, AUTHOR_ID, root), answered, 1, List.of());
+
+        verify(events).publishEvent(new ReplyPostedEvent(MENTIONED_ID, message));
+        verify(events, never()).publishEvent(new ReplyPostedEvent(THREAD_AUTHOR_ID, message));
+    }
+
+    @Test
     void sendsNoReplyForACommentThatOpensAThread() {
         PassageAnnotationEntity root = comment(20L, AUTHOR_ID, null);
         when(mentions.attach(any(), any())).thenReturn(List.of());

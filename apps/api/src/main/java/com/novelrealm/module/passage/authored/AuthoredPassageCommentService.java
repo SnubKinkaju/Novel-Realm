@@ -25,7 +25,7 @@ public class AuthoredPassageCommentService {
     @Transactional(readOnly = true)
     public List<AuthoredPassageCommentProjection> latest(Long userId, int limit) {
         return annotationRepository
-                .findByUserIdAndKindOrderByCreatedAtDesc(
+                .findByUserIdAndKindAndDeletedAtIsNullOrderByCreatedAtDesc(
                         userId, PassageAnnotationKind.COMMENT, PageRequest.of(0, limit))
                 .stream()
                 .map(AuthoredPassageCommentService::toProjection)
@@ -34,7 +34,7 @@ public class AuthoredPassageCommentService {
 
     @Transactional(readOnly = true)
     public long count(Long userId) {
-        return annotationRepository.countByUserIdAndKind(userId, PassageAnnotationKind.COMMENT);
+        return annotationRepository.countByUserIdAndKindAndDeletedAtIsNull(userId, PassageAnnotationKind.COMMENT);
     }
 
     private static AuthoredPassageCommentProjection toProjection(PassageAnnotationEntity comment) {

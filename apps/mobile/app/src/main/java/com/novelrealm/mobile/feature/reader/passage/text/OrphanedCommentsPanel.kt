@@ -29,6 +29,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.feature.reader.passage.social.MovedPassage
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialViewModel
+import com.novelrealm.mobile.feature.reader.passage.social.withPendingRemovals
 
 /**
  * The comments whose passage left the text of the chapter, counted at its end. When the app placed them itself, a tap
@@ -39,7 +40,7 @@ internal fun ColumnScope.OrphanedCommentsPanel(chapterId: Long, foreground: Colo
     viewModel: PassageSocialViewModel = viewModel(key = passagesKey(chapterId),
         factory = PassageSocialViewModel.factory(chapterId))) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val count = state.orphanedComments
+    val count = state.withPendingRemovals().orphanedComments
 
     if (count == 0L) return
 

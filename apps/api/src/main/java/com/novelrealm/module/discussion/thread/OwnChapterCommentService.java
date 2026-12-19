@@ -2,7 +2,6 @@ package com.novelrealm.module.discussion.thread;
 
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -15,6 +14,7 @@ import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
+import com.novelrealm.module.discussion.message.MessageDeletedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.platform.web.ApiException;
 
@@ -62,16 +62,15 @@ class OwnChapterCommentService {
         return responses.threads(List.of(comment), Map.of(comment.getId(), replies), authorId, hidden).getFirst();
     }
 
-    /** Deletes the message and, for a root, its whole thread: the foreign key of the replies cascades. */
+    /** The root still anchors its replies. Flush first so concurrent feedback finishes before the cleanup. */
     @Transactional
     void delete(String email, Long commentId) {
         ChapterCommentEntity comment = findOwned(userDirectory.requireIdByEmail(email), commentId);
-        List<Long> replyIds = comment.isRoot() ? commentRepository.findLiveReplyIdsOf(comment.getId()) : List.of();
-        List<Long> deletedIds = Stream.concat(Stream.of(comment.getId()), replyIds.stream()).toList();
+        comment.softDelete();
+        commentRepository.flush();
+        discussion.forget(List.of(commentId));
 
-        discussion.forget(deletedIds);
-        commentRepository.delete(comment);
-
+        events.publishEvent(new MessageDeletedEvent(SourceKind.CHAPTER_COMMENT, commentId));
         events.publishEvent(new DiscussionChangedEvent(comment.getChapterId(), SourceKind.CHAPTER_COMMENT, null));
     }
 

@@ -61,7 +61,8 @@ internal fun bubbleActions(item: BubbleItem, events: BubbleEvents, copy: BubbleC
 
     if (msg.removed) return listOf(forMe)
 
-    val text = msg.text?.takeIf { it.isNotBlank() } ?: msg.share?.quoteText?.takeIf { it.isNotBlank() }
+    val text = if (item.veil != null) null else
+        msg.text?.takeIf { it.isNotBlank() } ?: msg.share?.quoteText?.takeIf { it.isNotBlank() }
 
     return listOfNotNull(
         NrMenuItemSpec(copy[R.string.messages_bubble_reply_label], { send(ConversationAction.Reply(msg)) },

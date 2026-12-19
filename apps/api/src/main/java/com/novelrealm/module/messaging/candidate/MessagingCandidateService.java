@@ -67,7 +67,7 @@ public class MessagingCandidateService {
                 UNION SELECT novel_id FROM review WHERE user_id = :member
                 UNION SELECT ch.novel_id FROM chapter_comment c JOIN chapters ch ON ch.id = c.chapter_id
                     WHERE c.user_id = :member AND c.deleted_at IS NULL
-                UNION SELECT novel_id FROM social_post WHERE author_id = :member AND hidden_at IS NULL
+                UNION SELECT novel_id FROM social_post WHERE author_id = :member AND hidden_at IS NULL AND deleted_at IS NULL
             )
             SELECT n.id, n.title, n.cover_image_url AS cover_url, count(*) OVER () AS total
             FROM mine m JOIN theirs t ON t.novel_id = m.novel_id JOIN novels n ON n.id = m.novel_id

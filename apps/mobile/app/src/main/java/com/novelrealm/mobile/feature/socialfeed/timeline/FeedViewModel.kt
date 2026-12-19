@@ -9,6 +9,7 @@ import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
 import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
 import com.novelrealm.mobile.core.data.publication.FeedTabStore
+import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.data.publication.SocialFeedRepository
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.network.ApiResult
@@ -36,12 +37,13 @@ class FeedViewModel(
     val uiState: StateFlow<FeedUiState> = state.asStateFlow()
     private val moderation = FeedModeration(viewModelScope, services, state) { change -> state.update(change) }
     private val hearts = mutableSetOf<Long>()
+    private val removalsDuringPage = mutableListOf<PostChange.Removal>()
 
     init {
         viewModelScope.launch { services.outbox.posts.collect { posts -> state.update { it.copy(outbox = posts) } } }
         viewModelScope.launch { services.outbox.sent.collect { post -> state.update { it.withSent(post) } } }
         viewModelScope.launch {
-            services.publications.changes.collect { change -> state.update { it.applied(change) } }
+            services.publications.changes.collect { change -> applyChange(change) }
         }
     }
 
@@ -49,6 +51,16 @@ class FeedViewModel(
         val rows: List<SocialPostResponse> = emptyList())
 
     private var failed: Request? = null
+
+    /** A refresh can have rows in a pending response, or saved for a retry, outside the visible tab. */
+    private fun applyChange(change: PostChange) {
+        if (change is PostChange.Removal) {
+            if (state.value.busy) removalsDuringPage += change
+            else failed = failed?.let { it.copy(rows = it.rows.afterRemoval(change)) }
+        }
+
+        state.update { it.applied(change) }
+    }
 
     fun onAction(action: FeedAction) {
         when (action) {
@@ -81,7 +93,7 @@ class FeedViewModel(
      * second tap while the first is on its way waits for it.
      */
     private fun react(post: SocialPostResponse) {
-        if (!hearts.add(post.id)) return
+        if (post.deleted || !hearts.add(post.id)) return
 
         val reveal = post.id in state.value.revealed
 
@@ -103,10 +115,16 @@ class FeedViewModel(
     }
 
     private fun reveal(post: SocialPostResponse) {
+        if (!post.spoilerHidden) {
+            state.update { it.revealing(post, post) }
+
+            return
+        }
+
         viewModelScope.launch {
             when (val result = services.publications.socialPost(post.id, reveal = true)) {
-                is ApiResult.Success -> result.data.takeIf { it.content != null }?.let { open ->
-                    state.update { it.copy(revealed = it.revealed + (post.id to open)) }
+                is ApiResult.Success -> result.data.takeUnless { it.spoilerHidden }?.let { open ->
+                    state.update { it.revealing(post, open) }
                 }
                 is ApiResult.Error -> moderation.say(result.feedMessage())
             }
@@ -157,7 +175,7 @@ class FeedViewModel(
             is ApiResult.Error -> {
                 val first = state.value.error == null && state.value.loaded && !request.older
 
-                failed = request
+                failed = request.copy(rows = reconcile(request.rows))
                 state.update {
                     it.copy(busy = false, pulling = false, error = result.feedMessage(),
                         older = if (request.older) OlderPage.Failed else it.older)
@@ -167,10 +185,10 @@ class FeedViewModel(
             }
             is ApiResult.Success -> {
                 val page = result.data
-                val rows = request.rows + page.items
+                val rows = reconcile(request.rows + page.items)
                 val boundary = request.boundary
 
-                if (page.nextCursor != null && boundary != null && rows.lastOrNull()?.isLaterThan(boundary) == true) {
+                if (page.nextCursor != null && boundary != null && rows.lastOrNull()?.isLaterThan(boundary) != false) {
                     return request.copy(cursor = page.nextCursor, rows = rows)
                 }
 
@@ -180,6 +198,13 @@ class FeedViewModel(
         }
 
         return null
+    }
+
+    private fun reconcile(rows: List<SocialPostResponse>): List<SocialPostResponse> {
+        val updated = removalsDuringPage.fold(rows) { posts, change -> posts.afterRemoval(change) }
+        removalsDuringPage.clear()
+
+        return updated
     }
 
     private fun applyPage(older: Boolean, rows: List<SocialPostResponse>, cursor: String?) = state.update {

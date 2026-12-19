@@ -27,6 +27,7 @@ import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerPanel
 import com.novelrealm.mobile.feature.reader.passage.composer.PassageComposerSection
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialUiState
+import com.novelrealm.mobile.feature.reader.passage.social.withPendingRemovals
 
 private const val RESTING_HEIGHT = 0.65f
 private const val ACCESSORY_HEIGHT = 0.34f
@@ -37,7 +38,7 @@ internal fun PassageThreadSheet(uiState: PassageSocialUiState, showComments: Boo
     val close = { onAction(PassageSocialAction.CloseThread) }
     AdaptiveSheet(onDismissRequest = close) {
         BackHandler { onAction(uiState.backAction()) }
-        ThreadSheetBody(uiState, showComments, onAction)
+        ThreadSheetBody(uiState.withPendingRemovals(), showComments, onAction)
         GifPickerPanel(uiState.gifPickerOpen, { onAction(PassageSocialAction.AttachGif(it)) },
             { onAction(PassageSocialAction.CloseGifPicker) })
     }

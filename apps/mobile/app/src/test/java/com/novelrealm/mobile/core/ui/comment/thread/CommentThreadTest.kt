@@ -60,6 +60,30 @@ class CommentThreadTest {
     }
 
     @Test
+    fun theDeletedRootOffersNoActionsAndTheReplyStillAcceptsReplies() {
+        val marker = root.copy(deleted = true, replies = listOf(myReply))
+        val targets = mutableListOf<Long>()
+        val actions = CommentThreadActions(
+            onReply = { target, _ -> targets += target.id },
+            onDelete = { _, _ -> },
+            onOpenUser = {},
+            onSeen = {},
+            onToggleReaction = { _, _, _ -> },
+            onVote = { _, _, _ -> },
+        )
+
+        val bound = actions.boundTo(marker, marker)
+        bound.onReply()
+        actions.boundTo(myReply, marker).onReply()
+
+        assertEquals(listOf(myReply.id), targets)
+        assertEquals(0, commentMenuItems(marker, bound, Int::toString) {}.size)
+        assertNull(bound.onSeen)
+        assertNull(bound.onToggleReaction)
+        assertNull(bound.onVote)
+    }
+
+    @Test
     fun onlyTheAuthorOfAMessageMayEditOrDeleteIt() {
         val actions = CommentThreadActions(
             onReply = { _, _ -> },

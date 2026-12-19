@@ -20,7 +20,7 @@ public record MessagePostResponse(long postId, boolean available, @Nullable Dire
     static final int EXCERPT = 280;
 
     static MessagePostResponse of(long postId, @Nullable SocialPostResponse post) {
-        if (post == null || post.takenDown()) {
+        if (post == null || post.takenDown() || post.deleted()) {
             return new MessagePostResponse(postId, false, null, null, null, null, false, false);
         }
 

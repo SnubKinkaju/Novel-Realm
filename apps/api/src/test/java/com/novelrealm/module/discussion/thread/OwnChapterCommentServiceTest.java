@@ -27,6 +27,8 @@ import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionService;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
+import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
+import com.novelrealm.module.discussion.message.MessageDeletedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.discussion.reaction.CommentReactionService;
 import com.novelrealm.module.discussion.vote.CommentVoteService;
@@ -101,19 +103,27 @@ class OwnChapterCommentServiceTest {
     }
 
     @Test
-    void deletesAThreadWithWhatTheDiscussionKeepsOfItsReplies() {
+    void erasesOnlyTheRootAndItsOwnFeedback() {
         ChapterCommentEntity root = comment(10L, AUTHOR_ID, null);
+        root.attachGif(new GifAttachment("animated", "preview", "provider", 24, 32));
         when(commentRepository.findById(10L)).thenReturn(Optional.of(root));
-        when(commentRepository.findLiveReplyIdsOf(10L)).thenReturn(List.of(11L, 12L));
 
         service.delete(EMAIL, 10L);
 
-        List<Long> deletedIds = List.of(10L, 11L, 12L);
+        assertThat(root.isDeleted()).isTrue();
+        assertThat(root.getBody()).isEmpty();
+        assertThat(root.getGifUrl()).isNull();
+        assertThat(root.getGifPreviewUrl()).isNull();
+        assertThat(root.getGifWidth()).isNull();
+        assertThat(root.getGifHeight()).isNull();
+
+        List<Long> deletedIds = List.of(10L);
         verify(mentions).deleteFor(SourceKind.CHAPTER_COMMENT, deletedIds);
         verify(reactions).deleteFor(SourceKind.CHAPTER_COMMENT, deletedIds);
         verify(votes).deleteFor(SourceKind.CHAPTER_COMMENT, deletedIds);
-        verify(commentRepository).delete(root);
+        verify(commentRepository, never()).delete(root);
         verify(commentRepository, never()).findVisibleRepliesOf(any(), any());
+        verify(events).publishEvent(new MessageDeletedEvent(SourceKind.CHAPTER_COMMENT, 10L));
         verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.CHAPTER_COMMENT, null));
     }
 

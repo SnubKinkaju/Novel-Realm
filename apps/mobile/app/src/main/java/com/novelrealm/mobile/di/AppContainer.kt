@@ -37,7 +37,6 @@ import com.novelrealm.client.api.ReleaseApi
 import com.novelrealm.client.api.ReviewApi
 import com.novelrealm.client.api.SocialFeedApi
 import com.novelrealm.client.api.SocialInboxApi
-import com.novelrealm.client.api.SocialPublicationApi
 import com.novelrealm.mobile.BuildConfig
 import com.novelrealm.mobile.core.data.cleanup.CleanupRepository
 import com.novelrealm.mobile.core.data.account.AuthRepository
@@ -382,7 +381,10 @@ class AppContainer(context: Context) {
 
     val anchorRepository by lazy { AnchorRepository(retrofit.create(AnnotationAnchorApi::class.java)) }
 
-    val reviewRepository by lazy { ReviewRepository(retrofit.create(ReviewApi::class.java)) }
+    val reviewRepository by lazy {
+        ReviewRepository(retrofit.create(ReviewApi::class.java)) { socialPublicationRepository.announce(it) }
+    }
+
     private val memberProfiles by lazy { retrofit.create(MemberProfileApi::class.java) }
 
     private val socialFeed by lazy { retrofit.create(SocialFeedApi::class.java) }
@@ -398,7 +400,7 @@ class AppContainer(context: Context) {
 
     val memberRepository by lazy { MemberRepository(memberProfiles, socialFeed, sessionStore::userId) }
     val profileContentRepository by lazy { ProfileContentRepository(socialFeed,
-        retrofit.create(SocialPublicationApi::class.java), retrofit.create(MemberCommentsApi::class.java),
+        socialPublicationRepository, retrofit.create(MemberCommentsApi::class.java),
         retrofit.create(MemberStatsApi::class.java), memberProfiles, publishing.outbox) }
 
     val relationshipRepository by lazy {

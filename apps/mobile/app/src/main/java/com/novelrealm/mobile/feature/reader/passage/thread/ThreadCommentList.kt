@@ -35,7 +35,6 @@ import com.novelrealm.mobile.core.ui.discussion.rememberThreads
 import com.novelrealm.mobile.core.ui.discussion.visibleDiscussion
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteHearts
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
-import com.novelrealm.mobile.core.ui.noticequeue.keys
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialUiState
 import com.novelrealm.mobile.feature.reader.reaction.ReactionPalettePanel
@@ -49,8 +48,8 @@ internal fun ThreadCommentList(uiState: PassageSocialUiState, onAction: (Passage
     val roots = rememberThreads(uiState.thread) { it.toThreadComment() }
     val post = uiState.pendingPost()
     // The draft shares this state: each key typed would otherwise give every thread a new instance, and recompose it.
-    val shown = remember(roots, uiState.arrivals, uiState.removals, post) {
-        visibleDiscussion(roots, uiState.arrivals + uiState.removals.keys(), post, newestFirst = false)
+    val shown = remember(roots, uiState.arrivals, post) {
+        visibleDiscussion(roots, uiState.arrivals, post, newestFirst = false)
     }
 
     val byId = remember(uiState.thread) { uiState.thread.flatMap { listOf(it) + it.replies }.associateBy { it.id } }

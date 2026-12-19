@@ -74,7 +74,7 @@ private const val HEART = "❤️"
 /** A message of the timeline and what it needs to draw itself: its side, its cluster, the time when asked. */
 internal data class BubbleItem(val message: DirectMessageResponse, val mine: Boolean, val position: NrClusterPosition,
     val peer: DirectMemberResponse, val canReply: Boolean, val day: LocalDay, val send: SendStatus = SendStatus.Sent,
-    val timeShown: Boolean = false, val flashing: Boolean = false) {
+    val timeShown: Boolean = false, val flashing: Boolean = false, val revealed: Boolean = false) {
     val canInteract get() = canReply && !message.removed && message.id > 0
 }
 
@@ -83,10 +83,12 @@ internal data class BubbleEvents(val send: (ConversationAction) -> Unit, val nav
     val reactors: (DirectMessageResponse) -> Unit, val copy: (String) -> Unit,
     val gifFavorites: GifFavoriteHearts? = null)
 
+internal data class BubbleControls(val hold: () -> Unit, val reveal: () -> Unit)
+
 private data class BubbleGestureAccessibility(
     val copy: BubbleCopy,
     val description: String,
-    val hold: () -> Unit,
+    val controls: BubbleControls,
     val heart: () -> Unit,
 )
 
@@ -102,6 +104,10 @@ internal fun MessageBubble(item: BubbleItem, events: BubbleEvents, modifier: Mod
     val msg = item.message
     val copy = bubbleCopy()
     var menu by remember(msg.id) { mutableStateOf(false) }
+    var revealed by remember(msg.id, item.revealed) { mutableStateOf(item.revealed) }
+    val shown = item.copy(revealed = revealed)
+    val controls = BubbleControls(hold = { menu = true }, reveal = { shown.reveal(events) { revealed = true } })
+
     val side = if (item.mine) Alignment.End else Alignment.Start
 
     SwipeToReply(item, events, modifier) {
@@ -115,10 +121,10 @@ internal fun MessageBubble(item: BubbleItem, events: BubbleEvents, modifier: Mod
                 Row(Modifier.widthAtMost(BUBBLE_WIDTH), verticalAlignment = Alignment.CenterVertically) {
                     if (item.send == SendStatus.Failed) FailedMark()
 
-                    NrFocusMenu(NrFocusMenuSpec(menu, bubbleActions(item, events, copy),
+                    NrFocusMenu(NrFocusMenuSpec(menu, bubbleActions(shown, events, copy),
                         chatSentLabel(msg.createdAt, item.day).resolve(),
                         accessory = { QuickReactions(item, events) { menu = false } }), { menu = false }) {
-                        ReactedBubble(item, events, copy) { menu = true }
+                        ReactedBubble(shown, events, copy, controls)
                     }
                 }
             }
@@ -145,7 +151,7 @@ private fun FailedMark() {
 }
 
 @Composable
-private fun ReactedBubble(item: BubbleItem, events: BubbleEvents, copy: BubbleCopy, hold: () -> Unit) {
+private fun ReactedBubble(item: BubbleItem, events: BubbleEvents, copy: BubbleCopy, controls: BubbleControls) {
     val msg = item.message
     val haptics = rememberNrHaptics()
     val counts = msg.reactionCounts(item.peer.id)
@@ -154,13 +160,13 @@ private fun ReactedBubble(item: BubbleItem, events: BubbleEvents, copy: BubbleCo
     val body = msg.accessibilityBody()
     val description = stringResource(R.string.messages_bubble_accessibility_description, who, time, body)
     val heart = { reactToMessage(item, events, haptics, counts.any { it.mine && it.emoji == HEART }) }
-    val accessibility = BubbleGestureAccessibility(copy, description, hold, heart)
+    val accessibility = BubbleGestureAccessibility(copy, description, controls, heart)
     val gestures = BubbleGestureSpec(item, events, accessibility)
 
     Box {
         Box(Modifier.padding(bottom = if (counts.isEmpty()) NrSpace.none else NrSpace.lg + NrSpace.hair)
         .bubbleGestures(gestures)) {
-            BubbleBody(item, events, hold)
+            BubbleBody(item, events, controls)
         }
 
         MessageReactionPill(counts, { events.reactors(msg) }, Modifier.align(
@@ -177,14 +183,17 @@ private fun reactToMessage(item: BubbleItem, events: BubbleEvents, haptics: NrHa
 @OptIn(ExperimentalFoundationApi::class)
 private fun Modifier.bubbleGestures(spec: BubbleGestureSpec) =
     combinedClickable(onLongClickLabel = spec.accessibility.copy[R.string.messages_bubble_actions_description],
-        onLongClick = { if (spec.item.message.id > 0) spec.accessibility.hold() },
+        onLongClick = { if (spec.item.message.id > 0) spec.accessibility.controls.hold() },
         onDoubleClick = { if (spec.item.canInteract) spec.accessibility.heart() },
-        onClick = { if (spec.item.message.id > 0) tapMessage(spec.item.message, spec.events) }).semantics {
+        onClick = {
+            if (spec.item.veil != null) spec.accessibility.controls.reveal()
+            else if (spec.item.message.id > 0) tapMessage(spec.item.message, spec.events)
+        }).semantics {
         contentDescription = spec.accessibility.description
         customActions = accessibilityActions(spec.item, spec.events, spec.accessibility.copy)
     }
 
-private fun accessibilityActions(item: BubbleItem, events: BubbleEvents,
+internal fun accessibilityActions(item: BubbleItem, events: BubbleEvents,
     copy: BubbleCopy): List<CustomAccessibilityAction> =
     bubbleActions(item, events, copy).map { CustomAccessibilityAction(it.label) { it.onClick(); true } } +
         listOfNotNull(CustomAccessibilityAction(copy[R.string.messages_bubble_react_label]) {

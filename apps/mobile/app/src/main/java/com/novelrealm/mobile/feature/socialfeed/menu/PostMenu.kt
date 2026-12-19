@@ -90,7 +90,7 @@ private fun menuRows(post: SocialPostResponse, events: PostMenuEvents, download:
     List<MenuRow> {
     val pseudo = post.author.pseudo
 
-    val pin = events.pin?.takeIf { post.kind == SocialPostKind.QUOTE }
+    val pin = events.pin?.takeIf { post.kind == SocialPostKind.QUOTE && !post.attachmentDeleted }
 
     return if (post.mine) listOfNotNull(
         pin?.let { MenuRow(UiText.Resource(R.string.feed_pin_profile_label), Icons.Outlined.PushPin, it) },
@@ -119,7 +119,8 @@ internal fun BlockDialog(post: SocialPostResponse, busy: Boolean, confirm: () ->
 
 /** A post whose card or images can be saved: one not veiled that carries them. */
 internal val SocialPostResponse.downloadable: Boolean
-    get() = !spoilerHidden && (kind == SocialPostKind.QUOTE || content?.media.orEmpty().isNotEmpty())
+    get() = !deleted && !attachmentDeleted && !spoilerHidden &&
+        (kind == SocialPostKind.QUOTE || content?.media.orEmpty().isNotEmpty())
 
 /** The words a copy takes: the author's, else the quoted passage; nothing while the post is veiled. */
 private fun SocialPostResponse.copyableText(): String? =

@@ -60,7 +60,7 @@ class MemberSuggestionService {
                 UNION SELECT c.user_id, ch.novel_id FROM chapter_comment c JOIN chapters ch ON ch.id = c.chapter_id
                     WHERE c.deleted_at IS NULL AND ch.novel_id IN (SELECT novel_id FROM mine)
                 UNION SELECT author_id, novel_id FROM social_post
-                    WHERE hidden_at IS NULL AND novel_id IN (SELECT novel_id FROM mine)
+                    WHERE hidden_at IS NULL AND deleted_at IS NULL AND novel_id IN (SELECT novel_id FROM mine)
             ),
             shared AS (
                 SELECT pn.user_id, sum(m.weight) AS score, count(*) AS novel_count,
@@ -79,7 +79,7 @@ class MemberSuggestionService {
             fans AS (SELECT follower_id AS user_id FROM social_follow WHERE followed_id = :viewer AND status = 'FOLLOWING'),
             acts AS (
                 SELECT user_id, max(at) AS latest FROM (
-                    SELECT author_id AS user_id, published_at AS at FROM social_post WHERE hidden_at IS NULL
+                    SELECT author_id AS user_id, published_at AS at FROM social_post WHERE hidden_at IS NULL AND deleted_at IS NULL
                     UNION ALL SELECT user_id, CAST(created_at AS timestamptz) FROM chapter_comment WHERE deleted_at IS NULL
                     UNION ALL SELECT user_id, CAST(updated_at AS timestamptz) FROM review
                 ) a GROUP BY user_id

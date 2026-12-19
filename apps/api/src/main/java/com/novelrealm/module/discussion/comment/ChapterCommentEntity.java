@@ -106,6 +106,12 @@ public class ChapterCommentEntity {
 
     public void softDelete() {
         this.deletedAt = Instant.now();
+        this.body = "";
+        this.gifUrl = null;
+        this.gifPreviewUrl = null;
+        this.gifId = null;
+        this.gifWidth = null;
+        this.gifHeight = null;
     }
 
     public boolean isDeleted() {

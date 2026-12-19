@@ -58,15 +58,35 @@ data class ChapterCommentsUiState(
 ) {
     /** A GIF alone is enough to send, except in an edit, where only the text counts. */
     val canSend: Boolean
-        get() = !isSending && (draft.isNotBlank() || (attachedGif != null && target !is ComposerTarget.Edit))
+        get() = !isSending && !targetDeleted && (draft.isNotBlank() || canSendGif)
+
+    private val canSendGif: Boolean
+        get() = attachedGif != null && target !is ComposerTarget.Edit
+
+    internal val targetDeleted: Boolean
+        get() {
+            val id = when (val current = target) {
+                is ComposerTarget.Reply -> current.toCommentId
+                is ComposerTarget.Edit -> current.comment.id
+                ComposerTarget.NewThread -> return false
+            }
+
+            return !holds(id) || removals.any { it.key == id }
+        }
 
     /** A GIF joins a new message only, one per message: an edit changes the text alone. */
     val canAttachGif: Boolean
         get() = gifAvailable && attachedGif == null && target !is ComposerTarget.Edit
 
     /** Whether the loaded threads hold the message [commentId], root or reply. */
-    fun holds(commentId: Long): Boolean = threads.any { root -> root.id == commentId ||
-        root.replies.any { it.id == commentId } }
+    fun holds(commentId: Long): Boolean = threads.any { root ->
+        (root.id == commentId && !root.deleted) || root.replies.any { it.id == commentId && !it.deleted }
+    }
+
+    internal fun withPendingRemovals(): ChapterCommentsUiState = removals.fold(this) { current, removal ->
+        val root = current.threads.firstOrNull { it.replies.any { reply -> reply.id == removal.key } }
+        current.withDeleted(removal.key, root?.id)
+    }
 }
 
 /** The state once the composer did [action] to its draft. */
@@ -142,11 +162,13 @@ internal fun ChapterCommentsUiState.withEdited(updated: ChapterCommentResponse, 
         highlightedCommentId = updated.id,
     )
 
-/** The state once the message [commentId] is deleted on the server. */
-internal fun ChapterCommentsUiState.withDeleted(commentId: Long, rootId: Long?) = copy(
-    threads = threads.withoutComment(commentId, rootId),
-    total = (total - threads.messagesRemovedBy(commentId, rootId)).coerceAtLeast(0),
-)
+/** A live update may already have applied this deletion while the request was in flight. */
+internal fun ChapterCommentsUiState.withDeleted(commentId: Long, rootId: Long?): ChapterCommentsUiState {
+    if (!holds(commentId)) return this
+
+    return copy(threads = threads.withoutComment(commentId, rootId), total = (total - 1).coerceAtLeast(0),
+        highlightedCommentId = highlightedCommentId?.takeUnless { it == commentId }, arrivals = arrivals - commentId)
+}
 
 private fun ChapterCommentsUiState.afterAttachment(action: ChapterCommentsAction.Attachment) = when (action) {
     ChapterCommentsAction.OpenGifPicker -> copy(gifPickerOpen = true)

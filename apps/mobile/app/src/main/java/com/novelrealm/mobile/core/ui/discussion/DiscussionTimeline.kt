@@ -18,14 +18,14 @@ fun heldArrivals(previous: List<ThreadComment>, incoming: List<ThreadComment>, h
     val known = previous.flatMap { listOf(it.id) + it.replies.map(ThreadComment::id) }.toSet()
 
     return incoming.flatMap { listOf(it) + it.replies }
-        .filter { !it.mine && (it.id in held || it.id !in known) }
+        .filter { !it.deleted && !it.mine && (it.id in held || it.id !in known) }
         .mapTo(linkedSetOf(), ThreadComment::id)
 }
 
 fun visibleDiscussion(threads: List<ThreadComment>, held: Set<Long>, post: PendingComment?,
     newestFirst: Boolean): List<ThreadComment> {
-    val rows = threads.filterNot { it.id in held }.map { root ->
-        root.project(held, post)
+    val rows = threads.filterNot { it.id in held }.mapNotNull { root ->
+        root.project(held, post).takeUnless { it.deleted && it.replies.isEmpty() }
     }
 
     val addingRoot = post != null && post.rootId == null && post.message.id < 0
@@ -38,7 +38,7 @@ fun visibleDiscussion(threads: List<ThreadComment>, held: Set<Long>, post: Pendi
 /** The thread as shown, the same instance when neither [held] nor [post] touches it, so that its row skips. */
 private fun ThreadComment.project(held: Set<Long>, post: PendingComment?): ThreadComment {
     val updated = post?.message
-    val shown = updated?.takeIf { it.id == id } ?: this
+    val shown = updated?.takeIf { it.id == id && !deleted } ?: this
     val added = updated?.takeIf { post.rootId == id && it.id < 0 }
     val touched = replies.any { reply -> reply.id in held || reply.id == updated?.id }
 

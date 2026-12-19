@@ -54,44 +54,50 @@ fun ThreadComment.highlighting(commentId: Long?): ThreadComment = when (commentI
     else -> copy(replies = replies.map { reply -> reply.copy(highlighted = reply.id == commentId) })
 }
 
-fun ChapterCommentResponse.toThreadComment(): ThreadComment = ThreadComment(
-    id = id,
-    userId = userId,
-    pseudo = pseudo,
-    avatarUrl = avatarUrl,
-    body = body.orEmpty(),
-    mentions = mentions,
-    gif = attachedGif(),
-    createdAt = createdAt,
-    mine = mine,
-    edited = edited,
-    deleted = deleted,
-    authorDeleted = authorDeleted,
-    reactions = threadReactions(reactions, myReactions),
-    likeCount = likes,
-    dislikeCount = dislikes,
-    myVote = myVote,
-    replies = replies.map { it.toThreadComment() },
-)
+private fun deletedRoot(id: Long, createdAt: String, replies: List<ThreadComment>, spoiler: Boolean = false) =
+    ThreadComment(id, null, null, null, "", createdAt = createdAt, deleted = true, replies = replies, spoiler = spoiler)
 
-fun PassageCommentResponse.toThreadComment(): ThreadComment = ThreadComment(
-    id = id,
-    userId = userId,
-    pseudo = pseudo,
-    avatarUrl = avatarUrl,
-    body = body,
-    mentions = mentions,
-    gif = attachedGif(),
-    createdAt = createdAt,
-    mine = mine,
-    spoiler = spoiler,
-    authorDeleted = authorDeleted,
-    reactions = threadReactions(reactions, myReactions),
-    likeCount = likes,
-    dislikeCount = dislikes,
-    myVote = myVote,
-    replies = replies.map { it.toThreadComment() },
-)
+fun ChapterCommentResponse.toThreadComment(): ThreadComment =
+    if (deleted) deletedRoot(id, createdAt, replies.map { it.toThreadComment() })
+    else ThreadComment(
+        id = id,
+        userId = userId,
+        pseudo = pseudo,
+        avatarUrl = avatarUrl,
+        body = body.orEmpty(),
+        mentions = mentions,
+        gif = attachedGif(),
+        createdAt = createdAt,
+        mine = mine,
+        edited = edited,
+        authorDeleted = authorDeleted,
+        reactions = threadReactions(reactions, myReactions),
+        likeCount = likes,
+        dislikeCount = dislikes,
+        myVote = myVote,
+        replies = replies.map { it.toThreadComment() },
+    )
+
+fun PassageCommentResponse.toThreadComment(): ThreadComment =
+    if (deleted) deletedRoot(id, createdAt, replies.map { it.toThreadComment() }, spoiler)
+    else ThreadComment(
+        id = id,
+        userId = userId,
+        pseudo = pseudo,
+        avatarUrl = avatarUrl,
+        body = body,
+        mentions = mentions,
+        gif = attachedGif(),
+        createdAt = createdAt,
+        mine = mine,
+        spoiler = spoiler,
+        authorDeleted = authorDeleted,
+        reactions = threadReactions(reactions, myReactions),
+        likeCount = likes,
+        dislikeCount = dislikes,
+        myVote = myVote,
+        replies = replies.map { it.toThreadComment() },
+    )
 
 /**
  * The person a reply addresses, when it is not the author of the thread; null otherwise.
@@ -111,11 +117,11 @@ private fun threadReactions(tallies: List<EmojiTallyResponse>, myEmojis: List<St
 }
 
 internal fun ThreadComment.containsComment(commentId: Long): Boolean =
-    id == commentId || replies.any { it.id == commentId }
+    (id == commentId && !deleted) || replies.any { it.id == commentId && !it.deleted }
 
 /** The votes of the message [commentId], root or reply, as the server answers them; null when it is not here. */
 fun ThreadComment.votesOf(commentId: Long): CommentVotesResponse? =
-    (listOf(this) + replies).firstOrNull { it.id == commentId }?.let { message ->
+    (listOf(this) + replies).firstOrNull { it.id == commentId && !it.deleted }?.let { message ->
         CommentVotesResponse(
             commentId = message.id,
             dislikes = message.dislikeCount,
@@ -136,7 +142,7 @@ fun ThreadComment.withReactions(updated: CommentReactionsResponse): ThreadCommen
 
 private fun ThreadComment.updating(commentId: Long, transform: (ThreadComment) -> ThreadComment): ThreadComment =
     if (id == commentId) {
-        transform(this)
+        if (deleted) this else transform(this)
     } else {
         copy(replies = replies.map { reply -> if (reply.id == commentId) transform(reply) else reply })
     }

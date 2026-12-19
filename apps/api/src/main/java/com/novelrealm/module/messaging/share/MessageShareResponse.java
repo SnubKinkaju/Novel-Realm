@@ -16,18 +16,15 @@ public record MessageShareResponse(long novelId, String novelTitle, @Nullable St
         boolean spoilerHidden, boolean spoiler, @Nullable NovelRefResponse novelRef,
         @Nullable ChapterRefResponse chapterRef) {
 
-    public MessageShareResponse concealed() {
-        return new MessageShareResponse(novelId, novelTitle, null, null, chapterNumber, null, null, null, true, spoiler,
-                novelRef, null);
-    }
+    public MessageShareResponse located(LocatorProjection locators, boolean reveal) {
+        var edition = locators.novel(novelId, chapterId);
 
-    public MessageShareResponse located(LocatorProjection locators) {
-        return new MessageShareResponse(novelId, novelTitle, coverUrl, chapterId, chapterNumber, quoteId, blockIndex, quoteText,
-                spoilerHidden, spoiler, locators.novel(novelId, chapterId), locators.chapter(chapterId));
-    }
+        if (spoilerHidden && !reveal) {
+            return new MessageShareResponse(novelId, novelTitle, null, null, chapterNumber, null, null, null, true, spoiler,
+                    edition, null);
+        }
 
-    MessageShareResponse marked(boolean marked) {
         return new MessageShareResponse(novelId, novelTitle, coverUrl, chapterId, chapterNumber, quoteId, blockIndex, quoteText,
-                spoilerHidden, marked, novelRef, chapterRef);
+                false, spoiler, edition, locators.chapter(chapterId));
     }
 }

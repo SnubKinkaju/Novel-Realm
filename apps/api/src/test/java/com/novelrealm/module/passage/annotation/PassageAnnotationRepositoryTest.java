@@ -218,12 +218,27 @@ class PassageAnnotationRepositoryTest {
     }
 
     @Test
-    void listsTheIdsOfTheRepliesOfAThread() {
+    void aDeletedRootKeepsOnlyItsVisibleRepliesAndLeavesTheCommentCounts() {
         PassageAnnotationEntity root = persisted(PassageAnnotationEntity.comment(reader, anchor, null, "Root"));
         PassageAnnotationEntity reply = persisted(PassageAnnotationEntity.comment(other, anchor, root, "Reply"));
-        persisted(PassageAnnotationEntity.comment(other, anchor, null, "Another root"));
+        root.softDelete();
+        entities.flush();
+        entities.clear();
 
-        assertThat(annotations.findReplyIds(root.getId())).containsExactly(reply.getId());
+        assertThat(annotations.findThread(anchor.chapterId(), anchor.textHash(), NOBODY))
+                .extracting(PassageAnnotationEntity::getId).containsExactly(root.getId(), reply.getId());
+        assertThat(annotations.findThread(anchor.chapterId(), anchor.textHash(), List.of(other))).isEmpty();
+        assertThat(annotations.tallyComments(anchor.chapterId(), NOBODY))
+                .extracting(CommentTallyProjection::getTotal).containsExactly(1L);
+        assertThat(annotations.countByUserIdAndKindAndDeletedAtIsNull(reader, PassageAnnotationKind.COMMENT)).isZero();
+
+        annotations.findForInteractionByIdAndKind(reply.getId(), PassageAnnotationKind.COMMENT)
+                .orElseThrow().softDelete();
+        entities.flush();
+        entities.clear();
+
+        assertThat(annotations.findThread(anchor.chapterId(), anchor.textHash(), NOBODY)).isEmpty();
+        assertThat(annotations.tallyComments(anchor.chapterId(), NOBODY)).isEmpty();
     }
 
     /** The same text further down the chapter, as a repeated scene separator. */

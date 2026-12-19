@@ -1,0 +1,54 @@
+package com.novelrealm.mobile.core.data.publication
+
+import com.novelrealm.client.model.SocialActorResponse
+import com.novelrealm.client.model.SocialPostKind
+import com.novelrealm.client.model.SocialPostResponse
+
+sealed interface PostChange {
+    data class Reacted(val id: Long, val reacted: Boolean, val count: Long) : PostChange
+    data class Replied(val id: Long, val count: Long) : PostChange
+
+    sealed interface Removal : PostChange {
+        fun matches(post: SocialPostResponse): Boolean
+
+        fun remaining(post: SocialPostResponse): SocialPostResponse?
+    }
+
+    data class Withdrawn(val id: Long, val thread: SocialPostResponse? = null,
+        val keepKnownReplies: Boolean = false) : Removal {
+        override fun matches(post: SocialPostResponse) = post.id == id
+
+        override fun remaining(post: SocialPostResponse): SocialPostResponse? =
+            thread ?: post.takeIf { keepKnownReplies && it.replyCount > 0 }?.withoutPublication()
+    }
+
+    data class Detached(val kind: SocialPostKind, val sourceId: Long) : Removal {
+        override fun matches(post: SocialPostResponse): Boolean = when (kind) {
+            SocialPostKind.QUOTE -> post.content?.quoteId == sourceId
+            SocialPostKind.REVIEW -> post.content?.reviewId == sourceId
+            else -> false
+        }
+
+        override fun remaining(post: SocialPostResponse): SocialPostResponse? {
+            val words = post.content?.takeIf { !it.text.isNullOrBlank() }
+                ?: return post.takeIf { it.replyCount > 0 }?.withoutPublication(attachment = true)
+
+            return post.copy(attachmentDeleted = true, content = words.copy(card = null, media = emptyList(),
+                quoteId = null, quotedText = null, rating = null, reviewId = null, reviewText = null))
+        }
+    }
+}
+
+/** A pending withdrawal or a successful deletion whose follow-up read could not reach the server. */
+fun SocialPostResponse.withoutPublication(attachment: Boolean = false): SocialPostResponse = copy(
+    deleted = true,
+    attachmentDeleted = attachment,
+    kind = if (attachment) kind else SocialPostKind.NOTE,
+    author = SocialActorResponse(avatarUrl = null, id = 0, pseudo = ""),
+    book = null,
+    content = null,
+    mine = false,
+    reacted = false,
+    reactionCount = 0,
+    veil = null,
+)

@@ -221,7 +221,20 @@ class ChapterCommentsViewModelTest {
     }
 
     @Test
-    fun deletingAnAnsweredRootRemovesItsThreadAndCountsItsReplies() = runTest {
+    fun aLinkToARemovedRootDoesNotHighlightItOrSearchTheRemainingPages() = runTest {
+        val marker = listOf(AnsweredRoot).withoutComment(AnsweredRoot.id, null)
+        pages = listOf(marker, listOf(LaterRoot))
+
+        val model = viewModel()
+
+        model.onAction(ChapterCommentsAction.Reveal(AnsweredRoot.id))
+
+        assertNull(model.uiState.value.highlightedCommentId)
+        assertEquals(listOf(0), requestedPages)
+    }
+
+    @Test
+    fun deletingAnAnsweredRootKeepsTheReplyAndUndoRestoresTheRoot() = runTest {
         pages = listOf(listOf(AnsweredRoot))
         count = 2
 
@@ -230,14 +243,22 @@ class ChapterCommentsViewModelTest {
         viewModel.uiState.test {
             viewModel.onAction(ChapterCommentsAction.Delete(AnsweredRoot, rootId = null))
             assertEquals(listOf(AnsweredRoot.id), viewModel.uiState.value.removals.map { it.key })
+
+            val preview = viewModel.uiState.value.withPendingRemovals()
+            assertTrue(preview.threads.single().deleted)
+            assertEquals(listOf(Reply), preview.threads.single().replies)
+            assertEquals(1L, preview.total)
+
             viewModel.finishRemoval(undo = true)
             assertEquals(listOf(AnsweredRoot), viewModel.uiState.value.threads)
+            assertEquals(2L, viewModel.uiState.value.total)
             viewModel.onAction(ChapterCommentsAction.Delete(AnsweredRoot, rootId = null))
             viewModel.finishRemoval(undo = false)
 
             val state = expectMostRecentItem()
-            assertEquals(emptyList<ChapterCommentResponse>(), state.threads)
-            assertEquals(0L, state.total)
+            assertEquals(preview.threads, state.threads)
+            assertEquals(1L, state.total)
+            assertEquals(state, state.withDeleted(AnsweredRoot.id, null))
         }
     }
 

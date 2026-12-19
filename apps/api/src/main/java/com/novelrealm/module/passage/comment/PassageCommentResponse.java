@@ -14,7 +14,9 @@ import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
  * token, so the client needs not know its own id. {@code replies} is filled on root comments only, threads being one
  * level deep. {@code myVote} is +1, -1, or 0 when the reader did not vote.
  * {@code gifId} is the key under which a reader keeps the GIF among their favourite GIFs, null when it cannot be one;
- * its size is null when the GIF was sent without it.
+ * its size is null when the GIF was sent without it. A deleted root keeps its replies, with an empty body and a zero
+ * user id. Its spoiler mark still covers the replies. A live comment by a former member has {@code authorDeleted}
+ * set and keeps its content.
  */
 record PassageCommentResponse(
         Long id,
@@ -37,5 +39,6 @@ record PassageCommentResponse(
         long dislikes,
         int myVote,
         List<PassageCommentResponse> replies,
-        @Schema(defaultValue = "false") boolean authorDeleted
+        @Schema(defaultValue = "false") boolean authorDeleted,
+        @Schema(defaultValue = "false") boolean deleted
 ) {}

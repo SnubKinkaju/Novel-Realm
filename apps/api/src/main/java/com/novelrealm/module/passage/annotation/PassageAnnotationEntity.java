@@ -115,6 +115,9 @@ public class PassageAnnotationEntity {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(name = "deleted_at")
+    private @Nullable Instant deletedAt;
+
     protected PassageAnnotationEntity() {
     }
 
@@ -177,6 +180,21 @@ public class PassageAnnotationEntity {
         this.gifId = gif.providerId();
         this.gifWidth = gif.width();
         this.gifHeight = gif.height();
+    }
+
+    /** Keep the anchor and spoiler mark of the thread for its surviving replies. */
+    public void softDelete() {
+        this.deletedAt = Instant.now();
+        this.body = "";
+        this.gifUrl = null;
+        this.gifPreviewUrl = null;
+        this.gifId = null;
+        this.gifWidth = null;
+        this.gifHeight = null;
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
     }
 
     @PrePersist

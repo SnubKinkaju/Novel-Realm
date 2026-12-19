@@ -1,12 +1,96 @@
 package com.novelrealm.mobile.feature.socialfeed.timeline
 
+import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.data.publication.socialPost
+import com.novelrealm.mobile.core.data.publication.withoutPublication
+import com.novelrealm.mobile.core.designsystem.notice.NrNotice
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class FeedUiStateTest {
+    @Test
+    fun anOlderPostWithoutDeletionFlagsStillHasItsWordsAndActions() {
+        val original = socialPost(5, text = "Chapter twelve")
+        val previous = Json.encodeToString(SocialPostResponse.serializer(), original)
+
+        assertEquals(original, Json.decodeFromString<SocialPostResponse>(previous))
+        assertEquals(false, original.deleted)
+        assertEquals(false, original.attachmentDeleted)
+    }
+
+    @Test
+    fun deletingAReviewKeepsThePostsOwnWordsAndReactionsAndClearsItsRevealedContent() {
+        val post = socialPost(7, kind = SocialPostKind.REVIEW, text = "My introduction")
+        val reviewed = post.copy(content = post.content?.copy(reviewText = "Ending", rating = 5, reviewId = 24),
+            reactionCount = 3, replyCount = 2)
+        val state = FeedUiState(posts = listOf(reviewed), revealed = mapOf(reviewed.id to reviewed))
+
+        val updated = state.applied(PostChange.Detached(SocialPostKind.REVIEW, 24))
+
+        assertEquals(listOf(post.copy(attachmentDeleted = true, reactionCount = 3, replyCount = 2)), updated.visible)
+        assertEquals(emptyMap<Long, SocialPostResponse>(), updated.revealed)
+    }
+
+    @Test
+    fun aDeletedQuoteWithoutACaptionLeavesOnlyItsDiscussionAndNoFormerReaderDetails() {
+        val original = socialPost(7, kind = SocialPostKind.QUOTE, text = "")
+        val quote = original.copy(content = original.content?.copy(quotedText = "Opening", quoteId = 24),
+            reacted = true, reactionCount = 3, replyCount = 2)
+        val state = FeedUiState(posts = listOf(quote))
+        val change = PostChange.Detached(SocialPostKind.QUOTE, 24)
+
+        val marker = state.applied(change).visible.single()
+
+        assertEquals(true, marker.deleted)
+        assertEquals(true, marker.attachmentDeleted)
+        assertEquals(SocialPostKind.QUOTE, marker.kind)
+        assertEquals(2L, marker.replyCount)
+        assertEquals(0L, marker.reactionCount)
+        assertEquals(null, marker.content)
+        assertEquals("", marker.author.pseudo)
+        assertEquals(emptyList<SocialPostResponse>(),
+            FeedUiState(posts = listOf(quote.copy(replyCount = 0))).applied(change).visible)
+    }
+
+    @Test
+    fun aVeiledMarkerNeverRecoversThePreviouslyRevealedWords() {
+        val original = socialPost(7, text = "Secret").copy(replyCount = 1)
+        val marker = original.withoutPublication().copy(spoilerHidden = true)
+        val state = FeedUiState(listOf(marker), revealed = mapOf(7L to original))
+
+        assertEquals(listOf(marker), state.visible)
+    }
+
+    @Test
+    fun theMarkedDiscussionCanBeRevealedWhileWithdrawalCanStillBeUndone() {
+        val post = socialPost(7, text = "Ending").copy(mine = true, spoiler = true, replyCount = 1)
+        val pending = PendingCommit(post.id, NrNotice("undo", UiText.Raw("Removed")))
+        val state = FeedUiState(posts = listOf(post), deleting = listOf(pending))
+        val marker = state.visible.single()
+
+        assertEquals(post.withoutPublication(), state.revealing(marker, marker).revealed[post.id])
+        assertEquals(state, state.revealing(post, post))
+    }
+
+    @Test
+    fun aLateRevealCannotRestoreThePostOrTheReviewThatWasRemoved() {
+        val original = socialPost(7, kind = SocialPostKind.REVIEW, text = "Caption")
+        val review = original.copy(content = original.content?.copy(reviewId = 24, reviewText = "Ending"))
+        val veiled = review.copy(content = null, spoilerHidden = true)
+        val marker = review.withoutPublication().copy(replyCount = 1)
+        val withdrawn = FeedUiState(posts = listOf(veiled)).applied(PostChange.Withdrawn(7, marker))
+        val detached = FeedUiState(posts = listOf(review)).applied(PostChange.Detached(SocialPostKind.REVIEW, 24))
+
+        assertEquals(withdrawn, withdrawn.revealing(veiled, review))
+        assertEquals(detached, detached.revealing(veiled, review))
+        assertEquals(listOf(review), FeedUiState(posts = listOf(veiled)).revealing(veiled, review).visible)
+    }
+
     @Test
     fun refreshHoldsNewerPostsAndReplacesTheVisibleWindowByServerTime() {
         val older = post(40, 1)
@@ -105,7 +189,7 @@ class FeedUiStateTest {
         val state = FeedUiState(listOf(deleted, kept), loaded = true)
 
         val changed = state.applied(PostChange.Replied(5, 1)).applied(PostChange.Reacted(5, true, 4))
-            .applied(PostChange.Deleted(6))
+            .applied(PostChange.Withdrawn(6))
 
         assertEquals(listOf(kept.copy(replyCount = 1, reacted = true, reactionCount = 4)), changed.visible)
     }

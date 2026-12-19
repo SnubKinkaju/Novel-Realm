@@ -16,6 +16,7 @@ import com.novelrealm.mobile.core.data.account.MemberApiFixture
 import com.novelrealm.mobile.core.data.account.userRepository
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.data.publication.socialPost
+import com.novelrealm.mobile.core.data.publication.withoutPublication
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.testing.MainDispatcherRule
@@ -41,6 +42,12 @@ class PostViewModelTest {
     private val reportedReplies = mutableListOf<Pair<Long, ReportReason?>>()
 
     private val feed = object : SocialFeedApi by unusedApi<SocialFeedApi>() {
+        override suspend fun post(id: Long): SocialPostResponse {
+            if (offline) throw IOException("offline")
+
+            return this@PostViewModelTest.post.withoutPublication()
+        }
+
         override suspend fun reveal(id: Long): SocialPostResponse {
             calls += PostAction.Read(id, true)
 
@@ -89,9 +96,92 @@ class PostViewModelTest {
     }
 
     private val members = MemberApiFixture()
-    private val posts = SocialPublicationRepository(feed, conversation, unusedApi<SocialPublicationApi>(), safety,
-        unusedApi())
-    private val model = PostViewModel(posts, members.members, members.relationships)
+    private val withdrawals = mutableListOf<Long>()
+    private val publication = object : SocialPublicationApi by unusedApi<SocialPublicationApi>() {
+        override suspend fun withdraw(id: Long) {
+            withdrawals += id
+        }
+    }
+
+    private val posts = SocialPublicationRepository(feed, conversation, publication, safety, unusedApi())
+    private val model by lazy { PostViewModel(posts, members.members, members.relationships) }
+
+    @Test
+    fun aWithdrawalKeepsThePageOpenUntilTheLastVisibleReplyIsRemoved() {
+        showTheStoredReply()
+        model.onAction(PostAction.Withdraw(post))
+        confirmWithdrawal()
+
+        assertEquals(listOf(post.id), withdrawals)
+        assertEquals(true, model.uiState.value.post?.deleted)
+        assertEquals(null, model.uiState.value.removed)
+        assertEquals(null, model.uiState.value.revealedContent)
+        assertEquals(listOf(reply), model.uiState.value.replies)
+
+        model.onAction(PostAction.RemoveReply(reply))
+
+        model.onAction(PostAction.ReplyRemoval(removalNotice(), undo = false))
+
+        assertEquals(PostModeration.Delete, model.uiState.value.removed)
+    }
+
+    @Test
+    fun confirmingTheLastReplyRemovalClosesTheThreadEvenWhenStagedBeforeWithdrawalFinished() {
+        withdrawWithLastReplyPending()
+
+        model.onAction(PostAction.ReplyRemoval(removalNotice(), undo = false))
+
+        assertEquals(listOf(reply.id), removedReplies)
+        assertEquals(PostModeration.Delete, model.uiState.value.removed)
+        assertEquals(null, model.uiState.value.post)
+    }
+
+    @Test
+    fun undoingTheLastReplyRemovalAfterWithdrawalRestoresExactlyOneReply() = undoReplyRemoval(failRead = false)
+
+    @Test
+    fun theLastReplyCanStillBeRestoredWhenTheReadAfterWithdrawalFails() = undoReplyRemoval(failRead = true)
+
+    private fun undoReplyRemoval(failRead: Boolean) {
+        withdrawWithLastReplyPending(failRead)
+
+        model.onAction(PostAction.ReplyRemoval(removalNotice(), undo = true))
+
+        assertEquals(listOf(reply), model.uiState.value.replies)
+        assertEquals(1L, model.uiState.value.post?.replyCount)
+        assertEquals(emptyList<Long>(), removedReplies)
+    }
+
+    private fun withdrawWithLastReplyPending(failRead: Boolean = false) {
+        showTheStoredReply()
+        model.onAction(PostAction.Withdraw(post))
+        model.onAction(PostAction.RemoveReply(reply))
+
+        offline = failRead
+        confirmWithdrawal()
+
+        assertEquals(true, model.uiState.value.post?.deleted)
+        assertEquals(0L, model.uiState.value.post?.replyCount)
+        assertEquals(emptyList<SocialReplyResponse>(), model.uiState.value.replies)
+        assertEquals(null, model.uiState.value.removed)
+    }
+
+    @Test
+    fun failureToReadTheRemainingThreadDoesNotRestoreTheWithdrawnWords() {
+        showTheStoredReply()
+        offline = true
+        model.onAction(PostAction.Withdraw(post))
+        confirmWithdrawal()
+
+        assertEquals(listOf(reply), model.uiState.value.replies)
+        assertEquals(true, model.uiState.value.post?.deleted)
+        assertEquals(null, model.uiState.value.post?.content)
+    }
+
+    private fun confirmWithdrawal() {
+        val notice = model.uiState.value.deleting.single().notice
+        model.onAction(PostAction.ResolveWithdrawal(notice.id, undo = false))
+    }
 
     @Test
     fun retriesRevealAndLaterRepliesWithTheirOriginalArguments() {

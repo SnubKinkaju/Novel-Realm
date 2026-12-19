@@ -149,7 +149,7 @@ CREATE TABLE IF NOT EXISTS chapter_comment (
     id          BIGSERIAL PRIMARY KEY,
     chapter_id  BIGINT NOT NULL REFERENCES chapters(id)     ON DELETE RESTRICT,
     user_id     BIGINT NOT NULL REFERENCES users(id)        ON DELETE CASCADE,
-    parent_id   BIGINT          REFERENCES chapter_comment(id) ON DELETE CASCADE,
+    parent_id   BIGINT          REFERENCES chapter_comment(id),
     body        TEXT NOT NULL,
     -- Réservée à l'étape « anti-spoil » de #41 : la colonne est posée
     -- maintenant pour s'épargner une migration, l'API ne l'expose pas encore.
@@ -215,11 +215,9 @@ CREATE TABLE IF NOT EXISTS passage_annotation (
     gif_id          VARCHAR(100),                     -- the provider's id, NULL before 2026-12-16
     gif_width       INT CHECK (gif_width >= 0),
     gif_height      INT CHECK (gif_height >= 0),
-    -- Réponse à un autre commentaire de passage (#41, §4). Un seul niveau :
-    -- au-delà, l'indentation devient illisible sur un téléphone. Supprimer
-    -- un message emporte ses réponses — un fil de trois messages accroché à
-    -- une ligne n'a pas de conversation à préserver.
-    parent_id     BIGINT REFERENCES passage_annotation(id) ON DELETE CASCADE,
+    -- One level of replies. A withdrawn root only holds the place of the discussion.
+    parent_id     BIGINT REFERENCES passage_annotation(id),
+    deleted_at    TIMESTAMP,
     created_at    TIMESTAMP NOT NULL,
     -- Une citation peut couvrir plusieurs paragraphes : elle va de
     -- (block_index, start_offset) à (end_block_index, end_offset), et
@@ -404,8 +402,7 @@ CREATE INDEX IF NOT EXISTS idx_gif_favorite_user_added
 -- La cloche : réponses à mes commentaires, mentions, réactions. The app announces new chapters itself, so the
 -- NEW_CHAPTER type is gone (2026-12-16_26_local_first).
 --
--- L'extrait est FIGÉ à la création : une notification raconte ce qui
--- s'est passé, elle survit à la suppression du commentaire d'origine.
+-- The excerpt is captured at creation. Withdrawing the target removes its alerts, leaving those of replies intact.
 -- comment_id est sans FK (table polymorphe) ; actor/novel/chapter sont
 -- nullables. A deleted account takes its notifications with it; a work or a chapter is never deleted, and its delete
 -- is refused while a notification names it (2026-12-16_26_local_first).
@@ -443,6 +440,9 @@ CREATE INDEX IF NOT EXISTS idx_notification_user_read
 -- La liste et le curseur : les miennes, par seq.
 CREATE INDEX IF NOT EXISTS idx_notification_user_seq
     ON notification (user_id, seq DESC);
+
+CREATE INDEX IF NOT EXISTS idx_notification_comment
+    ON notification (comment_kind, comment_id) WHERE comment_id IS NOT NULL;
 
 -- Le groupe non lu des réactions à un commentaire, que rejoint une nouvelle réaction.
 CREATE INDEX IF NOT EXISTS idx_notification_open_reaction
@@ -515,13 +515,18 @@ CREATE TABLE IF NOT EXISTS social_post (
     kind varchar(16) NOT NULL CONSTRAINT social_post_kind_check CHECK (kind IN ('NOTE', 'QUOTE', 'REVIEW')),
     novel_id bigint REFERENCES novels ON DELETE RESTRICT,
     chapter_id bigint REFERENCES chapters ON DELETE RESTRICT,
-    quote_id bigint REFERENCES passage_annotation ON DELETE CASCADE,
-    review_id bigint REFERENCES review ON DELETE CASCADE,
+    quote_id bigint REFERENCES passage_annotation,
+    review_id bigint REFERENCES review,
     body text,
     rating smallint CHECK (rating BETWEEN 1 AND 5),
     is_spoiler BOOLEAN NOT NULL DEFAULT FALSE,
     published_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     hidden_at timestamptz,
+    deleted_at timestamptz,
+    removed_attachment varchar(16),
+    CONSTRAINT social_post_removed_check CHECK (
+        (removed_attachment IS NULL OR (kind = 'NOTE' AND removed_attachment IN ('REVIEW', 'QUOTE')))
+        AND (deleted_at IS NULL OR (kind = 'NOTE' AND body IS NULL AND rating IS NULL))),
     CONSTRAINT social_post_shape_check CHECK ((kind = 'NOTE' AND quote_id IS NULL AND review_id IS NULL)
         OR (kind = 'QUOTE' AND quote_id IS NOT NULL AND chapter_id IS NOT NULL AND review_id IS NULL)
         OR (kind = 'REVIEW' AND review_id IS NOT NULL AND quote_id IS NULL)),
@@ -586,12 +591,67 @@ CREATE TABLE IF NOT EXISTS social_reaction (
 
 CREATE TABLE IF NOT EXISTS social_reply (
     id bigserial PRIMARY KEY,
-    post_id bigint NOT NULL REFERENCES social_post ON DELETE CASCADE,
+    post_id bigint NOT NULL REFERENCES social_post,
     author_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
     body varchar(2000) NOT NULL,
     published_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 CREATE INDEX IF NOT EXISTS social_reply_thread ON social_reply (post_id, id);
+
+-- The author id and spoiler gate still control access to a discussion after its first message is gone.
+-- Lock in the same order as a reply writer. A missing source only withdraws the attachment, not the caption.
+CREATE OR REPLACE FUNCTION social_withdraw_post(target bigint, detach boolean) RETURNS void
+LANGUAGE plpgsql AS $$
+DECLARE
+    original social_post%ROWTYPE;
+    keep_caption boolean;
+BEGIN
+    SELECT * INTO original FROM social_post WHERE id = target AND deleted_at IS NULL FOR UPDATE;
+    IF NOT FOUND THEN
+        RETURN;
+    END IF;
+    keep_caption := detach AND nullif(btrim(original.body), '') IS NOT NULL;
+    IF NOT keep_caption AND NOT EXISTS (SELECT 1 FROM social_reply WHERE post_id = target) THEN
+        DELETE FROM social_post WHERE id = target;
+        RETURN;
+    END IF;
+
+    UPDATE social_post SET
+        kind = 'NOTE', removed_attachment = CASE WHEN detach THEN original.kind END,
+        is_spoiler = original.is_spoiler OR EXISTS (
+            SELECT 1 FROM passage_annotation WHERE id = original.quote_id AND is_spoiler
+        ),
+        quote_id = NULL, review_id = NULL, rating = NULL,
+        body = CASE WHEN keep_caption THEN original.body END,
+        deleted_at = CASE WHEN NOT keep_caption THEN now() END
+    WHERE id = target;
+    UPDATE social_preference SET pinned_post_id = NULL WHERE user_id = original.author_id AND pinned_post_id = target;
+    IF NOT keep_caption THEN
+        DELETE FROM social_reaction WHERE post_id = target;
+        UPDATE social_media SET post_id = NULL WHERE post_id = target;
+        UPDATE social_post_receipt SET post_id = NULL WHERE post_id = target;
+    END IF;
+END
+$$;
+
+-- A review may also be removed by a work merge. Handle every removal while the source and its spoiler flag exist.
+CREATE OR REPLACE FUNCTION social_detach_source() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_TABLE_NAME = 'review' THEN
+        PERFORM social_withdraw_post(id, true) FROM social_post WHERE review_id = OLD.id;
+    ELSE
+        PERFORM social_withdraw_post(id, true) FROM social_post WHERE quote_id = OLD.id;
+        UPDATE dm_message SET quote_spoiler = OLD.is_spoiler WHERE quote_id = OLD.id;
+    END IF;
+    RETURN OLD;
+END
+$$;
+
+CREATE OR REPLACE TRIGGER social_detach_review BEFORE DELETE ON review
+    FOR EACH ROW EXECUTE FUNCTION social_detach_source();
+CREATE OR REPLACE TRIGGER social_detach_quote BEFORE DELETE ON passage_annotation
+    FOR EACH ROW WHEN (OLD.kind = 'QUOTE') EXECUTE FUNCTION social_detach_source();
 
 -- A report is about a member, a post, or a reply under a post, which keeps its post too; removed content leaves its
 -- report with a NULL id. Detail of REPLY: db/migrations/2026-12-08_18_social_privacy.sql
@@ -728,6 +788,8 @@ CREATE TABLE IF NOT EXISTS dm_message (
     chapter_number integer,
     cover_url text,
     quote_text text,
+    -- The last explicit spoiler mark of a withdrawn quote. Older messages may have lost their source before capture.
+    quote_spoiler boolean,
     -- A shared post keeps only its id: each reader of the message reads it live, with their own rights to it.
     post_id bigint,
     reply_to_id bigint,
@@ -746,6 +808,8 @@ CREATE TABLE IF NOT EXISTS dm_message (
         WHEN 'QUOTE' THEN novel_id IS NOT NULL AND chapter_id IS NOT NULL AND quote_id IS NOT NULL AND quote_text IS NOT NULL
         WHEN 'POST' THEN post_id IS NOT NULL END)
 );
+
+CREATE INDEX IF NOT EXISTS dm_message_quote ON dm_message (quote_id) WHERE quote_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS dm_hidden (
     message_id bigint NOT NULL REFERENCES dm_message ON DELETE CASCADE,

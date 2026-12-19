@@ -85,7 +85,11 @@ class ProfileCommentsViewModel(
             else chapterComments.delete(comment.id)
 
         when (result) {
-            is ApiResult.Success -> pager.change { items -> items.filterNot { it.rowId == comment.rowId } }
+            is ApiResult.Success -> {
+                pager.change { items -> items.filterNot { it.rowId == comment.rowId } }
+
+                if (comment.reply) pager.refresh()
+            }
             is ApiResult.Error -> local.update { it.copy(message = result.toUiText()) }
         }
     }

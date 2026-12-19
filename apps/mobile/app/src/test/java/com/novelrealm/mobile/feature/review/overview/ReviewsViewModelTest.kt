@@ -3,8 +3,10 @@ package com.novelrealm.mobile.feature.review.overview
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.novelrealm.client.model.ReviewResponse
+import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.mobile.R
 import com.novelrealm.client.model.UpsertReviewRequest
+import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.data.review.FakeReviewApi
 import com.novelrealm.mobile.core.data.review.ReviewRepository
 import com.novelrealm.mobile.core.data.review.reviewPage
@@ -135,12 +137,15 @@ class ReviewsViewModelTest {
     fun withdrawingKeepsAnUnpublishedDraft() = runTest {
         mine = reviewResponse(id = 9L, userId = USER_ID, rating = RATING, body = "Superbe")
 
-        val viewModel = viewModel()
+        val detached = mutableListOf<PostChange>()
+        val repository = ReviewRepository(reviewApi) { detached += it }
+        val viewModel = ReviewsViewModel(NOVEL_ID, repository, SavedStateHandle())
 
         viewModel.onAction(ReviewsAction.Delete)
 
         val draft = MyReviewForm(rating = RATING, body = "Superbe", published = false, canSave = true)
         assertEquals(draft, viewModel.uiState.value.myReviewForm)
+        assertEquals(listOf(PostChange.Detached(SocialPostKind.REVIEW, 9L)), detached)
     }
 
     @Test

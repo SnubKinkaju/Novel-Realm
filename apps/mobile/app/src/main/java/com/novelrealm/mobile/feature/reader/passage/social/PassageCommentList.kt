@@ -22,7 +22,7 @@ internal fun List<PassageCommentResponse>.withVotes(updated: CommentVotesRespons
 /** The votes of the message [commentId], root or reply, as the server would answer them; null when it is not shown. */
 internal fun List<PassageCommentResponse>.votesOf(commentId: Long): CommentVotesResponse? =
     flatMap { root -> listOf(root) + root.replies }
-        .firstOrNull { it.id == commentId }
+        .firstOrNull { it.id == commentId && !it.deleted }
         ?.let { CommentVotesResponse(commentId = it.id, dislikes = it.dislikes, likes = it.likes, myVote = it.myVote) }
 
 /** The reaction bar only knows the id of the comment, never its root: both levels of the thread are searched. */
@@ -31,7 +31,7 @@ private fun List<PassageCommentResponse>.withComment(
     transform: (PassageCommentResponse) -> PassageCommentResponse,
 ): List<PassageCommentResponse> = map { root ->
     if (root.id == commentId) {
-        transform(root)
+        if (root.deleted) root else transform(root)
     } else {
         root.copy(replies = root.replies.map { reply -> if (reply.id == commentId) transform(reply) else reply })
     }
@@ -46,12 +46,10 @@ internal fun List<PassageCommentResponse>.participants(): List<UserSearchRespons
 
 /** The author of a comment as a mention, or `null` for the reader's own comments and those with no pseudo. */
 internal fun PassageCommentResponse.asMentionCandidate(): UserSearchResponse? {
-    val authorPseudo = pseudo
+    if (mine || deleted || authorDeleted) return null
 
-    return if (mine || authorDeleted || authorPseudo.isNullOrBlank()) {
-        null
-    } else {
-        UserSearchResponse(id = userId, pseudo = authorPseudo, avatarUrl = avatarUrl)
+    return pseudo?.takeIf { it.isNotBlank() }?.let {
+        UserSearchResponse(id = userId, pseudo = it, avatarUrl = avatarUrl)
     }
 }
 
@@ -67,4 +65,22 @@ internal fun List<PassageCommentResponse>.withPost(created: PassageCommentRespon
 }
 
 internal fun List<PassageCommentResponse>.withoutPost(id: Long): List<PassageCommentResponse> =
-    filterNot { it.id == id }.map { root -> root.copy(replies = root.replies.filterNot { it.id == id }) }
+    mapNotNull { root ->
+        when {
+            root.id == id -> root.takeIf { it.replies.isNotEmpty() }?.tombstone()
+            root.replies.none { it.id == id } -> root
+            else -> {
+                val replies = root.replies.filterNot { it.id == id }
+                root.copy(replies = replies).takeUnless { root.deleted && replies.isEmpty() }
+            }
+        }
+    }
+
+internal fun List<PassageCommentResponse>.currentReplyTarget(target: PassageCommentResponse): PassageCommentResponse =
+    flatMap { listOf(it) + it.replies }.firstOrNull { it.id == target.id } ?: target.tombstone()
+
+internal fun PassageCommentResponse.tombstone(): PassageCommentResponse =
+    copy(deleted = true, userId = 0, pseudo = null, avatarUrl = null, body = "", mine = false,
+        authorDeleted = false, mentions = emptyList(), gifUrl = null, gifPreviewUrl = null,
+        gifId = null, gifWidth = null, gifHeight = null, likes = 0, dislikes = 0, myVote = 0,
+        reactions = emptyList(), myReactions = emptyList())

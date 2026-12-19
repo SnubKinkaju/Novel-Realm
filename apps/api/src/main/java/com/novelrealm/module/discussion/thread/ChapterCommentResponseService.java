@@ -60,6 +60,7 @@ class ChapterCommentResponseService {
         Feedback feedback = load(messages, readerId, hidden);
 
         return roots.stream()
+                .filter(root -> !root.isDeleted() || repliesByRoot.containsKey(root.getId()))
                 .map(root -> toResponse(root, repliesByRoot.getOrDefault(root.getId(), List.of()), feedback))
                 .toList();
     }

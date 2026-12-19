@@ -99,6 +99,8 @@ erDiagram
 
 ## Discussion and passages
 
+Apply `2026-12-19_28_retained_replies.sql` before rolling out the API. A self-reference on each comment table protects replies against physical deletion of the parent. Deletion clears the message and sets `deleted_at`. Only live comments count, and a deleted root appears only to readers with visible replies.
+
 Members write about a chapter in two places. `chapter_comment` holds the threads under a chapter, where `parent_id` names the comment answered. `passage_annotation` holds what is anchored to a passage of the text: reactions, comments and their replies, and quotes, distinguished by `kind`. A passage is found by the index of its block, a hash of the block's text and offsets within it, and a quote may run to `end_block_index`. The hashes of the blocks before and after it, `prev_hash` and `next_hash`, tell identical blocks apart, and a comment keeps the start of its block in `excerpt`. [Reading](../features/reading.md) explains how an anchor survives a new ingestion of the chapter, and [decision record 0003](../decisions/0003-anchor-passages-by-block-index-and-text-hash.md) why it works that way. A quote can carry the card a member designed for it in `quote_card`.
 
 Mentions, reactions and votes serve both kinds of comment. Their rows name the comment by `source_kind` (`CHAPTER_COMMENT` or `PASSAGE_COMMENT`) and `source_id`, without a foreign key, which the dotted lines show; a unique constraint keeps one reaction per emoji, one vote and one mention per member and comment. `gif_favorite` holds the GIFs a member keeps, by the identifier of the GIF provider.
@@ -127,6 +129,7 @@ erDiagram
     bigint user_id FK
     bigint parent_id FK
     boolean is_spoiler
+    timestamp deleted_at
   }
   passage_annotation {
     bigint id PK
@@ -137,6 +140,7 @@ erDiagram
     varchar text_hash
     int end_block_index "last block of a quote"
     bigint parent_id FK
+    timestamp deleted_at
   }
   quote_card {
     bigint quote_id PK, FK
@@ -167,6 +171,8 @@ erDiagram
 
 ## Feed
 
+Before a review or quote is deleted, including during a work merge, `social_detach_source` calls `social_withdraw_post` in the same transaction. The function converts the post to a note and keeps the attachment kind in `removed_attachment`. Without a separate caption it applies the same rule as withdrawing a post directly. A post with replies keeps its id, author key and spoiler gate for access control, and `deleted_at` marks the cleared contents. The service removes that row when the final reply is deleted. A foreign key prevents accidental removal of a post that still has replies.
+
 A post of the feed is a note, a quote or a review, its `kind`, and a check constraint ties each kind to its anchor: a quote post names its `passage_annotation` and chapter, a review post its `review`, and every post but a note names its novel. A quote or a review is posted once, which two partial unique indexes hold. Moderation hides a post by setting `hidden_at`, and a member hides a post from their own feed with `social_hidden_post`. The images of a post are uploaded before it exists, so `social_media.post_id` stays null until the post is published, and an hourly job purges the media nobody posted. `social_post_receipt` records the key of each publishing request, so that the app's outbox can send a post again without creating it twice. [The feed and members](../features/social.md) explains the feed itself.
 
 ```mermaid
@@ -194,6 +200,8 @@ erDiagram
     bigint quote_id FK, UK
     bigint review_id FK, UK
     timestamptz hidden_at "set by moderation"
+    timestamptz deleted_at
+    varchar removed_attachment
   }
   social_media {
     bigint id PK

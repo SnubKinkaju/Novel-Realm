@@ -4,15 +4,17 @@ import com.novelrealm.client.api.MemberCommentsApi
 import com.novelrealm.client.api.MemberProfileApi
 import com.novelrealm.client.api.MemberStatsApi
 import com.novelrealm.client.api.SocialFeedApi
-import com.novelrealm.client.api.SocialPublicationApi
 import com.novelrealm.client.model.MemberCommentKind
 import com.novelrealm.client.model.PinnedPostRequest
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.StatsPeriod
 import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
+import com.novelrealm.mobile.core.data.publication.PostChange
+import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.network.safeApiCall
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filterIsInstance
 
 /**
  * What the tabs of a profile list: the member's publications by kind, their comments and their reading stats; and,
@@ -20,7 +22,7 @@ import kotlinx.coroutines.flow.Flow
  */
 class ProfileContentRepository(
     private val feed: SocialFeedApi,
-    private val publications: SocialPublicationApi,
+    private val publications: SocialPublicationRepository,
     private val comments: MemberCommentsApi,
     private val stats: MemberStatsApi,
     private val profiles: MemberProfileApi,
@@ -36,8 +38,11 @@ class ProfileContentRepository(
 
     suspend fun revealPost(postId: Long) = safeApiCall { feed.reveal(postId) }
 
-    /** Publishes a quote on the profile; the key makes a retry after a lost answer publish it once. */
-    suspend fun withdraw(postId: Long) = safeApiCall { publications.withdraw(postId) }
+    val removals: Flow<PostChange.Removal> = publications.changes.filterIsInstance<PostChange.Removal>()
+
+    suspend fun withdraw(postId: Long) = publications.withdrawPost(postId)
+
+    fun quoteDeleted(quoteId: Long) = publications.announce(PostChange.Detached(SocialPostKind.QUOTE, quoteId))
 
     suspend fun pin(postId: Long) = safeApiCall { profiles.pin(PinnedPostRequest(postId)) }
 

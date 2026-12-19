@@ -3,6 +3,7 @@ package com.novelrealm.module.passage.annotation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -16,6 +17,8 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -54,6 +57,7 @@ class SiteChapterAnnotationGateTest {
 
     private String reader;
     private long readerId;
+    private long otherId;
     private long novel;
     private long chapter;
 
@@ -82,6 +86,10 @@ class SiteChapterAnnotationGateTest {
     void clean() {
         Works.remove(jdbc, List.of(novel));
         jdbc.sql("DELETE FROM users WHERE id = ?").param(readerId).update();
+
+        if (otherId != 0) {
+            jdbc.sql("DELETE FROM users WHERE id = ?").param(otherId).update();
+        }
     }
 
     @Test
@@ -128,6 +136,54 @@ class SiteChapterAnnotationGateTest {
         assertThat(shown.get("blockIndex").asInt()).isEqualTo(7);
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void deletingTheRootKeepsAnotherReadersReplyAndItsVoteUntilTheyDeleteIt(boolean passage) throws Exception {
+        String other = "reply" + reader;
+        otherId = jdbc.sql("INSERT INTO users(pseudo, email, created_at, updated_at) VALUES (?, ?, now(), now()) "
+                        + "RETURNING id")
+                .params("reply" + readerId, other).query(Long.class).single();
+        String path = "/api/chapters/" + chapter;
+        String write = path + (passage ? "/passages/comments" : "/comments");
+        String read = passage ? path + "/passages/7/comments?hash=%s&prev=%s&next=%s".formatted(LINE, BEFORE, AFTER)
+                : write;
+        String remove = passage ? "/api/passages/annotations/" : "/api/comments/";
+        String location = passage ? ANCHOR + ", " : "";
+        String rows = passage ? "" : "/content";
+
+        String rootBody = passage ? "{%s, \"body\":\"Root\", \"spoiler\":true}".formatted(ANCHOR) : "{\"body\":\"Root\"}";
+        long root = call(post(write), rootBody, 201).get("id").asLong();
+        long reply = callAs(other, post(write), "{%s\"body\":\"Reply\",\"parentId\":%d}".formatted(location, root),
+                201).get("id").asLong();
+        String vote = (passage ? "/api/passages/comments/" : "/api/comments/") + reply + "/vote";
+        call(put(vote), "{\"value\":1}", 200);
+        call(delete(remove + root), null, 204);
+
+        JsonNode remaining = call(get(read), null, 200).at(rows + "/0");
+        assertThat(remaining.get("deleted").asBoolean()).isTrue();
+        assertThat(remaining.get("pseudo").isNull()).isTrue();
+        assertThat(remaining.get("avatarUrl").isNull()).isTrue();
+
+        if (passage) {
+            assertThat(remaining.get("userId").asLong()).isZero();
+            assertThat(remaining.get("body").asString()).isEmpty();
+            assertThat(remaining.get("spoiler").asBoolean()).isTrue();
+            assertThat(remaining.at("/replies/0/spoiler").asBoolean()).isFalse();
+            call(get(remove + root + "/anchor"), null, 404);
+        } else {
+            assertThat(remaining.get("userId").isNull()).isTrue();
+            assertThat(remaining.get("body").isNull()).isTrue();
+        }
+
+        assertThat(remaining.at("/replies/0/body").asString()).isEqualTo("Reply");
+        assertThat(remaining.at("/replies/0/likes").asLong()).isOne();
+        assertThat(call(get("/api/users/me/comments"), null, 200).at("/content").isEmpty()).isTrue();
+        assertThat(call(get("/api/members/%d/comments".formatted(readerId)), null, 200).at("/items").isEmpty()).isTrue();
+
+        callAs(other, delete(remove + reply), null, 204);
+        assertThat(call(get(read), null, 200).at(rows).isEmpty()).isTrue();
+    }
+
     @Test
     void aQuoteKeepsTheTextTheAppSelectedAndStandsWhereItWasKept() throws Exception {
         String selection = "{%s, \"startOffset\": 4, \"endOffset\": 19, \"text\": \"drew her blade.\"}"
@@ -145,7 +201,12 @@ class SiteChapterAnnotationGateTest {
     }
 
     private JsonNode call(MockHttpServletRequestBuilder request, @Nullable String body, int expected) throws Exception {
-        MockHttpServletRequestBuilder sent = request.with(csrf()).with(user(reader));
+        return callAs(reader, request, body, expected);
+    }
+
+    private JsonNode callAs(String email, MockHttpServletRequestBuilder request, @Nullable String body, int expected)
+            throws Exception {
+        MockHttpServletRequestBuilder sent = request.with(csrf()).with(user(email));
 
         if (body != null) {
             sent.contentType(MediaType.APPLICATION_JSON).content(body);

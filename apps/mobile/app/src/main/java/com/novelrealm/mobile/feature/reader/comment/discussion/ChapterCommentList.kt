@@ -29,34 +29,33 @@ internal fun List<ChapterCommentResponse>.withReplaced(
     rootId: Long?,
 ): List<ChapterCommentResponse> = map { thread ->
     when (thread.id) {
-        updated.id -> updated.copy(replies = thread.replies)
+        updated.id -> if (thread.deleted) thread else updated.copy(replies = thread.replies)
         rootId -> thread.copy(replies = thread.replies.map { if (it.id == updated.id) updated else it })
         else -> thread
     }
 }
 
-/**
- * The threads without the message [commentId]. A deleted root takes its whole thread with it, as the server deletes its
- * replies with it.
- */
 internal fun List<ChapterCommentResponse>.withoutComment(
     commentId: Long,
     rootId: Long?,
-): List<ChapterCommentResponse> {
-    if (rootId != null && rootId != commentId) {
-        return map { thread ->
-            if (thread.id == rootId) thread.copy(replies = thread.replies.filterNot { it.id == commentId }) else thread
+): List<ChapterCommentResponse> = mapNotNull { root ->
+    when {
+        root.id == commentId -> root.tombstone()
+        root.id == rootId -> {
+            val replies = root.replies.filterNot { it.id == commentId }
+            root.copy(replies = replies).takeUnless { root.deleted && replies.isEmpty() }
         }
+        else -> root
     }
-
-    return filterNot { it.id == commentId }
 }
 
-/** How many messages deleting [commentId] removes: a root goes with its replies. */
-internal fun List<ChapterCommentResponse>.messagesRemovedBy(commentId: Long, rootId: Long?): Int {
-    if (rootId != null && rootId != commentId) return 1
+private fun ChapterCommentResponse.tombstone(): ChapterCommentResponse? {
+    if (replies.isEmpty()) return null
 
-    return firstOrNull { it.id == commentId }?.let { 1 + it.replies.size } ?: 1
+    return copy(deleted = true, userId = null, pseudo = null, avatarUrl = null, body = null, mine = false,
+        authorDeleted = false, edited = false, mentions = emptyList(), gifUrl = null, gifPreviewUrl = null,
+        gifId = null, gifWidth = null, gifHeight = null, likes = 0, dislikes = 0, myVote = 0,
+        reactions = emptyList(), myReactions = emptyList())
 }
 
 /** The threads with the reactions the server returned copied onto the message they concern. */
@@ -74,7 +73,7 @@ internal fun List<ChapterCommentResponse>.withVotes(updated: CommentVotesRespons
 /** The votes of the message [commentId], root or reply, as the server would answer them; null when it is not shown. */
 internal fun List<ChapterCommentResponse>.votesOf(commentId: Long): CommentVotesResponse? =
     flatMap { thread -> listOf(thread) + thread.replies }
-        .firstOrNull { it.id == commentId }
+        .firstOrNull { it.id == commentId && !it.deleted }
         ?.let { CommentVotesResponse(commentId = it.id, dislikes = it.dislikes, likes = it.likes, myVote = it.myVote) }
 
 /**
@@ -106,7 +105,7 @@ private fun List<ChapterCommentResponse>.updatingComment(
     transform: (ChapterCommentResponse) -> ChapterCommentResponse,
 ): List<ChapterCommentResponse> = map { thread ->
     when {
-        thread.id == commentId -> transform(thread)
+        thread.id == commentId -> if (thread.deleted) thread else transform(thread)
         thread.replies.none { it.id == commentId } -> thread
         else -> thread.copy(replies = thread.replies.map { if (it.id == commentId) transform(it) else it })
     }

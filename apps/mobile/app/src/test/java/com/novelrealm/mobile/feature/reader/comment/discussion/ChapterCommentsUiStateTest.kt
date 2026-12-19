@@ -25,6 +25,21 @@ class ChapterCommentsUiStateTest {
     }
 
     @Test
+    fun anOpenDraftCanOnlyAnswerALiveMessageUnderADeletedRoot() {
+        val reply = chapterComment(id = 2, body = "Still here")
+        val root = chapterComment(id = 1, body = "Before").copy(replies = listOf(reply))
+        val state = ChapterCommentsUiState(threads = listOf(root), total = 2, draft = "Hello",
+            target = ComposerTarget.Reply(root.id, "Ada"))
+
+        val deleted = state.withDeleted(root.id, null)
+
+        assertTrue(state.canSend)
+        assertFalse(deleted.canSend)
+        assertEquals("Hello", deleted.draft)
+        assertTrue(deleted.copy(target = ComposerTarget.Reply(root.id, "Bob", reply.id)).canSend)
+    }
+
+    @Test
     fun nothingCanBeSentWhileAMessageIsSending() {
         assertFalse(ChapterCommentsUiState(draft = "Bravo", isSending = true).canSend)
     }

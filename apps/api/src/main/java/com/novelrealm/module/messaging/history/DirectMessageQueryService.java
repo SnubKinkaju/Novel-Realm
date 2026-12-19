@@ -37,12 +37,17 @@ import com.novelrealm.platform.web.CursorPageResponse;
 @Service
 public class DirectMessageQueryService {
 
+    // Read the quote and its retained mark together. A missing quote from before retention has an unknown mark.
     private static final String VISIBLE = """
             FROM dm_message m JOIN dm_conversation c ON c.id = m.conversation_id AND c.kind = 'DIRECT'
             JOIN dm_member mine ON mine.conversation_id = m.conversation_id AND mine.user_id = :viewer
             JOIN dm_member peer ON peer.conversation_id = m.conversation_id AND peer.user_id <> mine.user_id
             LEFT JOIN dm_settings settings ON settings.user_id = peer.user_id
             LEFT JOIN dm_settings own_settings ON own_settings.user_id = :viewer
+            LEFT JOIN passage_annotation q ON q.id = m.quote_id AND q.kind = 'QUOTE'
+            CROSS JOIN LATERAL (
+                SELECT coalesce(q.is_spoiler, m.quote_spoiler, m.quote_id IS NOT NULL) AS marked
+            ) mark
             LEFT JOIN dm_message reply ON reply.id = m.reply_to_id AND NOT EXISTS
                 (SELECT 1 FROM dm_hidden h WHERE h.message_id = reply.id AND h.user_id = :viewer)
             WHERE mine.state <> 'DECLINED' AND NOT social_blocked(mine.user_id, peer.user_id)
@@ -52,6 +57,9 @@ public class DirectMessageQueryService {
     private static final String SELECT = """
             SELECT m.*, reply.id AS reply_id, reply.kind AS reply_kind, reply.sender_id AS reply_sender,
                 left(reply.body, 160) AS reply_excerpt, reply.removed_at IS NOT NULL AS reply_removed,
+                mark.marked AS share_marked,
+                CASE WHEN m.chapter_id IS NOT NULL THEN NOT spoiler_open(:viewer, m.sender_id, m.chapter_id, mark.marked)
+                    ELSE false END AS share_hidden,
                 CASE WHEN m.sender_id = :viewer THEN CASE
                     WHEN peer.state <> 'ACTIVE' OR mine.state <> 'ACTIVE' THEN 'SENT'
                     WHEN peer.seen_id >= m.id AND coalesce(settings.read_receipts, true)
@@ -138,14 +146,10 @@ public class DirectMessageQueryService {
 
             return new DirectMessageResponse(m.id(), m.conversation(), m.sender(), mine ? m.client() : null, m.kind(),
                     m.text(), m.gif().url(), m.gif().previewUrl(), GifAttachment.favoriteKey(m.gif().url(), m.gif().id()),
-                    m.gif().width(), m.gif().height(), shares.visible(viewer, m.sender(), located(m.share(), located), reveal), posts.get(m.id()), m.reply(),
+                    m.gif().width(), m.gif().height(), m.share() == null ? null : m.share().located(located, reveal), posts.get(m.id()), m.reply(),
                     mentions.getOrDefault(m.id(), List.of()),
                     reactions.getOrDefault(m.id(), List.of()), m.created(), m.edited(), m.removed(), m.status());
         }).toList();
-    }
-
-    private static @Nullable MessageShareResponse located(@Nullable MessageShareResponse share, LocatorProjection located) {
-        return share == null ? null : share.located(located);
     }
 
     private Map<Long, List<DirectMemberResponse>> mentions(long viewer, Collection<Long> ids) {
@@ -170,7 +174,8 @@ public class DirectMessageQueryService {
         var novel = r.getObject("novel_id", Long.class);
         var share = novel == null ? null : new MessageShareResponse(novel, r.getString("novel_title"), r.getString("cover_url"),
                 r.getObject("chapter_id", Long.class), r.getObject("chapter_number", Integer.class), r.getObject("quote_id", Long.class),
-                r.getObject("block_index", Integer.class), r.getString("quote_text"), false, false, null, null);
+                r.getObject("block_index", Integer.class), r.getString("quote_text"), r.getBoolean("share_hidden"),
+                r.getBoolean("share_marked"), null, null);
         var replyId = r.getObject("reply_id", Long.class);
         var reply = replyId == null ? null : new ReplyResponse(replyId, r.getLong("reply_sender"), MessageKind.valueOf(r.getString("reply_kind")),
                 r.getString("reply_excerpt"), r.getBoolean("reply_removed"));

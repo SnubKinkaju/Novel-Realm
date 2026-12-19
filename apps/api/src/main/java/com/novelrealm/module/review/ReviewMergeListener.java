@@ -11,7 +11,7 @@ import com.novelrealm.module.catalog.merge.WorksMergedEvent;
 
 /**
  * Moves the reviews of an absorbed work to the kept work, in the transaction of the merge. A member who reviewed both
- * keeps the review they wrote last, the kept work's on a tie; the other goes, with the post that shared it.
+ * keeps the review they wrote last, the kept work's on a tie. Its counterpart is detached from any feed discussion.
  */
 @Component
 class ReviewMergeListener {

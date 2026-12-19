@@ -66,7 +66,7 @@ class MemberSafetyService {
         long author = jdbc.sql("SELECT author_id FROM social_post WHERE id = ?").param(post)
                 .query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
         lockReportedAuthor(viewer, author);
-        boolean postExists = jdbc.sql("SELECT id FROM social_post WHERE id = ? FOR KEY SHARE").param(post)
+        boolean postExists = jdbc.sql("SELECT id FROM social_post WHERE id = ? AND deleted_at IS NULL FOR KEY SHARE").param(post)
                 .query(Long.class).optional().isPresent();
 
         if (!postExists) {
@@ -91,7 +91,10 @@ class MemberSafetyService {
                 """).params(reply, post).query(ReplyAuthors.class).optional().orElseThrow(SocialAccessService::unavailable);
         lockReportedAuthor(viewer, authors.replyAuthor());
         access.requireReadable(viewer, authors.postAuthor());
-        boolean replyExists = jdbc.sql("SELECT id FROM social_reply WHERE id = ? FOR KEY SHARE").param(reply)
+        // Take the post before the reply, in the same order as the last reply's deletion.
+        boolean postExists = jdbc.sql("SELECT id FROM social_post WHERE id = ? FOR KEY SHARE").param(post)
+                .query(Long.class).optional().isPresent();
+        boolean replyExists = postExists && jdbc.sql("SELECT id FROM social_reply WHERE id = ? FOR KEY SHARE").param(reply)
                 .query(Long.class).optional().isPresent();
 
         if (!replyExists) {

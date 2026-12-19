@@ -56,7 +56,7 @@ class ChapterCommentFeedbackServiceTest {
     void votesOnALiveMessage() {
         ChapterCommentEntity comment = new ChapterCommentEntity(4L, 8L, null, "Text");
         ReflectionTestUtils.setField(comment, "id", 10L);
-        when(commentRepository.findById(10L)).thenReturn(Optional.of(comment));
+        when(commentRepository.findForInteractionById(10L)).thenReturn(Optional.of(comment));
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
         CommentVotesResponse voted = new CommentVotesResponse(10L, 1, 0, 1);
         when(votes.vote(SourceKind.CHAPTER_COMMENT, 10L, READER_ID, 1)).thenReturn(voted);
@@ -92,7 +92,7 @@ class ChapterCommentFeedbackServiceTest {
     void refusesAReactionOnADeletedMessage() {
         ChapterCommentEntity deleted = new ChapterCommentEntity(4L, 8L, null, "Text");
         deleted.softDelete();
-        when(commentRepository.findById(10L)).thenReturn(Optional.of(deleted));
+        when(commentRepository.findForInteractionById(10L)).thenReturn(Optional.of(deleted));
 
         assertThatThrownBy(() -> service.react(EMAIL, 10L, "🔥"))
                 .isInstanceOfSatisfying(ApiException.class, error -> {
@@ -156,7 +156,7 @@ class ChapterCommentFeedbackServiceTest {
     private void signInOnTheMessageOf(long authorId) {
         ChapterCommentEntity comment = new ChapterCommentEntity(CHAPTER_ID, authorId, null, "Text");
         ReflectionTestUtils.setField(comment, "id", COMMENT_ID);
-        when(commentRepository.findById(COMMENT_ID)).thenReturn(Optional.of(comment));
+        when(commentRepository.findForInteractionById(COMMENT_ID)).thenReturn(Optional.of(comment));
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
     }
 }

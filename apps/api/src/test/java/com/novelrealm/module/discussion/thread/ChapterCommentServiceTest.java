@@ -68,7 +68,7 @@ class ChapterCommentServiceTest {
     void joinsAReplyToAReplyToTheRootOfTheThread() {
         ChapterCommentEntity root = withId(new ChapterCommentEntity(CHAPTER_ID, THREAD_AUTHOR_ID, null, "Root"), 10L);
         ChapterCommentEntity reply = withId(new ChapterCommentEntity(CHAPTER_ID, MENTIONED_ID, root, "Reply"), 11L);
-        when(commentRepository.findById(11L)).thenReturn(Optional.of(reply));
+        when(commentRepository.findForInteractionById(11L)).thenReturn(Optional.of(reply));
 
         service.create(EMAIL, CHAPTER_ID, request("Hi", 11L));
 
@@ -80,7 +80,7 @@ class ChapterCommentServiceTest {
     @Test
     void tellsTheThreadAuthorOfTheReplyAndTheOtherMentionedUsersOfTheirMention() {
         ChapterCommentEntity root = withId(new ChapterCommentEntity(CHAPTER_ID, THREAD_AUTHOR_ID, null, "Root"), 10L);
-        when(commentRepository.findById(10L)).thenReturn(Optional.of(root));
+        when(commentRepository.findForInteractionById(10L)).thenReturn(Optional.of(root));
         when(mentions.attach(any(), eq(List.of(THREAD_AUTHOR_ID, MENTIONED_ID)))).thenReturn(List.of(
                 new MentionResponse(THREAD_AUTHOR_ID, "author", "author"),
                 new MentionResponse(MENTIONED_ID, "friend", "friend")));
@@ -103,7 +103,7 @@ class ChapterCommentServiceTest {
         tombstone.softDelete();
         ChapterCommentEntity reply =
                 withId(new ChapterCommentEntity(CHAPTER_ID, MENTIONED_ID, tombstone, "Reply"), 11L);
-        when(commentRepository.findById(11L)).thenReturn(Optional.of(reply));
+        when(commentRepository.findForInteractionById(11L)).thenReturn(Optional.of(reply));
 
         service.create(EMAIL, CHAPTER_ID, request("Hi", 11L));
 
@@ -117,7 +117,7 @@ class ChapterCommentServiceTest {
     void tellsTheThreadAuthorAndTheAuthorOfTheReplyAnsweredOfAReplyToAReply() {
         ChapterCommentEntity root = withId(new ChapterCommentEntity(CHAPTER_ID, THREAD_AUTHOR_ID, null, "Root"), 10L);
         ChapterCommentEntity reply = withId(new ChapterCommentEntity(CHAPTER_ID, MENTIONED_ID, root, "Reply"), 11L);
-        when(commentRepository.findById(11L)).thenReturn(Optional.of(reply));
+        when(commentRepository.findForInteractionById(11L)).thenReturn(Optional.of(reply));
         when(mentions.attach(any(), eq(List.of(THREAD_AUTHOR_ID, MENTIONED_ID))))
                 .thenReturn(List.of(new MentionResponse(MENTIONED_ID, "friend", "friend")));
 
@@ -140,7 +140,7 @@ class ChapterCommentServiceTest {
     @Test
     void refusesAReplyToAMessageOfAnotherChapter() {
         ChapterCommentEntity elsewhere = withId(new ChapterCommentEntity(99L, THREAD_AUTHOR_ID, null, "Root"), 10L);
-        when(commentRepository.findById(10L)).thenReturn(Optional.of(elsewhere));
+        when(commentRepository.findForInteractionById(10L)).thenReturn(Optional.of(elsewhere));
 
         assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, request("Hi", 10L)))
                 .isInstanceOfSatisfying(ApiException.class, error -> {

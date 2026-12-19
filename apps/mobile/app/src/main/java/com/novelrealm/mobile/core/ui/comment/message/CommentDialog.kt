@@ -129,6 +129,8 @@ private fun CommentDialogState.quickReactions(
 internal fun commentMenuItems(comment: ThreadComment, actions: CommentActions, label: (Int) -> String,
     copy: () -> Unit): List<NrMenuItemSpec> =
     buildList {
+        if (comment.deleted) return@buildList
+
         add(NrMenuItemSpec(label(R.string.ui_comment_reply_label), actions.onReply, Icons.AutoMirrored.Outlined.Reply))
 
         if (comment.body.isNotBlank()) add(

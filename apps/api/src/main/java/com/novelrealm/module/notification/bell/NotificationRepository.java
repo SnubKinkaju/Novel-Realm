@@ -70,6 +70,17 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
     @Query(value = "DELETE FROM notification WHERE user_id = :id", nativeQuery = true)
     void deleteBellOf(@Param("id") Long id);
 
+    /** Include muted recipients too. Their stored excerpts must disappear in the same transaction. */
+    @Query(value = """
+            SELECT DISTINCT user_id FROM notification
+            WHERE comment_kind = :kind AND comment_id = :id ORDER BY user_id
+            """, nativeQuery = true)
+    List<Long> findRecipientsOf(@Param("kind") String kind, @Param("id") Long id);
+
+    @Modifying
+    @Query(value = "DELETE FROM notification WHERE comment_kind = :kind AND comment_id = :id", nativeQuery = true)
+    void deleteForComment(@Param("kind") String kind, @Param("id") Long id);
+
     long countByUserIdAndReadFalse(Long userId);
 
     @Query("select coalesce(max(x.seq), 0) from NotificationEntity x where x.userId = :userId")

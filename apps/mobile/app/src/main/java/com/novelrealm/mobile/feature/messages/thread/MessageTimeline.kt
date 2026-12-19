@@ -97,7 +97,7 @@ private fun TimelineRow(item: TimelineItem, context: TimelineRowContext, slots: 
     when (item) {
         is TimelineItem.Message -> MessageBubble(BubbleItem(item.message, item.mine, item.position, chat.member,
             state.canWrite, context.day, item.send, state.revealedTime == item.message.id,
-            context.flashing == item.message.id), context.events,
+            context.flashing == item.message.id, revealed = item.message.id in state.revealed), context.events,
             modifier.padding(top = if (item.newCluster) NrSpace.md else NrSpace.hair))
         is TimelineItem.Divider -> TimeDivider(item.at, context.day, modifier)
         is TimelineItem.Status -> {

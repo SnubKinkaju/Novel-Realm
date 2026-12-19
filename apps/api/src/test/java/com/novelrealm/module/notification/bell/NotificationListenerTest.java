@@ -24,10 +24,12 @@ import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.catalog.chapter.ChapterResponse;
 import com.novelrealm.module.discussion.message.MentionPostedEvent;
+import com.novelrealm.module.discussion.message.MessageDeletedEvent;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.ReactionPostedEvent;
 import com.novelrealm.module.discussion.message.ReplyPostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
+import com.novelrealm.module.notification.read.NotificationReadEvent;
 
 @DataJpaTest
 @RecordApplicationEvents
@@ -107,6 +109,24 @@ class NotificationListenerTest {
         TestTransaction.end();
         TestTransaction.start();
         assertThat(notifications.count()).isZero();
+    }
+
+    @Test
+    void removingACommentErasesItsExcerptsAndKeepsNotificationsOfRepliesAndOtherKinds() {
+        events.publishEvent(new ReplyPostedEvent(recipient, message("Removed")));
+        events.publishEvent(new MentionPostedEvent(otherReader, message("Removed")));
+        events.publishEvent(new ReactionPostedEvent(recipient, message("Removed")));
+        events.publishEvent(new ReplyPostedEvent(recipient, messageOf(author)));
+        events.publishEvent(new ReplyPostedEvent(author, new MessagePostedEvent(
+                SourceKind.PASSAGE_COMMENT, MESSAGE_ID + 1, recipient, chapter, BLOCK_INDEX, "Reply")));
+
+        events.publishEvent(new MessageDeletedEvent(SourceKind.PASSAGE_COMMENT, MESSAGE_ID));
+        entities.clear();
+
+        assertThat(notifications.findAll()).extracting(NotificationEntity::getExcerpt)
+                .containsExactlyInAnyOrder("Mon message", "Reply");
+        assertThat(published.stream(NotificationReadEvent.class)).extracting(NotificationReadEvent::userId)
+                .containsExactlyInAnyOrder(recipient, otherReader, author);
     }
 
     @Test

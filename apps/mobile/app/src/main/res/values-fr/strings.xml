@@ -853,6 +853,7 @@
     <string name="feed_link_novel_hint">Un toucher lie le dernier chapitre lu. Vous pourrez changer de chapitre, ou lier le roman entier, depuis la carte.</string>
     <string name="feed_post_hidden_message">Publication masquée</string>
     <string name="feed_post_deleted_message">Publication supprimée</string>
+    <string name="feed_review_deleted_message">Avis supprimé</string>
     <string name="feed_like_failed_message">Impossible d’enregistrer votre j’aime.</string>
     <string name="feed_reply_deleted_message">Réponse supprimée</string>
     <string name="feed_copy_text_label">Copier le texte</string>
@@ -1605,7 +1606,7 @@
     <string name="profile_quote_published_label">Publiée</string>
     <string name="profile_quote_spoiler_label">Spoiler</string>
     <plurals name="profile_quote_selected_count"><item quantity="one">%1$d sélectionnée</item><item quantity="many">%1$d sélectionnées</item><item quantity="other">%1$d sélectionnées</item></plurals>
-    <string name="profile_quote_withdraw_label">Retirer du profil</string>
+    <string name="profile_quote_withdraw_label">Retirer la publication</string>
     <string name="profile_report_title">Signaler @%1$s</string>
     <string name="profile_report_reason_label">Motif</string>
     <string name="profile_report_submit_label">Envoyer le signalement</string>
@@ -1626,7 +1627,7 @@
     <string name="profile_quote_share_failed">Impossible de partager la carte.</string>
     <string name="profile_quote_pin_failed">Impossible d’épingler la citation.</string>
     <string name="profile_quote_removed_message">Citation supprimée</string>
-    <string name="profile_quote_withdrawn_message">Citation retirée du profil</string>
+    <string name="profile_quote_withdrawn_message">Publication retirée</string>
     <string name="profile_pinned_quote_empty_title">Aucune citation publiée</string>
     <string name="profile_pinned_quote_empty_help">Publiez une citation depuis vos citations pour l’épingler sur votre profil.</string>
     <string name="profile_pinned_quote_title">Citation épinglée</string>

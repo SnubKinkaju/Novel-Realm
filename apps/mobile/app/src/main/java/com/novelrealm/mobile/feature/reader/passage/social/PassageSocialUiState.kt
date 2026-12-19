@@ -17,6 +17,7 @@ import com.novelrealm.mobile.core.ui.mention.insertMentionTrigger
 import com.novelrealm.mobile.core.ui.mention.replaceMention
 import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
+import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
 
 private const val MENTION_TRIGGER = "@"
 
@@ -77,14 +78,18 @@ data class PassageSocialUiState(
 ) {
     /** A passage gone from the text takes no comment: the server anchors a comment on a paragraph of the text. */
     val canSend: Boolean
-        get() = !isSending && hasContent && draft.length <= PassageRepository.MAX_BODY_LENGTH && moved == null
+        get() = !isSending && hasContent && moved == null && canReply
+
+    private val canReply: Boolean
+        get() = replyTo == null || (!replyTo.deleted && !threadLoading && !threadLoadFailed &&
+            removals.none { it.key == replyTo.id })
 
     /**
      * The messages of the open thread, replies included, as the mark of its paragraph counts them, or as loaded for a
      * passage gone from the text, which has no mark.
      */
     val threadCommentCount: Long
-        get() = if (moved != null) thread.sumOf { 1L + it.replies.size }
+        get() = if (moved != null) thread.sumOf { it.replies.size.toLong() } + thread.count { !it.deleted }
         else threadBlock?.let { activity[it]?.commentCount } ?: 0L
 
     /** Whether the passage of the open thread changed since some of its comments were written. */
@@ -92,7 +97,7 @@ data class PassageSocialUiState(
         get() = moved == null && threadBlock in changed
 
     private val hasContent: Boolean
-        get() = draft.isNotBlank() || attachedGif != null
+        get() = (draft.isNotBlank() || attachedGif != null) && draft.length <= PassageRepository.MAX_BODY_LENGTH
 }
 
 /** The state once the composer did [action] to its draft. */
@@ -154,6 +159,26 @@ internal fun PassageSocialUiState.withCommentSent(blockIndex: Int, createdId: Lo
         highlightedCommentId = createdId,
     )
 
+internal fun PassageSocialUiState.withPendingRemovals(): PassageSocialUiState {
+    val block = threadBlock ?: return this
+
+    return removals.fold(this) { current, removal -> current.withDeleted(block, removal.key) }
+}
+
+internal fun PassageSocialUiState.withDeleted(block: Int, id: Long): PassageSocialUiState {
+    val open = threadBlock == block
+    val remaining = if (open) thread.withoutPost(id) else thread
+
+    if (open && remaining == thread) return this
+
+    val updated = copy(thread = remaining, arrivals = arrivals - id,
+        highlightedCommentId = highlightedCommentId?.takeUnless { it == id },
+        replyTo = replyTo?.let { if (it.id == id) it.tombstone() else it })
+
+    return if (block == NO_BLOCK) updated.copy(orphanedComments = (orphanedComments - 1).coerceAtLeast(0))
+    else updated.copy(activity = activity.withCommentCountChange(block, change = -1))
+}
+
 private fun PassageSocialUiState.withDraftCleared(): PassageSocialUiState = copy(
     draft = "",
     caret = 0,
@@ -186,7 +211,8 @@ internal fun PassageSocialUiState.afterLoad(result: ApiResult<List<PassageCommen
             val fresh = result.data
             val held = if (initial || threadLoading) emptySet() else heldArrivals(
                 thread.map { it.toThreadComment() }, fresh.map { it.toThreadComment() }, arrivals)
-            copy(thread = fresh, threadLoading = false, threadLoadFailed = false, arrivals = held)
+            copy(thread = fresh, threadLoading = false, threadLoadFailed = false, arrivals = held,
+                replyTo = replyTo?.let { target -> fresh.currentReplyTarget(target) })
         }
         is ApiResult.Error -> if (initial) copy(threadLoading = false, threadLoadFailed = true,
             error = result.toUiText()) else this

@@ -14,10 +14,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -42,11 +42,14 @@ import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.ui.activity.ArticleEvents
 import com.novelrealm.mobile.core.ui.activity.PostSkeleton
+import com.novelrealm.mobile.core.ui.activity.postVeil
 import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
 import com.novelrealm.mobile.feature.socialfeed.interaction.PostAction
 import com.novelrealm.mobile.feature.socialfeed.interaction.PostUiState
+import com.novelrealm.mobile.feature.socialfeed.interaction.pendingWithdrawal
 import com.novelrealm.mobile.feature.socialfeed.interaction.PostViewModel
 import com.novelrealm.mobile.feature.socialfeed.menu.PostSharing
 import com.novelrealm.mobile.feature.socialfeed.menu.rememberPostSharing
@@ -62,14 +65,23 @@ internal sealed interface PostOverlay {
 
 /** The page's own state: what is open over it, the reply bar's focus, a note the page shows once. */
 @Stable
-internal class PostPageState {
+internal class PostPageState(opened: Boolean, focus: Boolean) {
     var overlay by mutableStateOf<PostOverlay?>(null)
-    var focusRequests by mutableIntStateOf(0)
+    var unveiled by mutableStateOf(opened)
+    var focusReply by mutableStateOf(focus)
     var said by mutableStateOf<UiText?>(null)
+
+    companion object {
+        val Saver: Saver<PostPageState, Any> = listSaver(
+            save = { listOf(it.unveiled, it.focusReply) },
+            restore = { PostPageState(it[0], it[1]) },
+        )
+    }
 }
 
 @Composable
-internal fun rememberPostPageState(): PostPageState = remember { PostPageState() }
+private fun rememberPostPageState(route: PostRoute): PostPageState =
+    rememberSaveable(route.postId, saver = PostPageState.Saver) { PostPageState(false, route.focusReply) }
 
 /**
  * A post on its own, as X shows it: the focused post, one line, its replies newest first, and the reply bar docked
@@ -78,46 +90,42 @@ internal fun rememberPostPageState(): PostPageState = remember { PostPageState()
 @Composable
 fun PostScreen(route: PostRoute, navigation: PostNavigation, modifier: Modifier = Modifier,
     model: PostViewModel = viewModel(factory = PostViewModel.Factory)) {
-    val page by model.uiState.collectAsStateWithLifecycle()
+    val current by model.uiState.collectAsStateWithLifecycle()
+    val page = current.pendingWithdrawal()
     val send = model::onAction
-    val local = rememberPostPageState()
-    var focusAsked by rememberSaveable { mutableStateOf(false) }
+    val local = rememberPostPageState(route)
     val sharing = rememberPostSharing(navigation.feed) { local.said = it }
+    val veil = page.post?.postVeil(page.revealed || local.unveiled)
+    val hooks = PostHooks(navigation, sharing, local, veil)
 
-    LaunchedEffect(Unit) {
-        if (route.focusReply && !focusAsked) {
-            focusAsked = true
-            local.focusRequests++
-        }
-    }
-
-    ThreadEffects(route, page, navigation, send)
+    ThreadEffects(route, page, hooks, send)
 
     val bar = NrTopBarSpec(stringResource(com.novelrealm.mobile.R.string.feed_post_title), navigation.back,
         actions = { PostActionsButton(page, local) })
     val feedback = NrScreenFeedback(notices = postNotices(page, local, send))
 
-    NrScreen(NrFrame.Detail(bar, bottomBar = { ReplyBarSlot(page, local, send) }), feedback, modifier) { padding ->
+    NrScreen(NrFrame.Detail(bar, bottomBar = { ReplyBarSlot(page, hooks, send) }), feedback, modifier) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             PostFeedback(page, send)
 
             when {
-                page.removed != null || page.deleting.isNotEmpty() -> Unit
-                page.post != null -> PostThread(page, PostHooks(navigation, sharing, local), send)
+                page.removed != null -> Unit
+                page.post != null -> PostThread(page, hooks, send)
                 page.error == null -> PostSkeleton(rows = 1)
             }
         }
     }
 
-    page.post?.let { PostOverlays(it, page, PostHooks(navigation, sharing, local), send) }
+    page.post?.let { PostOverlays(it, page, hooks, send) }
 }
 
 /** What the page's parts share: the way out, the share sheet and the page's own state. */
-internal class PostHooks(val navigation: PostNavigation, val sharing: PostSharing, val local: PostPageState)
+internal class PostHooks(val navigation: PostNavigation, val sharing: PostSharing, val local: PostPageState,
+    val veil: NrVeilReason?)
 
 @Composable
 private fun PostActionsButton(page: PostUiState, local: PostPageState) {
-    if (page.post == null || page.removed != null || page.deleting.isNotEmpty()) return
+    if (page.post?.deleted != false || page.removed != null || page.deleting.isNotEmpty()) return
 
     NrIconButton(NrIconButtonSpec(
         stringResource(com.novelrealm.mobile.R.string.feed_post_actions_description), Icons.Outlined.MoreVert,
@@ -126,12 +134,12 @@ private fun PostActionsButton(page: PostUiState, local: PostPageState) {
 }
 
 @Composable
-private fun ReplyBarSlot(page: PostUiState, local: PostPageState, send: (PostAction) -> Unit) {
+private fun ReplyBarSlot(page: PostUiState, hooks: PostHooks, send: (PostAction) -> Unit) {
     val post = page.post ?: return
 
-    if (post.spoilerHidden || page.removed != null || page.deleting.isNotEmpty()) return
+    if (hooks.veil != null || page.removed != null) return
 
-    PostReplyBar(page, local.focusRequests) { send(PostAction.Reply(post.id, page.revealed, it)) }
+    PostReplyBar(page, hooks.local) { send(PostAction.Reply(post.id, page.revealed, it)) }
 }
 
 @Composable
@@ -143,9 +151,9 @@ private fun PostThread(page: PostUiState, hooks: PostHooks, send: (PostAction) -
     RepliedEffect(page, list)
 
     LazyColumn(Modifier.fillMaxSize(), list) {
-        item(key = "post") { FocusedPost(post, events) }
+        item(key = "post") { FocusedPost(post, events, hooks.veil) }
 
-        if (!post.spoilerHidden) {
+        if (hooks.veil == null) {
             items(page.replies, key = { it.id }) { reply ->
                 ReplyRow(reply, hooks.navigation.feed.member) { hooks.local.overlay = PostOverlay.Reply(reply) }
             }
@@ -187,7 +195,9 @@ private fun postEvents(post: SocialPostResponse, page: PostUiState, hooks: PostH
         author = { feed.member(post.author.id) },
         book = { post.book?.let { feed.novel(CommunityNovel(it.novelId, it.novelRef)) } },
         media = { index -> feed.media(post, index) },
-        reveal = { send(PostAction.Read(post.id, true)) },
+        reveal = {
+            if (post.spoilerHidden) send(PostAction.Read(post.id, true)) else hooks.local.unveiled = true
+        },
         react = {
             haptics.tick()
             send(PostAction.React(post, page.revealed))
@@ -195,30 +205,33 @@ private fun postEvents(post: SocialPostResponse, page: PostUiState, hooks: PostH
         open = {},
         menu = menu,
         card = { width -> feed.printCard(post, width) },
-        reply = { hooks.local.focusRequests++ },
+        reply = { hooks.local.focusReply = true },
         share = { hooks.sharing.share(post) },
         send = { feed.send(post) },
     )
 }
 
 @Composable
-private fun ThreadEffects(route: PostRoute, page: PostUiState, navigation: PostNavigation, send: (PostAction) -> Unit) {
+private fun ThreadEffects(route: PostRoute, page: PostUiState, hooks: PostHooks, send: (PostAction) -> Unit) {
     val post = page.post
     val dispatch by rememberUpdatedState(send)
 
     SideEffect(route) {
-        if (post == null && page.error == null) dispatch(PostAction.Read(route.postId, route.revealed))
-    }
-
-    SideEffect(post?.spoilerHidden, page.revealed, page.busy) {
-        val waiting = !page.busy && !page.repliesLoaded && page.error == null
-
-        if (post?.spoilerHidden == false && waiting) {
-            dispatch(PostAction.Replies(post.id, page.revealed, null))
+        if (post == null && page.error == null && page.removed == null) {
+            dispatch(PostAction.Read(route.postId, route.revealed))
         }
     }
 
-    MoveWhenResumed(page.removed != null) { navigation.back() }
+    val open = post?.takeIf { hooks.veil == null && page.removed == null }
+    SideEffect(open?.id, page.revealed, page.busy) {
+        val waiting = !page.busy && !page.repliesLoaded && page.error == null
+
+        if (open != null && waiting) {
+            dispatch(PostAction.Replies(open.id, page.revealed, null))
+        }
+    }
+
+    MoveWhenResumed(page.removed != null) { hooks.navigation.back() }
 }
 
 /** A post that could not load or a write that failed: the reason, and « Réessayer » when it can be. */

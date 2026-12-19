@@ -25,6 +25,7 @@ import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
 import com.novelrealm.mobile.feature.reader.page.paragraphAt
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialViewModel
+import com.novelrealm.mobile.feature.reader.passage.social.withPendingRemovals
 import com.novelrealm.mobile.feature.reader.quote.selection.rememberParagraphSelection
 import com.novelrealm.mobile.feature.reader.reaction.ReactionPalettePanel
 import kotlin.math.roundToInt
@@ -50,7 +51,8 @@ internal fun ChapterTextPanel(
     ),
     list: @Composable (gestures: Modifier, paragraph: @Composable (Int) -> Unit) -> Unit,
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiState = state.withPendingRemovals()
     val reactions = rememberParagraphReactionsState(display.showInTextReactions)
     val haptic = rememberNrHaptics()
     val highlightedBlock = screen.focus.highlightedBlock

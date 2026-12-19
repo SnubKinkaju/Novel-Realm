@@ -5,6 +5,7 @@ import com.novelrealm.mobile.core.data.discussion.mentionSuggestion
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.data.passage.blockActivity
 import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
+import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -109,6 +110,33 @@ class PassageSocialUiStateTest {
         assertEquals(3L, PassageSocialUiState(activity = activity, threadBlock = BLOCK).threadCommentCount)
         assertEquals(0L, PassageSocialUiState(activity = activity, threadBlock = BLOCK + 1).threadCommentCount)
         assertEquals(0L, PassageSocialUiState(activity = activity).threadCommentCount)
+    }
+
+    @Test
+    fun aMovedPassageCountsOnlyTheRemainingRepliesAfterDeletion() {
+        val root = comment(1, replies = listOf(comment(2)))
+        val state = PassageSocialUiState(threadBlock = NO_BLOCK, moved = MovedPassage(emptyList()),
+            orphanedComments = 2, thread = listOf(root))
+
+        val updated = state.withDeleted(NO_BLOCK, root.id)
+
+        assertEquals(1L, updated.threadCommentCount)
+        assertEquals(1L, updated.orphanedComments)
+        assertTrue(updated.activity.isEmpty())
+        assertEquals(updated, updated.withDeleted(NO_BLOCK, root.id))
+    }
+
+    @Test
+    fun aReplyToARemovedMessageKeepsItsDraftWithoutSendingToTheRoot() {
+        val root = comment(1)
+        val open = PassageSocialUiState(threadBlock = BLOCK, thread = listOf(root), draft = "Hello", replyTo = root)
+
+        val updated = open.withDeleted(BLOCK, root.id)
+
+        assertEquals("Hello", updated.draft)
+        assertEquals(true, updated.replyTo?.deleted)
+        assertFalse(updated.canSend)
+        assertTrue(updated.afterDraft(PassageSocialAction.CancelReply).canSend)
     }
 
     private fun openDraft() = PassageSocialUiState(

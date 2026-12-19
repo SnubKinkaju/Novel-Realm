@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.data.profile.ProfileContentRepository
+import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.profile.content.ProfileTabKey
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** What a member wrote about the novels they read, reviews and reading recaps; quotes have their own tab. */
 class ProfileActivityViewModel(handle: SavedStateHandle, private val content: ProfileContentRepository) : ViewModel() {
@@ -34,6 +36,22 @@ class ProfileActivityViewModel(handle: SavedStateHandle, private val content: Pr
 
     init {
         pager.load(true)
+        viewModelScope.launch {
+            content.removals.collect { change ->
+                afterRemoval(change)
+            }
+        }
+    }
+
+    private fun afterRemoval(change: PostChange.Removal) {
+        pager.change { items ->
+            items.mapNotNull { post ->
+                if (change.matches(post)) change.remaining(post)?.takeUnless { it.deleted } else post
+            }
+        }
+
+        // A quote's remaining caption joins Activity for the first time once its card leaves the grid.
+        if (member.owner && change is PostChange.Detached && change.kind == SocialPostKind.QUOTE) pager.refresh()
     }
 
     fun onAction(action: ProfileActivityAction) {

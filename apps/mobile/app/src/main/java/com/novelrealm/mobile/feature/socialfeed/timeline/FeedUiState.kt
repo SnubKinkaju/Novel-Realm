@@ -5,6 +5,7 @@ import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.ui.error.catalogueText
 import com.novelrealm.mobile.core.data.outbox.OutboxPost
 import com.novelrealm.mobile.core.data.publication.PostChange
+import com.novelrealm.mobile.core.data.publication.withoutPublication
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.core.network.ApiResult
@@ -58,20 +59,41 @@ data class FeedUiState(
     val canLoadMore get() = cursor != null && !busy && error == null
 
     val visible: List<SocialPostResponse> get() {
-        val gone = removed + deleting.keys()
+        val withdrawn = deleting.keys()
 
-        return posts.filter { it.id !in gone && it.author.id !in silenced }.map(::shown)
+        return posts.mapNotNull { post ->
+            when {
+                post.id in removed || post.author.id in silenced -> null
+                post.id in withdrawn -> post.takeIf { it.replyCount > 0 }?.withoutPublication()
+                else -> shown(post)
+            }
+        }
     }
 
     /** The snackbars of the tab: the deletions with their « Annuler », then the other notices. */
     val shownNotices: List<NrNotice> get() = deleting.notices() + notices
+
+    /** A reveal sent before a withdrawal cannot replace the surviving discussion or caption. */
+    internal fun revealing(original: SocialPostResponse, open: SocialPostResponse): FeedUiState {
+        val unchanged = visible.any {
+            it.id == original.id && it.deleted == original.deleted && it.attachmentDeleted == original.attachmentDeleted
+        }
+
+        if (!unchanged) return this
+
+        val updated = if (original.spoilerHidden) edit(open.id) { open } else this
+
+        return updated.copy(revealed = revealed + (open.id to open))
+    }
 
     /**
      * [post] as the member revealed it, which a later page, veiled again, keeps: its content, and its book, whose
      * chapter title a veiled post leaves out and its card prints.
      */
     private fun shown(post: SocialPostResponse): SocialPostResponse {
-        val open = revealed[post.id]?.takeIf { post.spoilerHidden } ?: return post
+        val open = revealed[post.id]?.takeIf {
+            post.spoilerHidden && post.deleted == it.deleted && post.attachmentDeleted == it.attachmentDeleted
+        } ?: return post
 
         return post.copy(content = open.content, book = open.book ?: post.book, spoilerHidden = false)
     }
@@ -150,8 +172,15 @@ internal fun FeedUiState.hearted(id: Long, reacted: Boolean, count: Long): FeedU
 internal fun FeedUiState.applied(change: PostChange): FeedUiState = when (change) {
     is PostChange.Reacted -> hearted(change.id, change.reacted, change.count)
     is PostChange.Replied -> edit(change.id) { it.copy(replyCount = change.count) }
-    is PostChange.Deleted -> copy(removed = removed + change.id)
+    is PostChange.Removal -> afterRemoval(change)
 }
+
+private fun FeedUiState.afterRemoval(change: PostChange.Removal): FeedUiState =
+    copy(posts = posts.afterRemoval(change), pending = pending.afterRemoval(change),
+        revealed = revealed.filterValues { !change.matches(it) })
+
+internal fun List<SocialPostResponse>.afterRemoval(change: PostChange.Removal): List<SocialPostResponse> =
+    mapNotNull { post -> if (change.matches(post)) change.remaining(post) else post }
 
 internal fun ApiResult.Error.feedMessage(): UiText = catalogueText() ?: when (code) {
     null -> withoutStatusText(UiText.Resource(R.string.error_network_unreachable_message))

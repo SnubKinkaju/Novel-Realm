@@ -5,11 +5,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
+import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.post
 import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerLine
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
+import com.novelrealm.mobile.core.designsystem.veil.veilOf
+
+/** The spoiler mark protects the discussion even when only the replies remain. */
+fun SocialPostResponse.postVeil(revealed: Boolean): NrVeilReason? =
+    veilOf(spoilerHidden, spoiler, mine, revealed)
 
 /**
  * What a veiled post shows in place of its words and its media, whatever it carries: the one line of the veil,

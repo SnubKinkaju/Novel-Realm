@@ -4,6 +4,8 @@ import com.novelrealm.client.model.PostContentResponse
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.client.model.SocialReplyResponse
 import com.novelrealm.client.model.UserResponse
+import com.novelrealm.mobile.core.data.publication.PostChange
+import com.novelrealm.mobile.core.data.publication.withoutPublication
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 import com.novelrealm.mobile.core.designsystem.text.UiText
 
@@ -15,6 +17,7 @@ import com.novelrealm.mobile.core.designsystem.text.UiText
  */
 data class PostUiState(
     val busy: Boolean = false,
+    val sendingReply: Boolean = false,
     val post: SocialPostResponse? = null,
     val revealed: Boolean = false,
     val revealedContent: PostContentResponse? = null,
@@ -32,9 +35,40 @@ data class PostUiState(
     val removingReplies: List<PendingCommit<IndexedValue<SocialReplyResponse>>> = emptyList(),
 )
 
-internal fun PostUiState.display(row: SocialPostResponse): SocialPostResponse =
-    if (row.spoilerHidden && revealedContent != null) row.copy(content = revealedContent, spoilerHidden = false)
-    else row
+internal fun PostUiState.display(row: SocialPostResponse): SocialPostResponse {
+    val content = revealedContent?.takeIf { row.spoilerHidden && !row.deleted && !row.attachmentDeleted }
+        ?: return row
+
+    return row.copy(content = content, spoilerHidden = false)
+}
+
+internal fun PostUiState.pendingWithdrawal(): PostUiState =
+    if (deleting.isEmpty()) this else copy(post = post?.withoutPublication(), revealedContent = null)
+
+/** The server still counts replies hidden on this page until their undo notices expire. */
+internal fun PostUiState.excludingPendingReplies(row: SocialPostResponse): SocialPostResponse =
+    if (removingReplies.isEmpty()) row
+    else row.copy(replyCount = (row.replyCount - removingReplies.size).coerceAtLeast(0))
+
+internal fun PostUiState.afterRemoval(change: PostChange.Removal): PostUiState {
+    val previous = post?.takeIf(change::matches) ?: return this
+
+    // If the read failed, the fallback must also keep a thread whose last reply can still be restored.
+    val confirmed = previous.copy(replyCount = previous.replyCount + removingReplies.size)
+    val remaining = change.remaining(confirmed)?.let { excludingPendingReplies(it) }
+
+    return copy(post = remaining, removed = PostModeration.Delete.takeIf { remaining == null },
+        revealedContent = null, revealed = revealed && remaining?.spoilerHidden == false)
+}
+
+/** Other pending removals can still be undone, so they count until each is confirmed. */
+internal fun PostUiState.replyChange(removedReplyId: Long? = null): PostChange? {
+    val current = post ?: return null
+    val remaining = current.replyCount + removingReplies.count { it.key.value.id != removedReplyId }
+
+    return if (current.deleted && remaining == 0L) PostChange.Withdrawn(current.id)
+        else PostChange.Replied(current.id, remaining)
+}
 
 /** A reported reply or one pending deletion leaves the list and the count at once. */
 internal fun PostUiState.removing(reply: SocialReplyResponse): PostUiState =

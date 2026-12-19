@@ -77,7 +77,7 @@ class PostConversationService {
      */
     void removeReply(Reader reader, long post, long reply) {
         long viewer = access.viewer(reader.email());
-        access.lockMembers(viewer, viewer);
+        lockPost(viewer, post);
         boolean removable = jdbc.sql("""
                 SELECT r.id FROM social_reply r JOIN social_post p ON p.id = r.post_id
                 WHERE r.id = :reply AND r.post_id = :post
@@ -93,12 +93,20 @@ class PostConversationService {
         jdbc.sql("UPDATE social_report SET reviewed_at = coalesce(reviewed_at, now()) WHERE reply_id = ? AND kind = 'REPLY'")
                 .param(reply).update();
         jdbc.sql("DELETE FROM social_reply WHERE id = ?").param(reply).update();
+        jdbc.sql("""
+                DELETE FROM social_post WHERE id = ? AND deleted_at IS NOT NULL
+                    AND NOT EXISTS (SELECT 1 FROM social_reply WHERE post_id = social_post.id)
+                """).param(post).update();
     }
 
     SocialPostResponse react(String email, long post, boolean add, boolean reveal) {
         long viewer = access.viewer(email);
         lockPost(viewer, post);
         var current = feed.post(viewer, post, reveal);
+
+        if (current.deleted()) {
+            throw SocialAccessService.unavailable();
+        }
 
         if (add) {
             requireOpen(current);
@@ -116,7 +124,7 @@ class PostConversationService {
                 .query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
         access.lockAuthor(viewer, author);
 
-        boolean exists = jdbc.sql("SELECT id FROM social_post WHERE id = ? FOR KEY SHARE").param(post)
+        boolean exists = jdbc.sql("SELECT id FROM social_post WHERE id = ? FOR UPDATE").param(post)
                 .query(Long.class).optional().isPresent();
 
         if (!exists) {

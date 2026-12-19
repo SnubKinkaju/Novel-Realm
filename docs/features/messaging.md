@@ -56,7 +56,9 @@ The app keeps the first page of the inbox and the latest thirty messages of the 
 
 ## Shared posts and quotes
 
-A member can send a novel, a chapter, a quote or a post into a conversation, from the share button of each (`feature/messages/sendto`). A novel, a chapter or a quote travels as a snapshot. The message copies the title, the chapter number, the cover, the quoted text and the paragraph it shows, so that it still reads the same after the original changes. A shared chapter or quote passes the spoiler gate of [Reading](reading.md#the-spoiler-gate) for the recipient, and a closed one shows veiled (`MessageShareService`).
+A member can send a novel, a chapter, a quote or a post into a conversation, from the share button of each (`feature/messages/sendto`). A novel, a chapter or a quote travels as a snapshot. The message copies the title, the chapter number, the cover, the quoted text and the paragraph it shows, so that it still reads the same after the original changes. The message query checks the recipient's [reading progress](reading.md#the-spoiler-gate) for each shared chapter or quote.
+
+A quote follows the sender's spoiler mark while it exists. When the sender deletes it, each message retains the last mark with its excerpt. If the source disappeared before the mark could be recorded, the recipient sees a spoiler veil and can tap to reveal the excerpt. The app offers Copy only while the words are visible. A reveal in the conversation leaves the cached page in its original state.
 
 When a sender closes their account, a quote in a message that has not been withdrawn keeps its anchor and spoiler flag. The server removes the private card design and photo unless a feed post also uses that quote. Sharing a quote in a conversation gives no access to the sender's private collection.
 

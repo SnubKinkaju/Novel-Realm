@@ -23,6 +23,7 @@ import com.novelrealm.PostgresContainerConfiguration;
 import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
 import com.novelrealm.module.messaging.conversation.ConversationInboxServiceIntegrationTest.MessagingApiClient.Member;
 import com.novelrealm.module.messaging.conversation.ConversationInboxServiceIntegrationTest.MessagingApiClient;
+import com.novelrealm.module.passage.annotation.AnchorRequestTest.BlockHashes;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(PostgresContainerConfiguration.class)
@@ -175,6 +176,59 @@ class MessageShareServiceIntegrationTest {
         assertThat(veiled.at("/share/spoilerHidden").asBoolean()).isTrue();
         assertThat(veiled.at("/share/novelRef/editionId").asLong()).isEqualTo(edition);
         assertThat(veiled.at("/share/chapterRef").isNull()).isTrue();
+    }
+
+    @Test
+    void deletingTheQuoteKeepsItsLastSpoilerMarkInTheMessagePageAndInbox() throws Exception {
+        long quote = quote();
+        long id = sendQuote(quote);
+        assertThat(message(bob, id, "").at("/share/quoteText").asString()).isEqualTo("Secret");
+
+        api.call(alice, "PUT", "/api/quotes/" + quote + "/spoiler", null, 204);
+        api.call(alice, "DELETE", "/api/quotes/" + quote, null, 204);
+
+        var hidden = message(bob, id, "").get("share");
+        assertThat(hidden.get("spoiler").asBoolean()).isTrue();
+        assertThat(hidden.get("spoilerHidden").asBoolean()).isTrue();
+        assertThat(hidden.get("quoteText").isNull()).isTrue();
+        assertThat(api.get(bob, messages).at("/items/0/share/quoteText").isNull()).isTrue();
+        assertThat(api.get(bob, MessagingApiClient.CHATS).at("/items/0/lastMessage/share/quoteText").isNull()).isTrue();
+        assertThat(message(bob, id, "?reveal=true").at("/share/quoteText").asString()).isEqualTo("Secret");
+        assertThat(message(alice, id, "").at("/share/quoteText").asString()).isEqualTo("Secret");
+    }
+
+    @Test
+    void onlyAnUnknownMarkNeedsThePrecautionaryVeilAfterQuoteDeletion() throws Exception {
+        long quote = quote();
+        long id = sendQuote(quote);
+        api.call(alice, "DELETE", "/api/quotes/" + quote, null, 204);
+
+        var plain = message(bob, id, "").get("share");
+        assertThat(plain.get("spoiler").asBoolean()).isFalse();
+        assertThat(plain.get("quoteText").asString()).isEqualTo("Secret");
+
+        jdbc.sql("UPDATE dm_message SET quote_spoiler = NULL WHERE id = ?").param(id).update();
+
+        assertThat(message(bob, id, "").at("/share/quoteText").isNull()).isTrue();
+        assertThat(message(bob, id, "?reveal=true").at("/share/quoteText").asString()).isEqualTo("Secret");
+    }
+
+    private long quote() throws Exception {
+        long chapter = jdbc.sql("""
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
+                SELECT novel_id, id, 1, 'Chapter', now(), '/c/1'
+                FROM novel_editions WHERE novel_id = ? RETURNING id
+                """).param(novel).query(Long.class).single();
+        var selection = Map.of("blockIndex", 0, "startOffset", 0, "endOffset", 6,
+                "text", "Secret", "textHash", BlockHashes.of("Secret line"));
+
+        return api.call(alice, "POST", "/api/chapters/" + chapter + "/quotes", selection, 201).get("id").asLong();
+    }
+
+    private long sendQuote(long quote) throws Exception {
+        var body = Map.of("clientId", UUID.randomUUID(), "kind", "QUOTE", "objectId", quote);
+
+        return api.call(alice, "POST", messages, body, 201).get("id").asLong();
     }
 
     private long post(Member author, String body, @Nullable Long chapter) {
