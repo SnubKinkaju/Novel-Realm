@@ -37,6 +37,14 @@ import com.novelrealm.platform.web.CursorPageResponse;
 @Transactional(readOnly = true)
 public class SocialFeedService {
 
+    // Apply this before the per-author limit too. A private or reported reply cannot disclose an empty thread.
+    private static final String HAS_DISCUSSION = """
+            AND (%1$s.deleted_at IS NULL OR EXISTS (
+                SELECT 1 FROM social_reply rp WHERE rp.post_id = %1$s.id AND social_can_read(:viewer, rp.author_id)
+                AND NOT EXISTS (SELECT 1 FROM social_report WHERE reporter_id = :viewer AND reply_id = rp.id
+                    AND kind = 'REPLY')))
+            """;
+
     /**
      * A post anchored to a chapter passes the spoiler gate of the database, {@code spoiler_open}, unless the viewer asked
      * to reveal it. A post is marked as a spoiler when its author declared it one or when its quote is one.
@@ -54,14 +62,16 @@ public class SocialFeedService {
               AND (p.hidden_at IS NULL OR p.author_id = :viewer)
               AND NOT EXISTS (SELECT 1 FROM social_report WHERE reporter_id = :viewer AND post_id = p.id AND kind = 'POST')
               AND NOT EXISTS (SELECT 1 FROM social_hidden_post WHERE owner_id = :viewer AND post_id = p.id)
-            """;
+            """ + HAS_DISCUSSION.formatted("p");
 
     private static final String ALL_POSTS = "social_post p";
     private static final String VISIBLE = VISIBLE_AMONG.formatted(ALL_POSTS);
 
     private static final String PROJECTION = """
-            SELECT p.id, p.kind, p.author_id, u.pseudo, u.avatar_url, u.deleted_at IS NOT NULL AS author_deleted,
-                p.published_at, p.hidden_at IS NOT NULL AS taken_down,
+            SELECT p.id, coalesce(p.removed_attachment, p.kind) AS kind, p.author_id, u.pseudo, u.avatar_url,
+                u.deleted_at IS NOT NULL AS author_deleted,
+                p.published_at, p.hidden_at IS NOT NULL AS taken_down, p.deleted_at IS NOT NULL AS deleted,
+                p.removed_attachment IS NOT NULL AS attachment_deleted,
                 n.id AS novel_id, n.title, n.cover_image_url AS cover, p.chapter_id, c.chapter_number, gate.open, mark.marked,
                 p.author_id = :viewer AS mine,
                 CASE WHEN gate.open THEN p.body END AS body, CASE WHEN gate.open THEN q.quoted_text END AS quoted_text,
@@ -98,11 +108,12 @@ public class SocialFeedService {
                       AND NOT EXISTS (SELECT 1 FROM social_report WHERE reporter_id = :viewer AND post_id = own.id
                           AND kind = 'POST')
                       AND NOT EXISTS (SELECT 1 FROM social_hidden_post WHERE owner_id = :viewer AND post_id = own.id)
+                      %s
                       AND (cast(:time AS timestamptz) IS NULL OR (own.published_at, own.id) < (:time, :id))
                     ORDER BY own.published_at DESC, own.id DESC LIMIT :limit) newest
                 WHERE social_can_read(:viewer, member.id)
                 ORDER BY newest.published_at DESC, newest.id DESC LIMIT :limit) page
-            JOIN social_post p ON p.id = page.id""";
+            JOIN social_post p ON p.id = page.id""".formatted(HAS_DISCUSSION.formatted("own"));
 
     /** The tallest and the widest a single image is drawn, 4:5 and 1.91:1, as Instagram clamps them. */
     private static final float TALLEST = 0.8f;
@@ -139,7 +150,9 @@ public class SocialFeedService {
         long viewer = access.viewer(email);
         access.requireProfile(viewer, member);
 
-        return page(new PageQuery(viewer, ALL_POSTS, " AND p.author_id = :member AND p.kind IN (:kinds) ", member, request.kinds()),
+        String filter = " AND p.author_id = :member AND p.kind IN (:kinds) AND p.deleted_at IS NULL ";
+
+        return page(new PageQuery(viewer, ALL_POSTS, filter, member, request.kinds()),
                 request.cursor(), request.limit());
     }
 
@@ -194,19 +207,23 @@ public class SocialFeedService {
 
     /** A row of {@link #PROJECTION}: the content when the gate is open, else the veil that keeps its room. */
     private static SocialPostResponse readPost(ResultSet row, int index) throws SQLException {
-        var author = new SocialActorResponse(row.getLong("author_id"), row.getString("pseudo"),
+        boolean deleted = row.getBoolean("deleted");
+        boolean detached = row.getBoolean("attachment_deleted");
+        var author = deleted ? new SocialActorResponse(0L, "", null, false)
+                : new SocialActorResponse(row.getLong("author_id"), row.getString("pseudo"),
                 row.getString("avatar_url"), row.getBoolean("author_deleted"));
         var kind = SocialPostKind.valueOf(row.getString("kind"));
         boolean open = row.getBoolean("open");
         List<PostMediaResponse> media = media(row.getString("media"));
-        var content = open ? new PostContentResponse(row.getString("body"), row.getString("quoted_text"),
+        var content = open && !deleted ? new PostContentResponse(row.getString("body"), row.getString("quoted_text"),
                 row.getString("review_text"), row.getObject("rating", Integer.class), row.getObject("quote_id", Long.class),
                 row.getObject("review_id", Long.class), media, card(row)) : null;
 
         return new SocialPostResponse(row.getLong("id"), kind, author, row.getTimestamp("published_at").toInstant(),
-                book(row), !open, content, open ? null : veil(kind, media), row.getBoolean("mine"),
+                deleted ? null : book(row), !open, content, open ? null : veil(detached ? SocialPostKind.NOTE : kind, media),
+                !deleted && row.getBoolean("mine"),
                 row.getBoolean("taken_down"), row.getBoolean("reacted"), row.getLong("reaction_count"),
-                row.getLong("reply_count"), row.getBoolean("marked"));
+                row.getLong("reply_count"), row.getBoolean("marked"), deleted, detached);
     }
 
     private static PostVeilResponse veil(SocialPostKind kind, List<PostMediaResponse> media) {

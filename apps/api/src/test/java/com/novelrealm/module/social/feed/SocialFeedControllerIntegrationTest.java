@@ -526,6 +526,120 @@ class SocialFeedControllerIntegrationTest {
     }
 
     @Test
+    void withdrawingAPostRemovesItsContentsButTheLastReplyControlsTheLifeOfTheThread() throws Exception {
+        var original = Map.of("novelId", novel, "text", "Withdraw this", "spoiler", true);
+        long post = publish(author, "withdraw", original, 201).get("id").asLong();
+        String path = POSTS + "/" + post;
+        String replies = path + "/replies";
+        long first = call(viewer, "POST", replies, Map.of("body", "Keep this"), 201).get("id").asLong();
+        call(viewer, "PUT", path + "/reaction", null, 200);
+        call(author, "DELETE", path, null, 204);
+        call(author, "DELETE", path, null, 204);
+
+        JsonNode marker = get(viewer, path);
+        assertThat(marker.get("deleted").asBoolean()).isTrue();
+        assertThat(marker.get("attachmentDeleted").asBoolean()).isFalse();
+        assertThat(marker.get("spoiler").asBoolean()).isTrue();
+        assertThat(marker.get("spoilerHidden").asBoolean()).isFalse();
+        assertThat(marker.get("content").isNull()).isTrue();
+        assertThat(marker.get("book").isNull()).isTrue();
+        assertThat(marker.at("/author/id").asLong()).isZero();
+        assertThat(marker.get("reactionCount").asLong()).isZero();
+        assertThat(marker.get("replyCount").asLong()).isOne();
+        assertThat(get(viewer, replies).at("/items/0/body").asString()).isEqualTo("Keep this");
+        assertThat(get(viewer, "/api/members/" + author.id() + "/posts").get("items").size()).isZero();
+        call(viewer, "PUT", path + "/reaction", null, 404);
+        publish(author, "withdraw", original, 410);
+
+        long next = call(neighbor, "POST", replies, Map.of("body", "Still open"), 201).get("id").asLong();
+        call(viewer, "DELETE", replies + "/" + first, null, 204);
+        assertThat(get(viewer, path).get("replyCount").asLong()).isOne();
+        call(neighbor, "DELETE", replies + "/" + next, null, 204);
+        call(viewer, "GET", path, null, 404);
+        assertThat(jdbc.sql("SELECT count(*) FROM social_post WHERE id = ?").param(post).query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void deletingAReviewKeepsItsThreadAndTheOriginalAudienceWithoutRestoringTheRating() throws Exception {
+        String reviews = "/api/novels/" + novel + "/reviews";
+        long review = call(author, "PUT", reviews, Map.of("body", "Remove me", "rating", 4), 200).get("id").asLong();
+        long post = publish(author, "review", Map.of("reviewId", review), 201).get("id").asLong();
+        String path = POSTS + "/" + post;
+        call(viewer, "PUT", author.follow(), null, 200);
+        call(author, "PATCH", PREFERENCES, Map.of("privateProfile", true), 200);
+        call(viewer, "POST", path + "/replies", Map.of("body", "Keep me"), 201);
+        call(viewer, "PUT", path + "/reaction", null, 200);
+        call(author, "DELETE", reviews + "/me", null, 204);
+
+        JsonNode marker = get(viewer, path);
+        assertThat(marker.get("deleted").asBoolean()).isTrue();
+        assertThat(marker.get("attachmentDeleted").asBoolean()).isTrue();
+        assertThat(marker.get("kind").asString()).isEqualTo("REVIEW");
+        assertThat(marker.get("reactionCount").asLong()).isZero();
+        assertThat(get(viewer, path + "/replies").at("/items/0/body").asString()).isEqualTo("Keep me");
+        assertThat(get(viewer, reviews).get("content").size()).isZero();
+        call(neighbor, "GET", path, null, 404);
+        call(neighbor, "GET", path + "/replies", null, 404);
+    }
+
+    @Test
+    void deletingAQuoteKeepsTheCaptionAndSpoilerGateButClearsThePinAndTheCard() throws Exception {
+        long quote = privateQuote(chapter);
+        jdbc.sql("UPDATE passage_annotation SET is_spoiler = true WHERE id = ?").param(quote).update();
+        long post = publish(author, "caption", Map.of("text", "Separate words", "quoteId", quote), 201).get("id").asLong();
+        String path = POSTS + "/" + post;
+        call(author, "PUT", "/api/me/pinned-post", Map.of("postId", post), 200);
+        call(viewer, "POST", path + "/replies?reveal=true", Map.of("body", "Keep me"), 201);
+        call(viewer, "PUT", path + "/reaction?reveal=true", null, 200);
+        call(author, "DELETE", "/api/quotes/" + quote, null, 204);
+
+        assertThat(get(viewer, path).get("spoilerHidden").asBoolean()).isTrue();
+        JsonNode saved = get(author, path);
+        assertThat(saved.get("deleted").asBoolean()).isFalse();
+        assertThat(saved.get("attachmentDeleted").asBoolean()).isTrue();
+        assertThat(saved.get("kind").asString()).isEqualTo("QUOTE");
+        assertThat(saved.at("/content/text").asString()).isEqualTo("Separate words");
+        assertThat(saved.at("/content/quotedText").isNull()).isTrue();
+        assertThat(saved.at("/content/quoteId").isNull()).isTrue();
+        assertThat(saved.get("reactionCount").asLong()).isOne();
+        assertThat(saved.get("replyCount").asLong()).isOne();
+        assertThat(get(viewer, author.profile()).get("pinnedPostId").isNull()).isTrue();
+        assertThat(get(viewer, "/api/members/" + author.id() + "/posts?kind=QUOTE").get("items").size()).isZero();
+
+        call(author, "DELETE", path, null, 204);
+        assertThat(get(viewer, path).get("spoilerHidden").asBoolean()).isTrue();
+        assertThat(get(author, path).get("deleted").asBoolean()).isTrue();
+        assertThat(get(author, path).get("reactionCount").asLong()).isZero();
+    }
+
+    @Test
+    void onlyReadersWhoCanSeeAReplyGetTheMarkerEvenOnTheFirstPageOfFollowing() throws Exception {
+        call(viewer, "PUT", author.follow(), null, 200);
+        long first = publish(author, "earlier", recap("Earlier"), 201).get("id").asLong();
+        long latest = publish(author, "latest", recap("Latest"), 201).get("id").asLong();
+        String path = POSTS + "/" + latest;
+        long reply = call(neighbor, "POST", path + "/replies", Map.of("body", "Hidden"), 201).get("id").asLong();
+        call(viewer, "POST", path + "/replies/" + reply + "/reports", Map.of("reasonCode", "SPAM"), 204);
+        call(author, "DELETE", path, null, 204);
+
+        assertThat(get(viewer, "/api/social/feed?scope=following&limit=1").at("/items/0/id").asLong()).isEqualTo(first);
+        assertThat(get(viewer, COMMUNITY + "&limit=1").at("/items/0/id").asLong()).isEqualTo(first);
+        call(viewer, "GET", path, null, 404);
+        assertThat(get(neighbor, path).get("replyCount").asLong()).isOne();
+    }
+
+    @Test
+    void removingAnAttachmentWithoutACaptionOrRepliesLeavesNoEmptyPost() throws Exception {
+        long quote = privateQuote(chapter);
+        long post = publish(author, "unanswered", Map.of("quoteId", quote), 201).get("id").asLong();
+        call(viewer, "PUT", POSTS + "/" + post + "/reaction", null, 200);
+        call(author, "DELETE", "/api/quotes/" + quote, null, 204);
+
+        call(viewer, "GET", POSTS + "/" + post, null, 404);
+        assertThat(get(viewer, COMMUNITY).get("items").size()).isZero();
+    }
+
+    @Test
     void theProfileListsTheMemberPublicationsOfTheKindsAsked() throws Exception {
         long quote = privateQuote(chapter);
         long recap = publish(author, "recap", recap("Finished it"), 201).get("id").asLong();

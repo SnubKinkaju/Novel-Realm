@@ -95,7 +95,12 @@ class PassageCommentFeedbackService {
     }
 
     private PassageAnnotationEntity requireReachableComment(Long annotationId, Long readerId) {
-        PassageAnnotationEntity comment = requireComment(annotationId);
+        // Take the locks in the same order as the comment's author deleting it.
+        userDirectory.lockWriter(readerId);
+        PassageAnnotationEntity comment = annotationRepository
+                .findForInteractionByIdAndKind(annotationId, PassageAnnotationKind.COMMENT)
+                .filter(candidate -> !candidate.isDeleted())
+                .orElseThrow(() -> new ApiException(PassageErrorKind.ANNOTATION_NOT_FOUND));
 
         if (userDirectory.blocked(readerId, comment.getUserId())) {
             throw new ApiException(PassageErrorKind.ANNOTATION_NOT_FOUND);
@@ -106,6 +111,7 @@ class PassageCommentFeedbackService {
 
     private PassageAnnotationEntity requireComment(Long annotationId) {
         return annotationRepository.findByIdAndKind(annotationId, PassageAnnotationKind.COMMENT)
+                .filter(candidate -> !candidate.isDeleted())
                 .orElseThrow(() -> new ApiException(PassageErrorKind.ANNOTATION_NOT_FOUND));
     }
 

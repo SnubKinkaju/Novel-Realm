@@ -2,7 +2,6 @@ package com.novelrealm.module.passage.comment;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -19,6 +18,7 @@ import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionResponse;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
+import com.novelrealm.module.discussion.message.MessageDeletedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.passage.annotation.PassageAnchorService;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
@@ -29,8 +29,7 @@ import com.novelrealm.module.passage.annotation.PassageErrorKind;
 import com.novelrealm.platform.web.ApiException;
 
 /**
- * Posting and deleting the comments hooked to a passage. A thread is one level deep, and a deleted comment takes its
- * replies, its mentions, reactions and votes along.
+ * Posting and deleting the comments hooked to a passage. Each reply belongs to the root, even after its removal.
  */
 @Service
 class PassageCommentService {
@@ -91,17 +90,23 @@ class PassageCommentService {
         Long userId = userDirectory.requireIdByEmail(email);
         userDirectory.lockWriter(userId);
         PassageAnnotationEntity annotation = annotationRepository.findByIdAndUserId(annotationId, userId)
-                .filter(found -> isDeletedByItsAuthor(found.getKind()))
+                .filter(found -> !found.isDeleted() && isDeletedByItsAuthor(found.getKind()))
                 .orElseThrow(() -> new ApiException(PassageErrorKind.ANNOTATION_NOT_FOUND));
 
-        if (annotation.getKind() == PassageAnnotationKind.COMMENT) {
-            discussion.forget(withReplies(annotation));
+        if (annotation.getKind() == PassageAnnotationKind.REACTION) {
+            annotationRepository.delete(annotation);
 
-            events.publishEvent(new DiscussionChangedEvent(
-                    annotation.getChapterId(), SourceKind.PASSAGE_COMMENT, annotation.getBlockIndex()));
+            return;
         }
 
-        annotationRepository.delete(annotation);
+        // Take the row lock before clearing feedback so an earlier vote cannot arrive after cleanup.
+        annotation.softDelete();
+        annotationRepository.flush();
+        discussion.forget(List.of(annotationId));
+
+        events.publishEvent(new MessageDeletedEvent(SourceKind.PASSAGE_COMMENT, annotationId));
+        events.publishEvent(new DiscussionChangedEvent(
+                annotation.getChapterId(), SourceKind.PASSAGE_COMMENT, annotation.getBlockIndex()));
     }
 
     /**
@@ -113,7 +118,9 @@ class PassageCommentService {
             return Optional.empty();
         }
 
-        PassageAnnotationEntity parent = annotationRepository.findByIdAndKind(parentId, PassageAnnotationKind.COMMENT)
+        PassageAnnotationEntity parent = annotationRepository
+                .findForInteractionByIdAndKind(parentId, PassageAnnotationKind.COMMENT)
+                .filter(candidate -> !candidate.isDeleted())
                 .filter(candidate -> candidate.getChapterId().equals(chapterId))
                 .filter(candidate -> !userDirectory.blocked(authorId, candidate.getUserId()))
                 .filter(candidate -> candidate.isRoot()
@@ -161,18 +168,6 @@ class PassageCommentService {
                 authorId, PassageAnnotationKind.COMMENT, since)) {
             throw new ApiException(DiscussionErrorKind.COMMENT_RATE_LIMITED, Map.of("seconds", MIN_INTERVAL.toSeconds()));
         }
-    }
-
-    /** The comment and, for a root, its replies, which the database deletes with it. */
-    private List<Long> withReplies(PassageAnnotationEntity comment) {
-        List<Long> ids = new ArrayList<>();
-        ids.add(comment.getId());
-
-        if (comment.isRoot()) {
-            ids.addAll(annotationRepository.findReplyIds(comment.getId()));
-        }
-
-        return ids;
     }
 
     private static boolean isDeletedByItsAuthor(PassageAnnotationKind kind) {

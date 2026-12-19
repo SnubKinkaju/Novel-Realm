@@ -92,7 +92,11 @@ class ChapterCommentFeedbackService {
     }
 
     private ChapterCommentEntity requireReachableComment(Long commentId, Long readerId) {
-        ChapterCommentEntity comment = requireLiveComment(commentId);
+        // All mutations lock the writer before the message, including reactions to one's own comment.
+        userDirectory.lockWriter(readerId);
+        ChapterCommentEntity comment = commentRepository.findForInteractionById(commentId)
+                .filter(candidate -> !candidate.isDeleted())
+                .orElseThrow(() -> new ApiException(DiscussionErrorKind.COMMENT_NOT_FOUND));
 
         if (userDirectory.blocked(readerId, comment.getUserId())) {
             throw new ApiException(DiscussionErrorKind.COMMENT_NOT_FOUND);

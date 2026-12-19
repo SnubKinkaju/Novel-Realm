@@ -50,7 +50,7 @@ class AnnotationAnchorService {
     AnnotationAnchorResponse anchor(String email, Long annotationId, boolean reveal) {
         Long viewerId = userDirectory.requireIdByEmail(email);
         PassageAnnotationEntity annotation = annotationRepository.findById(annotationId)
-                .filter(found -> visible(found, viewerId))
+                .filter(found -> !found.isDeleted() && visible(found, viewerId))
                 .orElseThrow(() -> new ApiException(PassageErrorKind.ANNOTATION_NOT_FOUND));
 
         if (!reveal && !annotationRepository.isSpoilerOpen(annotationId, viewerId)) {

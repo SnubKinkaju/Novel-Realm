@@ -74,7 +74,8 @@ class SocialPublicationService {
     void delete(String email, long post) {
         long author = access.viewer(email);
         access.lockMembers(author, author);
-        jdbc.sql("DELETE FROM social_post WHERE id = ? AND author_id = ?").params(post, author).update();
+        jdbc.sql("SELECT social_withdraw_post(id, false) FROM social_post WHERE id = ? AND author_id = ?")
+                .params(post, author).query().listOfRows();
     }
 
     private Draft draft(long author, CreateSocialPostRequest request) {

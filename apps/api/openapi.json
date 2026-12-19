@@ -5520,6 +5520,10 @@
             "format": "date-time",
             "type": "string"
           },
+          "deleted": {
+            "default": false,
+            "type": "boolean"
+          },
           "dislikes": {
             "format": "int64",
             "type": "integer"
@@ -5602,6 +5606,7 @@
           "avatarUrl",
           "body",
           "createdAt",
+          "deleted",
           "dislikes",
           "gifHeight",
           "gifId",
@@ -7008,6 +7013,10 @@
       },
       "SocialPostResponse": {
         "properties": {
+          "attachmentDeleted": {
+            "default": false,
+            "type": "boolean"
+          },
           "author": {
             "$ref": "#/components/schemas/SocialActorResponse"
           },
@@ -7026,6 +7035,10 @@
               }
             ],
             "nullable": true
+          },
+          "deleted": {
+            "default": false,
+            "type": "boolean"
           },
           "id": {
             "format": "int64",
@@ -7072,9 +7085,11 @@
           }
         },
         "required": [
+          "attachmentDeleted",
           "author",
           "book",
           "content",
+          "deleted",
           "id",
           "kind",
           "mine",

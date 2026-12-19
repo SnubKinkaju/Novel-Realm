@@ -1,5 +1,6 @@
 package com.novelrealm.module.notification.bell;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -10,9 +11,11 @@ import org.springframework.transaction.annotation.Transactional;
 import com.novelrealm.module.account.directory.AccountDeletedEvent;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.discussion.message.MentionPostedEvent;
+import com.novelrealm.module.discussion.message.MessageDeletedEvent;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.ReactionPostedEvent;
 import com.novelrealm.module.discussion.message.ReplyPostedEvent;
+import com.novelrealm.module.notification.read.NotificationReadEvent;
 
 /**
  * Lights the bell when a message is posted or reacted to; the phone announces new chapters itself. The listeners run
@@ -42,6 +45,21 @@ class NotificationListener {
     void onAccountDeleted(AccountDeletedEvent event) {
         notificationRepository.lockBellOf(event.userId());
         notificationRepository.deleteBellOf(event.userId());
+    }
+
+    @EventListener
+    @Transactional
+    void onMessageDeleted(MessageDeletedEvent event) {
+        String kind = event.kind().name();
+        List<Long> recipients = notificationRepository.findRecipientsOf(kind, event.messageId());
+
+        if (recipients.isEmpty()) {
+            return;
+        }
+
+        recipients.forEach(notificationRepository::lockBellOf);
+        notificationRepository.deleteForComment(kind, event.messageId());
+        recipients.forEach(recipient -> events.publishEvent(new NotificationReadEvent(recipient)));
     }
 
     @EventListener

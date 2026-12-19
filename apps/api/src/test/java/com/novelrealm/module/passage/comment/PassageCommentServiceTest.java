@@ -28,6 +28,7 @@ import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionResponse;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
+import com.novelrealm.module.discussion.message.MessageDeletedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.passage.annotation.PassageAnchorService;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
@@ -70,7 +71,7 @@ class PassageCommentServiceTest {
     void joinsAReplyToTheRootOfItsThreadOnTheAnchorOfTheThread() {
         PassageAnnotationEntity root = withId(comment(THREAD_AUTHOR_ID, null, "Root"), 10L);
         PassageAnnotationEntity reply = withId(comment(MENTIONED_ID, root, "Reply"), 11L);
-        when(annotationRepository.findByIdAndKind(11L, PassageAnnotationKind.COMMENT)).thenReturn(Optional.of(reply));
+        when(annotationRepository.findForInteractionByIdAndKind(11L, PassageAnnotationKind.COMMENT)).thenReturn(Optional.of(reply));
 
         PassageCommentResponse response = service.comment(EMAIL, CHAPTER_ID, request(" Hello @someone ", 11L));
 
@@ -122,7 +123,7 @@ class PassageCommentServiceTest {
     void aReplyKeepsTheExcerptOfItsThread() {
         PassageAnnotationEntity root = withId(comment(THREAD_AUTHOR_ID, null, "Root"), 10L);
         root.keepExcerpt("The block of the thread");
-        when(annotationRepository.findByIdAndKind(10L, PassageAnnotationKind.COMMENT)).thenReturn(Optional.of(root));
+        when(annotationRepository.findForInteractionByIdAndKind(10L, PassageAnnotationKind.COMMENT)).thenReturn(Optional.of(root));
         ArgumentCaptor<PassageAnnotationEntity> saved = ArgumentCaptor.forClass(PassageAnnotationEntity.class);
 
         service.comment(EMAIL, CHAPTER_ID, request("Reply", 10L));
@@ -145,7 +146,7 @@ class PassageCommentServiceTest {
     void refusesAReplyToACommentOfAnotherChapter() {
         PassageAnnotationEntity elsewhere = withId(
                 PassageAnnotationEntity.comment(THREAD_AUTHOR_ID, new Anchor(99L, 0, "hash", null, null), null, "Root"), 10L);
-        when(annotationRepository.findByIdAndKind(10L, PassageAnnotationKind.COMMENT))
+        when(annotationRepository.findForInteractionByIdAndKind(10L, PassageAnnotationKind.COMMENT))
                 .thenReturn(Optional.of(elsewhere));
 
         assertThatThrownBy(() -> service.comment(EMAIL, CHAPTER_ID, request("Hi", 10L)))
@@ -168,16 +169,34 @@ class PassageCommentServiceTest {
     }
 
     @Test
-    void forgetsTheDiscussionOfADeletedThreadAndOfItsReplies() {
+    void erasesOnlyTheCommentAndItsOwnFeedback() {
         PassageAnnotationEntity root = withId(comment(AUTHOR.id(), null, "Root"), 10L);
         when(annotationRepository.findByIdAndUserId(10L, AUTHOR.id())).thenReturn(Optional.of(root));
-        when(annotationRepository.findReplyIds(10L)).thenReturn(List.of(11L, 12L));
 
         service.delete(EMAIL, 10L);
 
-        verify(discussion).forget(List.of(10L, 11L, 12L));
-        verify(annotationRepository).delete(root);
+        assertThat(root.isDeleted()).isTrue();
+        assertThat(root.getBody()).isEmpty();
+        verify(discussion).forget(List.of(10L));
+        verify(annotationRepository, never()).delete(root);
+        verify(events).publishEvent(new MessageDeletedEvent(SourceKind.PASSAGE_COMMENT, 10L));
         verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.PASSAGE_COMMENT, 0));
+    }
+
+    @Test
+    void refusesToAnswerOrDeleteAnErasedRootAgain() {
+        PassageAnnotationEntity root = withId(comment(AUTHOR.id(), null, "Root"), 10L);
+        root.softDelete();
+        when(annotationRepository.findByIdAndUserId(10L, AUTHOR.id())).thenReturn(Optional.of(root));
+        when(annotationRepository.findForInteractionByIdAndKind(10L, PassageAnnotationKind.COMMENT))
+                .thenReturn(Optional.of(root));
+
+        assertThatThrownBy(() -> service.delete(EMAIL, 10L))
+                .isInstanceOfSatisfying(ApiException.class, error ->
+                        assertThat(error.code()).isEqualTo(PassageErrorKind.ANNOTATION_NOT_FOUND));
+        assertThatThrownBy(() -> service.comment(EMAIL, CHAPTER_ID, request("Reply", 10L)))
+                .isInstanceOfSatisfying(ApiException.class, error ->
+                        assertThat(error.code()).isEqualTo(PassageErrorKind.ANNOTATION_NOT_FOUND));
     }
 
     @Test

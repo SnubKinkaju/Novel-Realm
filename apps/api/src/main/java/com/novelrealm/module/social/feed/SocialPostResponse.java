@@ -15,17 +15,19 @@ import com.novelrealm.module.passage.quotecard.QuoteCardResponse;
  * A post as one viewer may see it. The book is always shown; the content is null while the post is veiled for the
  * viewer, and the veil then gives the shape the content would take, never the content itself. {@code spoiler} says its
  * author declared it a spoiler, or that its quote is one, which the clients still veil with one tap once it is open; its
- * default lets a client built before it read a post.
+ * default lets a client built before it read a post. A withdrawn attachment leaves any separate caption on the
+ * post. A deleted post has neither an author card nor content to display, but its visible replies stay readable.
  */
 public record SocialPostResponse(long id, SocialPostKind kind, SocialActorResponse author, Instant publishedAt,
         @Nullable PostBookResponse book, boolean spoilerHidden, @Nullable PostContentResponse content,
         @Nullable PostVeilResponse veil, boolean mine, boolean takenDown, boolean reacted, long reactionCount,
-        long replyCount, @Schema(defaultValue = "false") boolean spoiler) {
+        long replyCount, @Schema(defaultValue = "false") boolean spoiler,
+        @Schema(defaultValue = "false") boolean deleted, @Schema(defaultValue = "false") boolean attachmentDeleted) {
 
     SocialPostResponse located(LocatorProjection locators) {
         return book == null ? this : new SocialPostResponse(id, kind, author, publishedAt,
                 book.located(locators, !spoilerHidden), spoilerHidden, content, veil, mine, takenDown, reacted,
-                reactionCount, replyCount, spoiler);
+                reactionCount, replyCount, spoiler, deleted, attachmentDeleted);
     }
 
     public record SocialActorResponse(long id, String pseudo, @Nullable String avatarUrl,

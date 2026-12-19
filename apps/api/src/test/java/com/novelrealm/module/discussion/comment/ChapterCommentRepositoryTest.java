@@ -115,19 +115,26 @@ class ChapterCommentRepositoryTest {
     }
 
     @Test
-    void readsTheLiveReplyIdsOfAThreadSoThatDeletingItsRootTakesThemAlong() {
+    void aDeletedRootDisappearsAfterItsLastLiveReply() {
         ChapterCommentEntity root = comment(chapter, null, "2026-12-01T00:00:00Z");
-        ChapterCommentEntity reply = comment(chapter, root, "2026-12-01T01:00:00Z");
-        ChapterCommentEntity removed = deleted(comment(chapter, root, "2026-12-01T02:00:00Z"));
+        ChapterCommentEntity reply = comment(user("other"), chapter, root, "2026-12-01T01:00:00Z");
+        deleted(comment(chapter, root, "2026-12-01T02:00:00Z"));
+        deleted(root);
         entities.clear();
 
-        List<Long> replyIds = comments.findLiveReplyIdsOf(root.getId());
-        comments.delete(comments.findById(root.getId()).orElseThrow());
+        assertThat(comments.findRootsRecent(chapter, NOBODY, FIRST_PAGE).getContent())
+                .extracting(ChapterCommentEntity::getId).containsExactly(root.getId());
+        assertThat(comments.findVisibleRepliesOf(List.of(root.getId()), NOBODY))
+                .extracting(ChapterCommentEntity::getId).containsExactly(reply.getId());
+        assertThat(comments.countByChapters(List.of(chapter), NOBODY))
+                .extracting(ChapterCommentCount::getCount).containsExactly(1L);
+
+        comments.findForInteractionById(reply.getId()).orElseThrow().softDelete();
         entities.flush();
         entities.clear();
 
-        assertThat(replyIds).containsExactly(reply.getId());
-        assertThat(comments.findAllById(List.of(root.getId(), reply.getId(), removed.getId()))).isEmpty();
+        assertThat(comments.findRootsRecent(chapter, NOBODY, FIRST_PAGE)).isEmpty();
+        assertThat(comments.countByChapters(List.of(chapter), NOBODY)).isEmpty();
     }
 
     @Test

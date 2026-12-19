@@ -3034,6 +3034,8 @@ export interface components {
             body: string;
             /** Format: date-time */
             createdAt: string;
+            /** @default false */
+            deleted: boolean;
             /** Format: int64 */
             dislikes: number;
             /** Format: int32 */
@@ -3422,9 +3424,13 @@ export interface components {
         /** @enum {string} */
         SocialPostKind: "NOTE" | "QUOTE" | "REVIEW";
         SocialPostResponse: {
+            /** @default false */
+            attachmentDeleted: boolean;
             author: components["schemas"]["SocialActorResponse"];
             book: components["schemas"]["PostBookResponse"] | null;
             content: components["schemas"]["PostContentResponse"] | null;
+            /** @default false */
+            deleted: boolean;
             /** Format: int64 */
             id: number;
             kind: components["schemas"]["SocialPostKind"];

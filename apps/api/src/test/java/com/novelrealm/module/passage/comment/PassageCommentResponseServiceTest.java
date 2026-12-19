@@ -19,6 +19,7 @@ import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.mention.MentionResponse;
 import com.novelrealm.module.discussion.mention.MentionService;
+import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.discussion.reaction.CommentReactionService;
 import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
@@ -71,6 +72,51 @@ class PassageCommentResponseServiceTest {
         assertThat(firstReply.mine()).isFalse();
         assertThat(firstReply.reactions()).containsExactly(new EmojiTallyResponse("🔥", 2));
         assertThat(firstReply.myReactions()).containsExactly("🔥");
+    }
+
+    @Test
+    void aRemovedSpoilerKeepsTheThreadMarkedWithoutChangingTheReply() {
+        PassageAnnotationEntity root = comment(10L, READER_ID, null);
+        root.markSpoiler(true);
+        root.attachGif(new GifAttachment("animated", "preview", "provider", 24, 32));
+        PassageAnnotationEntity reply = comment(11L, WRITER_ID, root);
+        when(userDirectory.cardsByIds(anyCollection())).thenReturn(Map.of(
+                READER_ID, new UserCardProjection(READER_ID, "reader", "reader.png"),
+                WRITER_ID, new UserCardProjection(WRITER_ID, "writer", "writer.png")));
+        root.softDelete();
+
+        PassageCommentResponse thread = service.threads(List.of(root, reply), READER_ID, NOBODY).getFirst();
+
+        assertThat(root.getGifUrl()).isNull();
+        assertThat(root.getGifPreviewUrl()).isNull();
+        assertThat(thread.deleted()).isTrue();
+        assertThat(thread.authorDeleted()).isFalse();
+        assertThat(thread.userId()).isZero();
+        assertThat(thread.mine()).isFalse();
+        assertThat(thread.pseudo()).isNull();
+        assertThat(thread.avatarUrl()).isNull();
+        assertThat(thread.body()).isEmpty();
+        assertThat(thread.spoiler()).isTrue();
+        assertThat(thread.replies()).singleElement().satisfies(kept -> {
+            assertThat(kept.deleted()).isFalse();
+            assertThat(kept.spoiler()).isFalse();
+            assertThat(kept.pseudo()).isEqualTo("writer");
+            assertThat(kept.body()).isEqualTo("Text");
+        });
+    }
+
+    @Test
+    void anUnmarkedRootStaysUnmarkedWhenItsOnlyReplyIsASpoiler() {
+        PassageAnnotationEntity root = comment(10L, READER_ID, null);
+        PassageAnnotationEntity reply = comment(11L, WRITER_ID, root);
+        reply.markSpoiler(true);
+        root.softDelete();
+
+        PassageCommentResponse thread = service.threads(List.of(root, reply), WRITER_ID, NOBODY).getFirst();
+
+        assertThat(thread.deleted()).isTrue();
+        assertThat(thread.spoiler()).isFalse();
+        assertThat(thread.replies().getFirst().spoiler()).isTrue();
     }
 
     @Test

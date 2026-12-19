@@ -64,6 +64,7 @@ class PassageCommentResponseService {
                 .collect(Collectors.groupingBy(reply -> reply.getThreadRoot().getId()));
         return comments.stream()
                 .filter(PassageAnnotationEntity::isRoot)
+                .filter(root -> !root.isDeleted() || repliesByRoot.containsKey(root.getId()))
                 .map(root -> toResponse(root, repliesByRoot.getOrDefault(root.getId(), List.of()), feedback))
                 .toList();
     }
@@ -89,6 +90,12 @@ class PassageCommentResponseService {
                 .map(reply -> toResponse(reply, List.of(), feedback))
                 .toList();
 
+        if (comment.isDeleted()) {
+            return new PassageCommentResponse(
+                    id, 0L, null, null, "", comment.isSpoiler(), false, comment.getCreatedAt(), List.of(),
+                    null, null, null, null, null, List.of(), List.of(), 0L, 0L, 0, replyResponses, false, true);
+        }
+
         return new PassageCommentResponse(
                 id,
                 authorId,
@@ -110,7 +117,7 @@ class PassageCommentResponseService {
                 commentVotes.dislikes(),
                 commentVotes.myVote(),
                 replyResponses,
-                author == null || author.deleted());
+                author == null || author.deleted(), false);
     }
 
     /** @param authors the cards of the authors, without those deleted between the two reads, who show blank */

@@ -3,10 +3,14 @@ package com.novelrealm.module.discussion.comment;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
+
+import jakarta.persistence.LockModeType;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -60,10 +64,9 @@ public interface ChapterCommentRepository extends JpaRepository<ChapterCommentEn
     List<ChapterCommentEntity> findVisibleRepliesOf(
             @Param("parentIds") Collection<Long> parentIds, @Param("hidden") Collection<Long> hidden);
 
-    /** The ids of the live replies of a thread, read without loading them: a reply the session holds would refuse the
-     * deletion of its root at flush, before the database cascade could remove it. */
-    @Query("select c.id from ChapterCommentEntity c where c.parent.id = :parentId and c.deletedAt is null")
-    List<Long> findLiveReplyIdsOf(@Param("parentId") Long parentId);
+    /** A reply, vote or reaction must finish before the message can be erased. */
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    Optional<ChapterCommentEntity> findForInteractionById(Long id);
 
     /**
      * The live messages of each of these chapters that the reader sees, as the threads show them: a reply under a root

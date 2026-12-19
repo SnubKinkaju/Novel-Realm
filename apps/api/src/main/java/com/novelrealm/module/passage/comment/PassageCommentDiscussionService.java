@@ -85,7 +85,7 @@ class PassageCommentDiscussionService {
         Set<Long> authors = new LinkedHashSet<>();
         PassageAnnotationEntity root = saved.getParent();
 
-        if (root != null) {
+        if (root != null && !root.isDeleted()) {
             authors.add(root.getUserId());
         }
 

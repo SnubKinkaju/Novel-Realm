@@ -98,7 +98,7 @@ class ChapterCommentService {
             return null;
         }
 
-        return commentRepository.findById(parentId)
+        return commentRepository.findForInteractionById(parentId)
                 .filter(candidate -> !candidate.isDeleted())
                 .filter(candidate -> candidate.getChapterId().equals(chapterId))
                 .filter(candidate -> !userDirectory.blocked(authorId, candidate.getUserId()))

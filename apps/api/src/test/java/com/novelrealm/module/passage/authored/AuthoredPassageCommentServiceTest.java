@@ -29,7 +29,7 @@ class AuthoredPassageCommentServiceTest {
         PassageAnnotationEntity reply = PassageAnnotationEntity.comment(READER_ID, ANCHOR, root, "Reply");
         reply.markSpoiler(true);
         ReflectionTestUtils.setField(reply, "id", 11L);
-        when(annotationRepository.findByUserIdAndKindOrderByCreatedAtDesc(
+        when(annotationRepository.findByUserIdAndKindAndDeletedAtIsNullOrderByCreatedAtDesc(
                 READER_ID, PassageAnnotationKind.COMMENT, PageRequest.of(0, 5))).thenReturn(List.of(reply));
 
         List<AuthoredPassageCommentProjection> latest = service.latest(READER_ID, 5);
@@ -47,7 +47,7 @@ class AuthoredPassageCommentServiceTest {
 
     @Test
     void countsTheCommentsOfTheReader() {
-        when(annotationRepository.countByUserIdAndKind(READER_ID, PassageAnnotationKind.COMMENT)).thenReturn(4L);
+        when(annotationRepository.countByUserIdAndKindAndDeletedAtIsNull(READER_ID, PassageAnnotationKind.COMMENT)).thenReturn(4L);
 
         assertThat(service.count(READER_ID)).isEqualTo(4L);
     }

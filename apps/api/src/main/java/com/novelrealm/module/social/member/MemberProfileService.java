@@ -139,7 +139,8 @@ class MemberProfileService {
     }
 
     private long postCount(long member) {
-        return jdbc.sql("SELECT count(*) FROM social_post WHERE author_id = ?").param(member).query(Long.class).single();
+        return jdbc.sql("SELECT count(*) FROM social_post WHERE author_id = ? AND deleted_at IS NULL")
+                .param(member).query(Long.class).single();
     }
 
     CursorPageResponse<SharedShelfNovelResponse> shelf(String email, long member, long shelf, @Nullable String cursor,

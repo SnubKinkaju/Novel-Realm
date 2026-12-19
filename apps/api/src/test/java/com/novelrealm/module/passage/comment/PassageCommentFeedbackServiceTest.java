@@ -59,7 +59,7 @@ class PassageCommentFeedbackServiceTest {
     @Test
     void togglesTheEmojiOfTheReaderOnAPassageComment() {
         PassageAnnotationEntity comment = PassageAnnotationEntity.comment(8L, new Anchor(4L, 0, "hash", null, null), null, "Text");
-        when(annotationRepository.findByIdAndKind(COMMENT_ID, PassageAnnotationKind.COMMENT))
+        when(annotationRepository.findForInteractionByIdAndKind(COMMENT_ID, PassageAnnotationKind.COMMENT))
                 .thenReturn(Optional.of(comment));
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
         CommentReactionsResponse toggled = new CommentReactionsResponse(COMMENT_ID, List.of(), List.of());
@@ -81,8 +81,30 @@ class PassageCommentFeedbackServiceTest {
     }
 
     @Test
-    void refusesAVoteOnAnAnnotationThatIsNotAComment() {
+    void aDeletedCommentCannotReceiveFeedbackOrListItsReactors() {
+        PassageAnnotationEntity comment = PassageAnnotationEntity.comment(
+                AUTHOR_ID, new Anchor(CHAPTER_ID, 0, "hash", null, null), null, "Removed");
+        comment.softDelete();
+        when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
+        when(annotationRepository.findForInteractionByIdAndKind(COMMENT_ID, PassageAnnotationKind.COMMENT))
+                .thenReturn(Optional.of(comment));
         when(annotationRepository.findByIdAndKind(COMMENT_ID, PassageAnnotationKind.COMMENT))
+                .thenReturn(Optional.of(comment));
+
+        assertThatThrownBy(() -> service.react(EMAIL, COMMENT_ID, "🔥"))
+                .isInstanceOfSatisfying(ApiException.class, error ->
+                        assertThat(error.code()).isEqualTo(PassageErrorKind.ANNOTATION_NOT_FOUND));
+        assertThatThrownBy(() -> service.vote(EMAIL, COMMENT_ID, 1))
+                .isInstanceOfSatisfying(ApiException.class, error ->
+                        assertThat(error.code()).isEqualTo(PassageErrorKind.ANNOTATION_NOT_FOUND));
+        assertThatThrownBy(() -> service.reactors(EMAIL, COMMENT_ID))
+                .isInstanceOfSatisfying(ApiException.class, error ->
+                        assertThat(error.code()).isEqualTo(PassageErrorKind.ANNOTATION_NOT_FOUND));
+    }
+
+    @Test
+    void refusesAVoteOnAnAnnotationThatIsNotAComment() {
+        when(annotationRepository.findForInteractionByIdAndKind(COMMENT_ID, PassageAnnotationKind.COMMENT))
                 .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.vote(EMAIL, COMMENT_ID, 1))
@@ -138,7 +160,7 @@ class PassageCommentFeedbackServiceTest {
         Anchor stored = new Anchor(CHAPTER_ID, blockIndex, BlockHashes.of(COMMENTED_BLOCK), null, null);
         PassageAnnotationEntity comment = PassageAnnotationEntity.comment(AUTHOR_ID, stored, null, "Text");
         ReflectionTestUtils.setField(comment, "id", COMMENT_ID);
-        when(annotationRepository.findByIdAndKind(COMMENT_ID, PassageAnnotationKind.COMMENT))
+        when(annotationRepository.findForInteractionByIdAndKind(COMMENT_ID, PassageAnnotationKind.COMMENT))
                 .thenReturn(Optional.of(comment));
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
     }

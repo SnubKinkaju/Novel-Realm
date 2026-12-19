@@ -38,7 +38,7 @@ class MemberCommentsService {
                     WHEN 'CHAPTER' THEN (SELECT count(*) FROM chapter_comment r WHERE r.parent_id = m.id
                         AND r.deleted_at IS NULL AND NOT social_hidden(:viewer, r.user_id))
                     ELSE (SELECT count(*) FROM passage_annotation r WHERE r.parent_id = m.id AND r.kind = 'COMMENT'
-                        AND NOT social_hidden(:viewer, r.user_id)) END AS reply_count
+                        AND r.deleted_at IS NULL AND NOT social_hidden(:viewer, r.user_id)) END AS reply_count
             FROM (
                 SELECT 'CHAPTER' AS kind, 'CHAPTER_COMMENT' AS source_kind, c.id, c.chapter_id, NULL::int AS block_index,
                     NULL::varchar AS text_hash, NULL::varchar AS prev_hash, NULL::varchar AS next_hash,
@@ -50,6 +50,7 @@ class MemberCommentsService {
                     a.next_hash, a.excerpt, a.body, a.gif_url, a.gif_preview_url, a.parent_id IS NOT NULL, false,
                     a.is_spoiler, a.created_at
                 FROM passage_annotation a WHERE a.user_id = :member AND a.kind = 'COMMENT' AND NOT a.is_private
+                    AND a.deleted_at IS NULL
             ) m
             JOIN chapters ch ON ch.id = m.chapter_id JOIN novels n ON n.id = ch.novel_id
             CROSS JOIN LATERAL (SELECT (:reveal OR spoiler_open(:viewer, :member, m.chapter_id, m.is_spoiler)) AS open) gate

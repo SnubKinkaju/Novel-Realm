@@ -5,9 +5,12 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import jakarta.persistence.LockModeType;
+
 import org.springframework.data.domain.Pageable;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -49,6 +52,7 @@ public interface PassageAnnotationRepository extends JpaRepository<PassageAnnota
             from PassageAnnotationEntity a left join a.parent root
             where a.chapterId = :chapterId
               and a.kind = com.novelrealm.module.passage.annotation.PassageAnnotationKind.COMMENT
+              and a.deletedAt is null
               and a.userId not in :hidden
               and (root is null or root.userId not in :hidden)
             group by a.blockIndex, a.textHash, a.prevHash, a.nextHash
@@ -68,6 +72,9 @@ public interface PassageAnnotationRepository extends JpaRepository<PassageAnnota
               and a.kind = com.novelrealm.module.passage.annotation.PassageAnnotationKind.COMMENT
               and a.userId not in :hidden
               and (root is null or root.userId not in :hidden)
+              and (a.deletedAt is null or (root is null and exists (
+                  select r from PassageAnnotationEntity r
+                  where r.parent = a and r.deletedAt is null and r.userId not in :hidden)))
             order by a.createdAt asc
             """)
     List<PassageAnnotationEntity> findThread(@Param("chapterId") Long chapterId, @Param("textHash") String textHash,
@@ -90,13 +97,14 @@ public interface PassageAnnotationRepository extends JpaRepository<PassageAnnota
 
     boolean existsByUserIdAndKindAndCreatedAtAfter(Long userId, PassageAnnotationKind kind, Instant since);
 
-    @Query("select a.id from PassageAnnotationEntity a where a.parent.id = :rootId")
-    List<Long> findReplyIds(@Param("rootId") Long rootId);
+    /** A reply, vote or reaction must finish before the message can be erased. */
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    Optional<PassageAnnotationEntity> findForInteractionByIdAndKind(Long id, PassageAnnotationKind kind);
 
-    List<PassageAnnotationEntity> findByUserIdAndKindOrderByCreatedAtDesc(
+    List<PassageAnnotationEntity> findByUserIdAndKindAndDeletedAtIsNullOrderByCreatedAtDesc(
             Long userId, PassageAnnotationKind kind, Pageable pageable);
 
-    long countByUserIdAndKind(Long userId, PassageAnnotationKind kind);
+    long countByUserIdAndKindAndDeletedAtIsNull(Long userId, PassageAnnotationKind kind);
 
     Optional<PassageAnnotationEntity> findByIdAndUserId(Long id, Long userId);
 
