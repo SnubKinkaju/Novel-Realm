@@ -7,11 +7,13 @@ import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -40,6 +42,8 @@ import com.novelrealm.mobile.core.designsystem.hidingheader.NrHidingBarState
 import com.novelrealm.mobile.core.designsystem.navigation.NavigationBar
 import com.novelrealm.mobile.core.designsystem.navigation.NavigationDestination
 import com.novelrealm.mobile.core.designsystem.navigation.NavigationItems
+import com.novelrealm.mobile.core.ui.activity.ArticleEvents
+import com.novelrealm.mobile.feature.socialfeed.post.FocusedPost
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
@@ -63,6 +67,20 @@ import org.robolectric.annotation.GraphicsMode
 class FeedScreenScreenshotTest {
     @get:Rule val screenshots = ScreenshotRule()
     @get:Rule val folder = TemporaryFolder()
+
+    @Test
+    fun aDeletedReaderKeepsTheirPostWithANeutralLabelAndNoProfileLink() {
+        val post = socialPost(1, text = "Chapter twelve")
+        val anonymous = post.copy(author = post.author.copy(deleted = true))
+        val compose = screenshots.compose
+        val label = compose.activity.getString(R.string.common_deleted_account_label)
+
+        screenshots.show { FocusedPost(anonymous, ArticleEvents({}, {}, {}, {}, {}, {})) }
+
+        compose.onNodeWithText("Chapter twelve").assertIsDisplayed()
+        compose.onNodeWithText(label).assertIsDisplayed().assertHasNoClickAction()
+        compose.onNodeWithText(post.author.pseudo).assertDoesNotExist()
+    }
 
     private val book = PostBookResponse(author = "Iris Valen", chapterId = 12, chapterNumber = 12,
         chapterTitle = "Le retour", coverImageUrl = "cover", novelId = 1, title = "Les Marées d’Ardent",

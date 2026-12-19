@@ -39,8 +39,8 @@ import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Curve
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
-import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
+import com.novelrealm.mobile.core.ui.avatar.identity
 
 /**
  * The new posts waiting above the list, as X shows them: an arrow and up to three of their authors' faces, no word. It
@@ -82,7 +82,7 @@ private fun PillBody(arrivals: Arrivals) {
             NrIcon(NrIconSpec(Icons.Outlined.ArrowUpward, null), Modifier.size(NrSize.iconMeta))
             Box {
                 faces.forEachIndexed { index, face ->
-                    UserAvatar(AvatarIdentity(face.id, face.pseudo, face.avatarUrl), NrSize.iconInline,
+                    UserAvatar(face.identity, NrSize.iconInline,
                         Modifier.offset(x = FACE_STEP * index)
                             .border(NrLayout.focusStroke, colors.accentFill, NrShape.circle))
                 }

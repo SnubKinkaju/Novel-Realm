@@ -36,6 +36,9 @@ data class ThumbnailRequest(
     val photoUrl: String? = null,
 )
 
+/** A print includes the reader's signature, which disappears when the author leaves. */
+internal data class ThumbnailKey(val locale: String, val card: QuoteCard, val request: ThumbnailRequest)
+
 /**
  * Prints quote cards as their authors designed them. The owner's cards are the ones they saved on this device, else
  * the ones the server keeps, else a card on their last look; a visitor sees the server's card, else the default card
@@ -47,8 +50,8 @@ class QuoteThumbnails internal constructor(
 ) {
     private val printing = Mutex()
     private var scenes: LocalizedScenes? = null
-    private val cards = object : LruCache<String, Bitmap>(CARD_CACHE_BYTES) {
-        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    private val cards = object : LruCache<ThumbnailKey, Bitmap>(CARD_CACHE_BYTES) {
+        override fun sizeOf(key: ThumbnailKey, value: Bitmap) = value.byteCount
     }
 
     private val covers = LruCache<String, Bitmap>(COVER_CACHE_COUNT)
@@ -57,7 +60,7 @@ class QuoteThumbnails internal constructor(
         val set = scenes() ?: return null
         val card = design(request)
         val locale = media.resources.configuration.locales.toLanguageTags()
-        val key = "$locale/${request.width}/${request.format}/$card/${request.photoUrl}/${request.passage}"
+        val key = ThumbnailKey(locale, card, request)
 
         cards[key]?.let { return it }
 

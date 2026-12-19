@@ -8,6 +8,7 @@
     <!-- Snackbar action that reverts what was just done. Keep it short. -->
     <string name="common_undo">Undo</string>
     <string name="common_delete">Delete</string>
+    <string name="common_deleted_account_label">Deleted account</string>
     <string name="common_close">Close</string>
     <string name="common_back">Back</string>
     <!-- Resumes reading where the member stopped. -->
@@ -671,7 +672,7 @@
     <string name="account_delete_title">Delete my account</string>
     <string name="account_danger_zone_title">Danger zone</string>
     <string name="account_delete_confirm">Delete your account?</string>
-    <string name="account_delete_warning_message">Your profile, library, history, and posts will be permanently deleted.</string>
+    <string name="account_delete_warning_message">Your profile, library, history, and unshared content will be deleted. Your contributions and messages will remain visible as “Deleted account” to the people who could see them. This cannot be undone.</string>
     <string name="account_password_title">Password</string>
     <string name="account_title">Account</string>
     <string name="account_identity_title">Identity</string>
@@ -1034,8 +1035,6 @@
     <string name="feed_report_spam_reason">Spam</string>
     <string name="feed_report_other_reason">Other</string>
     <string name="feed_hidden_replies_message">Replies are hidden with this post.</string>
-    <!-- Spoken by TalkBack on a member’s name. -->
-    <string name="feed_view_profile_description">View profile</string>
     <string name="feed_report_reply_title">Report reply</string>
     <!-- Spoken by TalkBack on a reply when it can be opened. -->
     <string name="feed_reply_actions_description">Reply actions</string>
@@ -1387,6 +1386,7 @@
     <!-- Spoken by TalkBack on the conversation info button. -->
     <string name="messages_conversation_info_description">Conversation info</string>
     <string name="messages_conversation_title">Conversation</string>
+    <string name="messages_conversation_read_only">This account was deleted. You can still read this conversation.</string>
     <string name="messages_feedback_conversation_unavailable">This conversation is unavailable.</string>
     <string name="messages_feedback_too_many_requests">Too many requests. Try again later.</string>
     <string name="messages_feedback_offline_label">Offline</string>
@@ -1488,6 +1488,7 @@
     <string name="messages_status_sending">Sending…</string>
     <string name="messages_status_waiting">Waiting to send</string>
     <string name="messages_status_failed">Not sent · Retry</string>
+    <string name="messages_status_unsent">Not sent</string>
     <string name="messages_status_seen">Seen</string>
     <string name="messages_status_sent">Sent</string>
     <!-- Spoken by TalkBack while the other member is typing. %1$s is their handle. -->

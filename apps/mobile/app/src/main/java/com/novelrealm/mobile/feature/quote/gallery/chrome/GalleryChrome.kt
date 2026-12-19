@@ -102,7 +102,7 @@ private fun destination(command: GalleryCommand, busy: GalleryCommand?): NrDesti
 @Composable
 private fun GalleryItem.titles(): Pair<String, String> = when (this) {
     is GalleryItem.Card -> passage.novel to chapterLine(passage.chapterTitle, passage.chapter).resolve()
-    is GalleryItem.Image -> author to when {
+    is GalleryItem.Image -> (author ?: stringResource(R.string.common_deleted_account_label)) to when {
         bookLabel != null && chapterNumber != null -> stringResource(R.string.quote_gallery_book_chapter_label,
             bookLabel, chapterNumber)
         bookLabel != null -> bookLabel

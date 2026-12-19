@@ -1,6 +1,9 @@
 package com.novelrealm.mobile.feature.quote.gallery.viewer
 
+import com.novelrealm.client.model.PostBookResponse
+import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.mobile.core.data.passage.CardPassage
+import com.novelrealm.mobile.core.data.publication.socialPost
 import com.novelrealm.mobile.core.data.quotecard.CardRatio
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryCommand.EDIT
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryCommand.NOVEL
@@ -10,6 +13,7 @@ import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryCommand.SEND
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryCommand.SHARE
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class GalleryUiStateTest {
@@ -17,6 +21,27 @@ class GalleryUiStateTest {
     private val card = GalleryItem.Card(passage, quoteId = 5, postId = 8, signature = "Iris")
     private val image = GalleryItem.Image("/uploads/a.jpg", null, "Iris", "2026-12-06T10:00:00Z",
         bookLabel = "Shadow Slave", chapterNumber = 12)
+
+    @Test
+    fun leavingKeepsTheQuoteInTheGalleryWithoutTheReadersSignature() {
+        val post = socialPost(8, kind = SocialPostKind.QUOTE, text = "Caption")
+        val published = post.copy(
+            content = post.content?.copy(quotedText = passage.original, quoteId = 5),
+            book = PostBookResponse(author = null, chapterId = 12, chapterNumber = passage.chapter,
+                chapterTitle = passage.chapterTitle, coverImageUrl = passage.cover, novelId = passage.novelId,
+                title = passage.novel, chapterRef = null, novelRef = null),
+        )
+
+        val anonymous = published.copy(author = post.author.copy(deleted = true))
+
+        val original = postItems(published).single() as GalleryItem.Card
+        val kept = postItems(anonymous).single() as GalleryItem.Card
+
+        assertEquals(passage, kept.passage)
+        assertEquals(post.author.pseudo, original.signature)
+        assertNull(kept.signature)
+        assertEquals(original.copy(signature = null), kept)
+    }
 
     @Test
     fun theAuthorOfACardChangesItAndAVisitorDoesNot() {

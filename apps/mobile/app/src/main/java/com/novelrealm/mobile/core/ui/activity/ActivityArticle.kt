@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Indication
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -41,8 +40,10 @@ import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.designsystem.theme.post
 import com.novelrealm.mobile.core.designsystem.veil.veilOf
-import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
+import com.novelrealm.mobile.core.ui.avatar.displayName
+import com.novelrealm.mobile.core.ui.avatar.identity
+import com.novelrealm.mobile.core.ui.avatar.profileLink
 import com.novelrealm.mobile.core.ui.bookcard.BookCard
 import com.novelrealm.mobile.core.ui.bookcard.BookCardContent
 import com.novelrealm.mobile.core.ui.bookcard.BookCardSize
@@ -133,21 +134,20 @@ private fun Modifier.articleGestures(events: ArticleEvents, press: MutableIntera
 /** The author's face, which opens their profile. */
 @Composable
 fun PostAvatar(post: SocialPostResponse, size: Dp, open: () -> Unit, modifier: Modifier = Modifier) {
-    val author = post.author
+    val author = post.author.identity
 
-    UserAvatar(AvatarIdentity(author.id, author.pseudo, author.avatarUrl), size,
-        modifier.clip(NrShape.circle).clickable(onClickLabel = stringResource(R.string.common_view_profile),
-            onClick = open))
+    UserAvatar(author, size, modifier.clip(NrShape.circle).profileLink(author, open))
 }
 
 /** « LinaMoreau · 12 min » on one line: the pseudo, which opens the profile, cut before the age is. */
 @Composable
 private fun NameLine(post: SocialPostResponse, open: () -> Unit, modifier: Modifier = Modifier) {
     val colors = materialAppearance().colors
+    val author = post.author.identity
 
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        NrText(NrTextRole.PostName, post.author.pseudo, Modifier.weight(1f, fill = false).clip(NrShape.small)
-            .clickable(onClickLabel = stringResource(R.string.common_view_profile), onClick = open),
+        NrText(NrTextRole.PostName, author.displayName(),
+            Modifier.weight(1f, fill = false).clip(NrShape.small).profileLink(author, open),
             NrTextOptions(color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis))
         NrText(NrTextRole.Post, " · " + compactTimeLabel(post.publishedAt, rememberDatePatterns()).resolve(),
             options = NrTextOptions(color = colors.inkMuted, maxLines = 1))

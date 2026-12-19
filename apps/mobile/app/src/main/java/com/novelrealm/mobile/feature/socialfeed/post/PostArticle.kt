@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.feature.socialfeed.post
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +36,9 @@ import com.novelrealm.mobile.core.ui.activity.PostBody
 import com.novelrealm.mobile.core.ui.activity.PostBookCard
 import com.novelrealm.mobile.core.ui.activity.PostVeil
 import com.novelrealm.mobile.core.ui.activity.bookCard
+import com.novelrealm.mobile.core.ui.avatar.displayName
+import com.novelrealm.mobile.core.ui.avatar.identity
+import com.novelrealm.mobile.core.ui.avatar.profileLink
 import com.novelrealm.mobile.core.ui.date.fullTimeLabel
 import com.novelrealm.mobile.core.ui.date.rememberDatePatterns
 
@@ -90,12 +92,12 @@ internal fun FocusedPost(post: SocialPostResponse, events: ArticleEvents) {
 @Composable
 private fun FocusedHeader(post: SocialPostResponse, events: ArticleEvents) {
     val colors = materialAppearance().colors
+    val author = post.author.identity
 
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
         PostAvatar(post, AVATAR, events.author)
-        NrText(NrTextRole.FocusName, post.author.pseudo, Modifier.weight(1f, fill = false).clip(NrShape.small)
-            .clickable(onClickLabel = stringResource(com.novelrealm.mobile.R.string.feed_view_profile_description),
-                onClick = events.author),
+        NrText(NrTextRole.FocusName, author.displayName(),
+            Modifier.weight(1f, fill = false).clip(NrShape.small).profileLink(author, events.author),
             NrTextOptions(color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis))
     }
 }

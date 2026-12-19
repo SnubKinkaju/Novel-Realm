@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -110,8 +111,10 @@ private fun PostCard(post: SocialPostResponse, events: ArticleEvents, focused: B
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val height = minOf(maxWidth / ratio, if (focused) MAX_FOCUSED_CARD else MAX_CARD)
         val width = with(LocalDensity.current) { (height * ratio).roundToPx() }.coerceAtMost(MAX_CARD_PX)
-        val printed by produceState<CardPrint>(CardPrint.Printing, post.id, quoted, width, post.content?.card) {
-            value = events.card?.invoke(width)?.let { CardPrint.Printed(it.asImageBitmap()) } ?: CardPrint.Failed
+        val printed by key(post.author) {
+            produceState<CardPrint>(CardPrint.Printing, post.id, quoted, width, post.content?.card) {
+                value = events.card?.invoke(width)?.let { CardPrint.Printed(it.asImageBitmap()) } ?: CardPrint.Failed
+            }
         }
 
         val box = Modifier.height(height).aspectRatio(ratio).clip(NrShape.medium)
