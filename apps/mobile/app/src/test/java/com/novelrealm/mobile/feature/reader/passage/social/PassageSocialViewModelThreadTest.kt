@@ -223,20 +223,87 @@ class PassageSocialViewModelThreadTest {
     }
 
     @Test
-    fun deletingARootAlsoUncountsItsReplies() = runTest {
-        activity = chapterActivity(blocks = listOf(blockActivity(BLOCK, commentCount = 3)))
+    fun deletingAPassageRootKeepsItsSpoilerMarkAndUndoRestoresTheRoot() = runTest {
+        activity = chapterActivity(blocks = listOf(blockActivity(BLOCK, commentCount = 2)))
 
-        val root = comment(1, replies = listOf(comment(2)))
+        val reply = comment(2)
+        val root = comment(1, replies = listOf(reply)).copy(mine = true, spoiler = true, pseudo = "Ada")
+        thread = listOf(root)
+
         val viewModel = viewModel()
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
 
         viewModel.onAction(PassageSocialAction.Delete(root))
+
+        val preview = viewModel.uiState.value.withPendingRemovals()
+        val marker = preview.thread.single()
+        assertEquals(true, marker.deleted)
+        assertEquals(false, marker.mine)
+        assertEquals(0L, marker.userId)
+        assertNull(marker.pseudo)
+        assertEquals("", marker.body)
+        assertEquals(true, marker.spoiler)
+        assertEquals(listOf(reply), marker.replies)
+        assertEquals(1L, preview.threadCommentCount)
+
+        viewModel.onAction(PassageSocialAction.FinishRemoval(preview.removals.single().notice.id, undo = true))
+        assertEquals(listOf(root), viewModel.uiState.value.thread)
+        assertEquals(2L, viewModel.uiState.value.threadCommentCount)
         assertEquals(emptyList<Long>(), deleted)
+
+        viewModel.onAction(PassageSocialAction.Delete(root))
+        thread = listOf(marker)
         viewModel.onAction(PassageSocialAction.FinishRemoval(viewModel.uiState.value.removals.single().notice.id,
             undo = false))
 
         assertEquals(listOf(1L), deleted)
-        assertEquals(mapOf(BLOCK to blockActivity(BLOCK, commentCount = 1)), viewModel.uiState.value.activity)
+        assertEquals(preview.thread, viewModel.uiState.value.thread)
+        assertEquals(1L, viewModel.uiState.value.threadCommentCount)
+
+        val empty = viewModel.uiState.value.withDeleted(BLOCK, reply.id)
+        assertEquals(emptyList<PassageCommentResponse>(), empty.thread)
+        assertEquals(0L, empty.threadCommentCount)
+    }
+
+    @Test
+    fun aFailedPassageDeletionRestoresBothTheCommentAndItsCount() = runTest {
+        activity = chapterActivity(blocks = listOf(blockActivity(BLOCK, commentCount = 2)))
+
+        val root = comment(1, replies = listOf(comment(2)))
+        thread = listOf(root)
+
+        val model = viewModel()
+        model.onAction(PassageSocialAction.OpenThread(BLOCK))
+        model.onAction(PassageSocialAction.Delete(root))
+
+        failure = IOException()
+
+        val notice = model.uiState.value.removals.single().notice
+        model.onAction(PassageSocialAction.FinishRemoval(notice.id, undo = false))
+
+        val restored = model.uiState.value.withPendingRemovals()
+        assertEquals(listOf(root), restored.thread)
+        assertEquals(2L, restored.threadCommentCount)
+        assertEquals(OFFLINE_MESSAGE, restored.error)
+    }
+
+    @Test
+    fun replyingBelowADeletedPassageRootAddressesTheSurvivingReply() = runTest {
+        val reply = commentBy(12, userId = 11, pseudo = "Bob")
+        thread = listOf(comment(10, replies = listOf(reply)).tombstone())
+
+        val viewModel = viewModel()
+        viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
+
+        viewModel.onAction(PassageSocialAction.StartReply(reply))
+        viewModel.onAction(PassageSocialAction.ChangeDraft("@Bob oui"))
+        viewModel.onAction(PassageSocialAction.Send)
+
+        assertEquals(12L, posted.single().parentId)
+
+        val root = viewModel.uiState.value.thread.single()
+        assertEquals(true, root.deleted)
+        assertEquals(listOf(12L, 1L), root.replies.map { it.id })
     }
 
     @Test

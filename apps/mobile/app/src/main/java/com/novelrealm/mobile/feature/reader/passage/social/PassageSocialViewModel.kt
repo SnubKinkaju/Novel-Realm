@@ -226,14 +226,7 @@ class PassageSocialViewModel internal constructor(
         removals.stage(comment.id, COMMENT_REMOVED) {
             when (val result = passageRepository.delete(comment.id)) {
                 is ApiResult.Success -> {
-                    // Deleting a root deletes its replies on the server too.
-                    val removed = 1 + comment.replies.size
-                    mutableUiState.update {
-                        val updated = it.activity.withCommentCountChange(blockIndex, change = -removed)
-
-                        if (it.threadBlock != blockIndex) it.copy(activity = updated)
-                        else it.copy(activity = updated, thread = it.thread.withoutPost(comment.id))
-                    }
+                    mutableUiState.update { it.withDeleted(blockIndex, comment.id) }
 
                     if (mutableUiState.value.threadBlock == blockIndex) readThread(blockIndex)
                 }

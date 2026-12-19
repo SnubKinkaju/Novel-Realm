@@ -8,6 +8,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -38,11 +39,6 @@ internal fun PassageComposerSection(uiState: PassageSocialUiState, onAction: (Pa
     val reply = uiState.replyTo
     val placeholder = stringResource(if (reply == null) R.string.reader_passage_comment_hint
         else R.string.reader_passage_reply_hint)
-    val replyTitle = if (reply?.pseudo == null || reply.authorDeleted) {
-        stringResource(R.string.reader_passage_reply_default_label)
-    } else {
-        stringResource(R.string.reader_passage_reply_label, reply.pseudo)
-    }
 
     SideEffect(reply?.id, uiState.gifPickerOpen) { if (!uiState.gifPickerOpen) focus.requestFocus() }
 
@@ -50,7 +46,7 @@ internal fun PassageComposerSection(uiState: PassageSocialUiState, onAction: (Pa
         Column(Modifier.heightIn(max = attachmentsHeight).verticalScroll(rememberScrollState())) {
             reply?.let {
                 ComposerContextBar(ComposerContextContent(Icons.AutoMirrored.Filled.Reply,
-                    replyTitle, it.replySnippet()),
+                    it.replyTitle(), it.replySnippet()),
                     { onAction(PassageSocialAction.CancelReply) })
             }
 
@@ -78,8 +74,16 @@ internal fun PassageComposerSection(uiState: PassageSocialUiState, onAction: (Pa
     }
 }
 
+@Composable
+@ReadOnlyComposable
+private fun PassageCommentResponse.replyTitle(): String = when {
+    deleted -> stringResource(R.string.ui_comment_deleted_message)
+    pseudo == null || authorDeleted -> stringResource(R.string.reader_passage_reply_default_label)
+    else -> stringResource(R.string.reader_passage_reply_label, pseudo)
+}
+
 private fun PassageCommentResponse.replySnippet(): String? = when {
-    spoiler -> null
+    deleted || spoiler -> null
     body.isNotBlank() -> body
     gifUrl != null -> "GIF"
     else -> null
