@@ -12,6 +12,9 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.CreationReceiptService;
+import com.novelrealm.module.account.directory.CreationReceiptService.Operation;
+import com.novelrealm.module.account.directory.CreationReceiptService.Submission;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
@@ -24,6 +27,7 @@ import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.platform.web.ApiException;
+import com.novelrealm.platform.web.ErrorKind;
 
 @Service
 class ChapterCommentService {
@@ -34,6 +38,7 @@ class ChapterCommentService {
     private final ChapterLookupService chapterCatalog;
     private final UserDirectoryService userDirectory;
     private final ChapterCommentDiscussionService discussion;
+    private final CreationReceiptService receipts;
     private final ApplicationEventPublisher events;
 
     ChapterCommentService(
@@ -41,11 +46,13 @@ class ChapterCommentService {
             ChapterLookupService chapterCatalog,
             UserDirectoryService userDirectory,
             ChapterCommentDiscussionService discussion,
+            CreationReceiptService receipts,
             ApplicationEventPublisher events) {
         this.commentRepository = commentRepository;
         this.chapterCatalog = chapterCatalog;
         this.userDirectory = userDirectory;
         this.discussion = discussion;
+        this.receipts = receipts;
         this.events = events;
     }
 
@@ -56,9 +63,25 @@ class ChapterCommentService {
      * @throws ApiException when the message has neither text nor GIF, or a GIF from elsewhere
      */
     @Transactional
-    ChapterCommentResponse create(String email, Long chapterId, CreateChapterCommentRequest request) {
+    ChapterCommentResponse create(String email, Long chapterId, @Nullable String key,
+            CreateChapterCommentRequest request) {
         UserCardProjection author = userDirectory.requireCardByEmail(email);
         userDirectory.lockWriter(author.id());
+        var submission = new Submission(author.id(), Operation.CHAPTER_COMMENT, key, chapterId, request);
+
+        return receipts.once(submission, () -> publish(author, chapterId, request),
+                id -> replay(author, id), ChapterCommentResponse::id);
+    }
+
+    private ChapterCommentResponse replay(UserCardProjection author, long id) {
+        var comment = commentRepository.findById(id)
+                .filter(row -> row.getUserId().equals(author.id()) && !row.isDeleted())
+                .orElseThrow(() -> new ApiException(ErrorKind.Platform.RESOURCE_GONE));
+
+        return ChapterCommentResponseService.posted(comment, author, discussion.mentionsOf(id, author.id()));
+    }
+
+    private ChapterCommentResponse publish(UserCardProjection author, Long chapterId, CreateChapterCommentRequest request) {
         chapterCatalog.requireChapter(chapterId);
         requireNotFlooding(author.id());
         ChapterCommentEntity repliedTo = replyTargetOf(request.parentId(), chapterId, author.id());

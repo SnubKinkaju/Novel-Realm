@@ -10,6 +10,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.CreationReceiptService;
+import com.novelrealm.module.account.directory.CreationReceiptService.Operation;
+import com.novelrealm.module.account.directory.CreationReceiptService.Submission;
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.module.social.access.SocialErrorKind;
 import com.novelrealm.module.social.feed.SocialFeedService;
@@ -17,6 +20,7 @@ import com.novelrealm.module.social.feed.SocialPostResponse;
 import com.novelrealm.module.social.feed.SocialPostResponse.SocialActorResponse;
 import com.novelrealm.platform.web.ApiException;
 import com.novelrealm.platform.web.CursorPageResponse;
+import com.novelrealm.platform.web.ErrorKind;
 
 @Service
 @Transactional
@@ -35,11 +39,14 @@ class PostConversationService {
     private final JdbcClient jdbc;
     private final SocialAccessService access;
     private final SocialFeedService feed;
+    private final CreationReceiptService receipts;
 
-    PostConversationService(JdbcClient jdbc, SocialAccessService access, SocialFeedService feed) {
+    PostConversationService(JdbcClient jdbc, SocialAccessService access, SocialFeedService feed,
+            CreationReceiptService receipts) {
         this.jdbc = jdbc;
         this.access = access;
         this.feed = feed;
+        this.receipts = receipts;
     }
 
     /** The replies the viewer can read, newest first, less those they reported, as a reported post leaves their Fil. */
@@ -60,15 +67,28 @@ class PostConversationService {
         return CursorPageResponse.from(rows, limit, Function.identity(), row -> Long.toString(row.id()));
     }
 
-    SocialReplyResponse reply(Reader reader, long post, boolean reveal, SocialReplyRequest request) {
+    SocialReplyResponse reply(Reader reader, long post, boolean reveal, @Nullable String key, SocialReplyRequest request) {
         long viewer = access.viewer(reader.email());
         lockPost(viewer, post);
         requireOpen(feed.post(viewer, post, reveal));
+        var submission = new Submission(viewer, Operation.POST_REPLY, key, post, request);
+
+        return receipts.once(submission, () -> publish(reader, viewer, post, request),
+                id -> ownReply(reader, viewer, id), SocialReplyResponse::id);
+    }
+
+    private SocialReplyResponse publish(Reader reader, long viewer, long post, SocialReplyRequest request) {
         long reply = jdbc.sql("INSERT INTO social_reply(post_id, author_id, body) VALUES (?, ?, ?) RETURNING id")
                 .params(post, viewer, request.body().strip()).query(Long.class).single();
 
-        return jdbc.sql(REPLY + " WHERE r.id = :id").param("viewer", viewer).param("admin", reader.admin())
-                .param("id", reply).query(PostConversationService::read).single();
+        return ownReply(reader, viewer, reply);
+    }
+
+    private SocialReplyResponse ownReply(Reader reader, long viewer, long reply) {
+        return jdbc.sql(REPLY + " WHERE r.id = :id AND r.author_id = :viewer")
+                .param("viewer", viewer).param("admin", reader.admin())
+                .param("id", reply).query(PostConversationService::read).optional()
+                .orElseThrow(() -> new ApiException(ErrorKind.Platform.RESOURCE_GONE));
     }
 
     /**

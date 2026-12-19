@@ -70,6 +70,10 @@ class ChapterCommentDiscussionService {
         return kept;
     }
 
+    List<MentionResponse> mentionsOf(long id, long reader) {
+        return mentions.mentionsOf(SourceKind.CHAPTER_COMMENT, List.of(id), reader).getOrDefault(id, List.of());
+    }
+
     /** Deletes the mentions, reactions and votes of these messages, which no foreign key would cascade. */
     void forget(List<Long> messageIds) {
         mentions.deleteFor(SourceKind.CHAPTER_COMMENT, messageIds);

@@ -197,6 +197,83 @@ class DiscussionRestrictionGateTest {
         assertThat(call(carol, "POST", path, stale, 201).get("mentions").size()).isZero();
     }
 
+    @Test
+    void chapterRetriesBypassTheFloodLimitOnlyForTheOriginalRequest() throws Exception {
+        String path = "/api/chapters/" + chapter + "/comments";
+        var body = Map.of("body", "Once", "parentId", bobRoot);
+        long first = keyed(path, body, 201).get("id").asLong();
+
+        assertThat(keyed(path, body, 201).get("id").asLong()).isEqualTo(first);
+        keyed(path, Map.of("body", "Changed"), 409);
+        call(alice, "POST", path, body, 429);
+        outlastTheFloodLimit();
+        assertThat(keyed(path, body, 201).get("id").asLong()).isEqualTo(first);
+        assertThat(count(alice)).isEqualTo(5);
+
+        call(alice, "DELETE", "/api/comments/" + first, null, 204);
+        keyed(path, body, 410);
+        assertThat(count(alice)).isEqualTo(4);
+    }
+
+    @Test
+    void passageAndChapterRetriesUseIndependentKeysAndNeverReviveDeletedComments() throws Exception {
+        String path = "/api/chapters/" + chapter + "/passages/comments";
+        var body = Map.of("blockIndex", 0, "textHash", HASH, "body", "Only once");
+        keyed("/api/chapters/" + chapter + "/comments", Map.of("body", "Same key"), 201);
+        long first = keyed(path, body, 201).get("id").asLong();
+
+        assertThat(keyed(path, body, 201).get("id").asLong()).isEqualTo(first);
+        assertThat(call(alice, "GET", passage(), null, 200).size()).isEqualTo(2);
+        keyed(path, Map.of("blockIndex", 1, "textHash", HASH, "body", "Only once"), 409);
+
+        call(alice, "DELETE", "/api/passages/annotations/" + first, null, 204);
+        keyed(path, body, 410);
+    }
+
+    @Test
+    void aFeedReplyRetriesOnlyWhereItsAuthorStillHasAccess() throws Exception {
+        long post = jdbc.sql("INSERT INTO social_post(author_id, kind, body) VALUES (?, 'NOTE', 'Note') RETURNING id")
+                .param(bob.id()).query(Long.class).single();
+        String path = "/api/social/posts/" + post + "/replies";
+        var body = Map.of("body", "Once");
+        long first = keyed(path, body, 201).get("id").asLong();
+
+        assertThat(keyed(path, body, 201).get("id").asLong()).isEqualTo(first);
+        assertThat(call(alice, "GET", path, null, 200).get("items").size()).isEqualTo(1);
+        keyed(path, Map.of("body", "Other"), 409);
+        call(alice, "DELETE", path + "/" + first, null, 204);
+        keyed(path, body, 410);
+
+        call(bob, "PUT", "/api/me/blocks/" + alice.id(), null, 204);
+        keyed(path, body, 404);
+    }
+
+    @Test
+    void theSameKeyForAnotherAccountIsIndependentAndClosingOneForgetsOnlyItsReceipts() throws Exception {
+        String path = "/api/chapters/" + chapter + "/comments";
+        var body = Map.of("body", "Here");
+        long first = keyed(path, body, 201).get("id").asLong();
+        long second = keyed(carol, path, body, 201).get("id").asLong();
+
+        assertThat(first).isNotEqualTo(second);
+        call(alice, "DELETE", "/api/users/me", null, 204);
+        assertThat(jdbc.sql("SELECT author_id FROM creation_receipt WHERE author_id IN (?, ?)")
+                .params(alice.id(), carol.id()).query(Long.class).list()).containsExactly(carol.id());
+        assertThat(keyed(carol, path, body, 201).get("id").asLong()).isEqualTo(second);
+    }
+
+    private JsonNode keyed(String path, Object body, int expected) throws Exception {
+        return keyed(alice, path, body, expected);
+    }
+
+    private JsonNode keyed(Member author, String path, Object body, int expected) throws Exception {
+        var builder = request(HttpMethod.POST, path).with(user(author.email())).header("Idempotency-Key", "same")
+                .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsBytes(body));
+
+        return JSON.readTree(mvc.perform(builder).andExpect(status().is(expected)).andReturn().getResponse()
+                .getContentAsByteArray());
+    }
+
     private long comment(Member author, @Nullable Long parentId) throws Exception {
         var body = parentId == null ? Map.of("body", "Message") : Map.of("body", "Reply", "parentId", parentId);
         long id = call(author, "POST", "/api/chapters/" + chapter + "/comments", body, 201).get("id").asLong();

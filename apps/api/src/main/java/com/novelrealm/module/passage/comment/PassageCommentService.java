@@ -12,6 +12,9 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.CreationReceiptService;
+import com.novelrealm.module.account.directory.CreationReceiptService.Operation;
+import com.novelrealm.module.account.directory.CreationReceiptService.Submission;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
@@ -27,6 +30,7 @@ import com.novelrealm.module.passage.annotation.PassageAnnotationKind;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
 import com.novelrealm.module.passage.annotation.PassageErrorKind;
 import com.novelrealm.platform.web.ApiException;
+import com.novelrealm.platform.web.ErrorKind;
 
 /**
  * Posting and deleting the comments hooked to a passage. Each reply belongs to the root, even after its removal.
@@ -41,6 +45,7 @@ class PassageCommentService {
     private final PassageAnchorService anchorService;
     private final UserDirectoryService userDirectory;
     private final PassageCommentDiscussionService discussion;
+    private final CreationReceiptService receipts;
     private final ApplicationEventPublisher events;
 
     PassageCommentService(
@@ -48,11 +53,13 @@ class PassageCommentService {
             PassageAnchorService anchorService,
             UserDirectoryService userDirectory,
             PassageCommentDiscussionService discussion,
+            CreationReceiptService receipts,
             ApplicationEventPublisher events) {
         this.annotationRepository = annotationRepository;
         this.anchorService = anchorService;
         this.userDirectory = userDirectory;
         this.discussion = discussion;
+        this.receipts = receipts;
         this.events = events;
     }
 
@@ -63,9 +70,25 @@ class PassageCommentService {
      * @throws ApiException when the app sent no hash of the block
      */
     @Transactional
-    PassageCommentResponse comment(String email, Long chapterId, CreatePassageCommentRequest request) {
+    PassageCommentResponse comment(String email, Long chapterId, @Nullable String key,
+            CreatePassageCommentRequest request) {
         UserCardProjection author = userDirectory.requireCardByEmail(email);
         userDirectory.lockWriter(author.id());
+        var submission = new Submission(author.id(), Operation.PASSAGE_COMMENT, key, chapterId, request);
+
+        return receipts.once(submission, () -> publish(author, chapterId, request),
+                id -> replay(author, id), PassageCommentResponse::id);
+    }
+
+    private PassageCommentResponse replay(UserCardProjection author, long id) {
+        var comment = annotationRepository.findById(id)
+                .filter(row -> row.getUserId().equals(author.id()) && !row.isDeleted())
+                .orElseThrow(() -> new ApiException(ErrorKind.Platform.RESOURCE_GONE));
+
+        return PassageCommentResponseService.posted(comment, author, discussion.mentionsOf(id, author.id()));
+    }
+
+    private PassageCommentResponse publish(UserCardProjection author, Long chapterId, CreatePassageCommentRequest request) {
         Anchor displayed = anchorService.requireAnchor(chapterId, request.anchor());
         Optional<PassageAnnotationEntity> repliedTo = findReplyTarget(chapterId, request.parentId(), author.id());
         Optional<PassageAnnotationEntity> thread = repliedTo.map(PassageAnnotationEntity::getThreadRoot);

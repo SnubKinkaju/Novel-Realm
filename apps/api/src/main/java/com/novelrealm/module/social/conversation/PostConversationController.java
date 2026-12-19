@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -50,8 +51,9 @@ class PostConversationController {
     @PostMapping("/replies")
     @ResponseStatus(HttpStatus.CREATED)
     SocialReplyResponse reply(@PathVariable long id, @RequestParam(defaultValue = "false") boolean reveal,
+            @RequestHeader(value = "Idempotency-Key", required = false) @Nullable String key,
             @Valid @RequestBody SocialReplyRequest request, Authentication auth) {
-        return conversation.reply(reader(auth), id, reveal, request);
+        return conversation.reply(reader(auth), id, reveal, key, request);
     }
 
     /** The reply's author, the post's author or an administrator removes a reply; anyone else learns nothing of it. */

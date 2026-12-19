@@ -19,10 +19,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.passage.annotation.AnchorRequestTest.BlockHashes;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
+import com.novelrealm.module.account.directory.CreationReceiptService;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
@@ -57,7 +59,8 @@ class PassageCommentServiceTest {
     private final PassageCommentDiscussionService discussion = mock(PassageCommentDiscussionService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final PassageCommentService service = new PassageCommentService(annotationRepository,
-            new PassageAnchorService(chapterCatalog), userDirectory, discussion, events);
+            new PassageAnchorService(chapterCatalog), userDirectory, discussion,
+            new CreationReceiptService(mock(JdbcClient.class)), events);
 
     @BeforeEach
     void signIn() {
@@ -73,7 +76,7 @@ class PassageCommentServiceTest {
         PassageAnnotationEntity reply = withId(comment(MENTIONED_ID, root, "Reply"), 11L);
         when(annotationRepository.findForInteractionByIdAndKind(11L, PassageAnnotationKind.COMMENT)).thenReturn(Optional.of(reply));
 
-        PassageCommentResponse response = service.comment(EMAIL, CHAPTER_ID, request(" Hello @someone ", 11L));
+        PassageCommentResponse response = service.comment(EMAIL, CHAPTER_ID, null, request(" Hello @someone ", 11L));
 
         ArgumentCaptor<PassageAnnotationEntity> saved = ArgumentCaptor.forClass(PassageAnnotationEntity.class);
         verify(annotationRepository).save(saved.capture());
@@ -89,7 +92,7 @@ class PassageCommentServiceTest {
         when(discussion.announce(any(), any(), eq(1), eq(List.of(THREAD_AUTHOR_ID, MENTIONED_ID))))
                 .thenReturn(List.of(kept));
 
-        PassageCommentResponse response = service.comment(EMAIL, CHAPTER_ID, request("Hi @friend", null));
+        PassageCommentResponse response = service.comment(EMAIL, CHAPTER_ID, null, request("Hi @friend", null));
 
         assertThat(response.id()).isEqualTo(SAVED_ID);
         assertThat(response.mentions()).containsExactly(kept);
@@ -101,7 +104,7 @@ class PassageCommentServiceTest {
     void keepsTheAnchorAndTheExcerptTheAppWroteOnTheTextItShows() {
         ArgumentCaptor<PassageAnnotationEntity> saved = ArgumentCaptor.forClass(PassageAnnotationEntity.class);
 
-        service.comment(EMAIL, CHAPTER_ID, hashed(SECOND_HASH, FIRST_HASH, " Second, as the app cut it "));
+        service.comment(EMAIL, CHAPTER_ID, null, hashed(SECOND_HASH, FIRST_HASH, " Second, as the app cut it "));
 
         verify(annotationRepository).save(saved.capture());
         assertThat(saved.getValue().anchor()).isEqualTo(new Anchor(CHAPTER_ID, 1, SECOND_HASH, FIRST_HASH, null));
@@ -113,7 +116,7 @@ class PassageCommentServiceTest {
         CreatePassageCommentRequest unhashed = new CreatePassageCommentRequest(
                 1, "Hi", null, null, List.of(), null, null, null, null, null, null, null, null, null);
 
-        assertThatThrownBy(() -> service.comment(EMAIL, CHAPTER_ID, unhashed))
+        assertThatThrownBy(() -> service.comment(EMAIL, CHAPTER_ID, null, unhashed))
                 .isInstanceOfSatisfying(ApiException.class, error ->
                         assertThat(error.code()).isEqualTo(PassageErrorKind.PASSAGE_NOT_IN_CHAPTER));
         verify(annotationRepository, never()).save(any());
@@ -126,7 +129,7 @@ class PassageCommentServiceTest {
         when(annotationRepository.findForInteractionByIdAndKind(10L, PassageAnnotationKind.COMMENT)).thenReturn(Optional.of(root));
         ArgumentCaptor<PassageAnnotationEntity> saved = ArgumentCaptor.forClass(PassageAnnotationEntity.class);
 
-        service.comment(EMAIL, CHAPTER_ID, request("Reply", 10L));
+        service.comment(EMAIL, CHAPTER_ID, null, request("Reply", 10L));
 
         verify(annotationRepository).save(saved.capture());
         assertThat(saved.getValue().getExcerpt()).isEqualTo("The block of the thread");
@@ -134,7 +137,7 @@ class PassageCommentServiceTest {
 
     @Test
     void refusesAMessageWithNeitherTextNorGif() {
-        assertThatThrownBy(() -> service.comment(EMAIL, CHAPTER_ID, request("   ", null)))
+        assertThatThrownBy(() -> service.comment(EMAIL, CHAPTER_ID, null, request("   ", null)))
                 .isInstanceOfSatisfying(ApiException.class, error -> {
                     assertThat(error.code()).isEqualTo(DiscussionErrorKind.MESSAGE_EMPTY);
                     assertThat(error.args()).isEqualTo(Map.of());
@@ -149,7 +152,7 @@ class PassageCommentServiceTest {
         when(annotationRepository.findForInteractionByIdAndKind(10L, PassageAnnotationKind.COMMENT))
                 .thenReturn(Optional.of(elsewhere));
 
-        assertThatThrownBy(() -> service.comment(EMAIL, CHAPTER_ID, request("Hi", 10L)))
+        assertThatThrownBy(() -> service.comment(EMAIL, CHAPTER_ID, null, request("Hi", 10L)))
                 .isInstanceOfSatisfying(ApiException.class, error -> {
                     assertThat(error.code()).isEqualTo(PassageErrorKind.ANNOTATION_NOT_FOUND);
                     assertThat(error.args()).isEqualTo(Map.of());
@@ -161,7 +164,7 @@ class PassageCommentServiceTest {
         when(annotationRepository.existsByUserIdAndKindAndCreatedAtAfter(
                 eq(AUTHOR.id()), eq(PassageAnnotationKind.COMMENT), any())).thenReturn(true);
 
-        assertThatThrownBy(() -> service.comment(EMAIL, CHAPTER_ID, request("Hi", null)))
+        assertThatThrownBy(() -> service.comment(EMAIL, CHAPTER_ID, null, request("Hi", null)))
                 .isInstanceOfSatisfying(ApiException.class, error -> {
                     assertThat(error.code()).isEqualTo(DiscussionErrorKind.COMMENT_RATE_LIMITED);
                     assertThat(error.args()).isEqualTo(Map.of("seconds", 8L));
@@ -194,7 +197,7 @@ class PassageCommentServiceTest {
         assertThatThrownBy(() -> service.delete(EMAIL, 10L))
                 .isInstanceOfSatisfying(ApiException.class, error ->
                         assertThat(error.code()).isEqualTo(PassageErrorKind.ANNOTATION_NOT_FOUND));
-        assertThatThrownBy(() -> service.comment(EMAIL, CHAPTER_ID, request("Reply", 10L)))
+        assertThatThrownBy(() -> service.comment(EMAIL, CHAPTER_ID, null, request("Reply", 10L)))
                 .isInstanceOfSatisfying(ApiException.class, error ->
                         assertThat(error.code()).isEqualTo(PassageErrorKind.ANNOTATION_NOT_FOUND));
     }
