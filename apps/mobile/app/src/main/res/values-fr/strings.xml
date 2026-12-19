@@ -409,7 +409,9 @@
     <string name="ui_comment_actions_description">Actions du commentaire</string>
     <string name="ui_post_send_failure_message">Échec de l’envoi · %1$s</string>
     <string name="ui_post_connection_message">Publication impossible : vérifiez votre connexion.</string>
-    <string name="ui_post_duplicate_message">Cette citation est déjà publiée.</string>
+    <string name="ui_post_duplicate_message">Ce contenu est déjà publié.</string>
+    <string name="feed_outbox_quote_review_message">Vos modifications sont enregistrées. Touchez pour relire le brouillon et retirer toute citation déjà partagée avant de publier séparément.</string>
+    <string name="feed_outbox_earlier_version_message">Une première version a été publiée. Vos modifications sont enregistrées. Touchez pour les relire et les publier séparément.</string>
     <string name="ui_post_limit_message">Limite de publications atteinte pour aujourd’hui.</string>
     <string name="ui_post_forbidden_message">Publication refusée.</string>
     <string name="ui_post_interrupted_message">Publication interrompue.</string>

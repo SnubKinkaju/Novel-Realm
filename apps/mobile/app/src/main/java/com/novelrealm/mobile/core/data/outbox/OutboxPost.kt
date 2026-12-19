@@ -19,6 +19,13 @@ sealed interface OutboxPhase {
 /** A post the outbox holds until the server has it, known by the key of its draft. */
 data class OutboxPost(val draft: PostDraft, val phase: OutboxPhase) {
     val key: String get() = draft.key
+
+    private val quoteAlreadyPosted: Boolean get() = phase is OutboxPhase.Failed &&
+        phase.reason is PostFailure.Request && phase.reason.error.reason == "QUOTE_ALREADY_POSTED"
+
+    val reviewQuote: Boolean get() = draft.card != null && (draft.earlierVersionPublished || quoteAlreadyPosted)
+
+    val canRetry: Boolean get() = phase is OutboxPhase.Failed && !draft.earlierVersionPublished && !reviewQuote
 }
 
 /**

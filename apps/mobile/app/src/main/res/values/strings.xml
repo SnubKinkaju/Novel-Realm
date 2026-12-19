@@ -518,7 +518,9 @@
     <!-- %1$s explains why this post failed. -->
     <string name="ui_post_send_failure_message">Couldn’t send · %1$s</string>
     <string name="ui_post_connection_message">Couldn’t publish. Check your connection.</string>
-    <string name="ui_post_duplicate_message">This quote is already published.</string>
+    <string name="ui_post_duplicate_message">This content is already published.</string>
+    <string name="feed_outbox_quote_review_message">Your changes are saved. Tap to review the draft and remove any quote already shared before publishing separately.</string>
+    <string name="feed_outbox_earlier_version_message">An earlier version was published. Your changes are saved. Tap to review them and publish separately.</string>
     <string name="ui_post_limit_message">You’ve reached today’s post limit.</string>
     <string name="ui_post_forbidden_message">Post declined.</string>
     <string name="ui_post_interrupted_message">Publishing was interrupted.</string>
